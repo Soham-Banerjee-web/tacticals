@@ -175,3 +175,5 @@ PASS 13th player rejected at capacity
 Loaded standalone HTML
 Standalone loadout persisted through combat, prone, switch, grenade, pause and exit
 PASS Production build at /tacticals/ with ten relative assets, capacity field, Canal and Veteran 6v6
+Late response: 20012 ms 10
+PASS Slow soldier download completed, 10 local assets, icons and bot mode

@@ -1317,7 +1317,7 @@ function frame(ms) {
     dt = clamp(raw, 0, 0.12);
   last = now;
   if (mode === "lobby") {
-    if (now - prevFly > (view.lite ? 0.1 : 0.04)) {
+    if ($("boot").hidden && now - prevFly > (view.lite ? 0.1 : 0.04)) {
       view.fly(now);
       embers(now);
       prevFly = now;

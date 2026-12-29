@@ -37,7 +37,11 @@ export function mapAnimations(clips) {
 }
 async function bytes(url) {
   const c = new AbortController(),
-    end = setTimeout(() => c.abort(), 15000);
+    // Let the bundled art finish on slow links while the fallback scene runs.
+    end = setTimeout(
+      () => c.abort(),
+      url.startsWith("./assets/") ? 60000 : 15000,
+    );
   try {
     const r = await fetch(url, {
       signal: c.signal,

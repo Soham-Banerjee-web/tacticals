@@ -41,3 +41,7 @@ The browser verified icon-only touch buttons, accessible names and the matching 
 The room test used four browser clients and local WebSocket fallback for gameplay messages. It covered invalid capacity, a full room, seat reuse, synchronized movement, late join rejection, guest departure and host loss. A simulated microphone and denied permission exercised listening, remote audio creation and the scoreboard buttons. On departure the outgoing track ended, both sender connections closed and the two listeners removed their audio links.
 
 A separate WebRTC loopback used werift and Opus silence to check audio delivery, mute, permission races and cleanup. Two PeerJS loopback tests covered data synchronization, disconnect timeout, all 12 seats and refusal of a thirteenth player. Real phone microphones, mobile GPU frame rates, and a multi-device internet match behind independent routers remain unverified.
+
+## Slow connection
+
+A cold Pages check triggered public fallback once. A repeat used the ten bundled assets. To keep slower local downloads alive, the local fetch deadline is now 60 seconds. A separate production test delayed soldier.glb by 17.5 seconds and verified ten local requests, no backup requests, completed loading, all 11 touch icons and a running solo round. Run `node loading-test.cjs` to repeat this check. The menu can still open after eight seconds or immediately via the skip button.
