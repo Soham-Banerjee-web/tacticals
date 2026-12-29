@@ -1,3 +1,4 @@
+import { Arsenal, Crowd, gunKeys, equipped } from "./assets.js";
 import * as T from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import {
@@ -65,6 +66,7 @@ function dispose(g) {
   g.traverse((o) => {
     if (
       o.geometry &&
+      !o.geometry.userData.shared &&
       !["CircleGeometry", "BoxGeometry", "PlaneGeometry"].includes(
         o.geometry.type,
       )
@@ -142,6 +144,18 @@ export class View {
     this.angle = 0;
     this.kick = 0;
     this.shake = 0;
+    this.assets = new Arsenal(r, (key) => this.install(key));
+  }
+  install(key) {
+    const asset = this.assets.models[key];
+    if (key === "environment") {
+      this.stage.environment = asset.texture;
+      this.stage.environmentIntensity = 0.88;
+      if (this.world) {
+        this.world.s.environment = asset.texture;
+        this.world.s.environmentIntensity = 0.65;
+      }
+    } else this.world?.install(key, asset);
   }
   resize() {
     let w = innerWidth,
@@ -161,6 +175,7 @@ export class View {
   }
   load(id, reset = false) {
     if (!reset && this.current === id) return;
+    this.crowd?.dispose();
     this.world?.s.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
     });
@@ -169,7 +184,11 @@ export class View {
     this.world = scenery(id, this.r, this.lite);
     const s = this.world.s;
     this.rig = soldier();
-    this.instances = this.rig.parts.map((p) => {
+    this.shots = [];
+    this.fallen = [];
+    this.crowd = new Crowd(s);
+    for (let key in this.assets.models) this.install(key);
+    this.instances = this.rig.joints.map((p) => {
       let o = p.children[0],
         a = new T.InstancedMesh(o.geometry, o.material, 12);
       a.frustumCulled = false;
@@ -202,11 +221,12 @@ export class View {
     $("tags").replaceChildren();
   }
   gun(k, hands) {
-    let key = JSON.stringify(k) + hands;
+    let model = this.assets.models[gunKeys[k.w]];
+    let key = JSON.stringify(k) + hands + !!model;
     if (key !== this.stageKey) {
       this.stageKey = key;
       dispose(this.held);
-      this.held = weapon(k, hands);
+      this.held = equipped(model, k, hands);
       this.stage.add(this.held);
     }
     return this.held;
@@ -330,6 +350,7 @@ export class View {
         });
       }
     } else if (e.type === "shot") {
+      this.shots[e.id] = sim.t + 0.22;
       if (e.id === id) this.kick = p.pose === 2 ? 0.15 : 1;
       let a = v(e.o),
         b = v(e.pos);
@@ -361,8 +382,14 @@ export class View {
       o.rotation.z = R() * 7;
       o.scale.setScalar(0.52 + R() * 0.65);
       this.fxAdd(o, 7);
-    } else if (e.type === "death") this.rag(q);
-    else if (e.type === "boom") {
+    } else if (e.type === "death") {
+      const a = this.crowd.actors[q.id],
+        clip = a?.asset.clips.death;
+      if (clip) {
+        a.until = sim.t + Math.min(0.75, clip.duration);
+        this.fallen.push({ q: { ...q }, until: a.until });
+      } else this.rag(q);
+    } else if (e.type === "boom") {
       let a = e.pos;
       this.fxAdd(flash(s, a.x, a.y + 0.45, a.z, 4), 0.47, 12, true);
       let ring = mesh(
@@ -538,6 +565,13 @@ export class View {
       (p.k.optic === 2 ? 54 : p.k.optic === 1 ? 24 : 16) * p.ads;
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
+    this.fallen = this.fallen.filter((f) => {
+      if (sim.t < f.until) return true;
+      this.rag(f.q);
+      return false;
+    });
+    this.crowd.start(c);
+    const actor = this.assets.models.soldier;
     let living = 0;
     for (let q of sim.players)
       if (q !== p) {
@@ -550,41 +584,62 @@ export class View {
           $("tags").append(a.tag);
           a.sh = this.shadowPose;
         }
+        const low = clamp((1.2 - q.h) / 0.58, 0, 1) * (q.pose === 2 ? 1 : 0);
+        const gun = this.assets.models[gunKeys[q.k.w]];
+        if (actor)
+          this.crowd.draw(q, actor, gun, dt, sim.t, low, this.shots[q.id], a);
         if (!q.hp) {
           a.tag.hidden = true;
           continue;
         }
-        a.g.position.copy(q);
-        a.g.rotation.y = -(q.pose === 2 ? q.legYaw : q.yaw);
-        let low = clamp((1.2 - q.h) / 0.58, 0, 1) * (q.pose === 2 ? 1 : 0);
-        a.g.scale.y = (q.h / 1.8) * (1 - low) + low * 0.83;
-        for (let j = 0; j < 6; j++) {
-          let part = a.parts[j];
-          if (!part.userData.base) part.userData.base = part.position.clone();
-          part.position.copy(part.userData.base);
-          part.rotation.x = 0;
-          if (low) {
-            const y = [0.5, 0.367, 0.34, 0.34, 0.325, 0.325][j],
-              z = [0, 0.415, 0.085, 0.085, 0.86, 0.86][j];
-            part.position.y += (y - part.position.y) * low;
-            part.position.z += z * low;
-            if (j === 1 || j > 3) part.rotation.x = -1.47 * low;
+        if (!actor) {
+          a.g.position.copy(q);
+          a.g.rotation.y = -(q.pose === 2 ? q.legYaw : q.yaw);
+
+          a.g.scale.y = (q.h / 1.8) * (1 - low) + low * 0.83;
+          for (let j = 0; j < 6; j++) {
+            let part = a.parts[j];
+            if (!part.userData.base) part.userData.base = part.position.clone();
+            part.position.copy(part.userData.base);
+            part.rotation.x = 0;
+            if (low) {
+              const y = [0.5, 0.367, 0.34, 0.34, 0.325, 0.325][j],
+                z = [0, 0.415, 0.085, 0.085, 0.86, 0.86][j];
+              part.position.y += (y - part.position.y) * low;
+              part.position.z += z * low;
+              if (j === 1 || j > 3) part.rotation.x = -1.47 * low;
+            }
           }
+          a.parts[4].rotation.x =
+            -1.47 * low + Math.sin(q.seq) * 0.49 * (1 - low) * q.motion;
+          a.parts[5].rotation.x = -2.94 * low - a.parts[4].rotation.x;
+          const motion = (1 - low) * q.motion;
+          for (let side = 0; side < 2; side++) {
+            const phase = Math.sin(q.seq + side * PI);
+            a.joints[8 + side].rotation.x =
+              -Math.max(0, -phase) * 0.59 * motion -
+              0.21 * (q.pose === 1 ? 1 : 0);
+            a.joints[6 + side].rotation.x =
+              clamp(q.pitch, -0.65, 0.65) * 0.78 +
+              Math.sin(t * 2 + side) * 0.012 +
+              0.042 * motion * phase;
+          }
+          a.parts[0].rotation.x = clamp(q.pitch, -0.48, 0.55);
+          a.parts[1].rotation.x += clamp(q.pitch, -0.33, 0.35) * (1 - low);
+          a.g.updateMatrixWorld();
+          this.crowd.draw(q, null, gun, dt, sim.t, low, this.shots[q.id], a);
         }
-        a.parts[4].rotation.x =
-          -1.47 * low + Math.sin(q.seq) * 0.49 * (1 - low) * q.motion;
-        a.parts[5].rotation.x = -2.94 * low - a.parts[4].rotation.x;
         a.sh.position.set(
           q.x,
           ground(sim.m, q.x, q.z, q.y + 0.01) + 0.014,
           q.z,
         );
-        a.g.updateMatrixWorld();
         a.sh.updateMatrix();
         this.shadows.setMatrixAt(living, a.sh.matrix);
-        this.instances.forEach((o, i) =>
-          o.setMatrixAt(living, a.parts[i].matrixWorld),
-        );
+        if (!actor)
+          this.instances.forEach((o, i) =>
+            o.setMatrixAt(living, a.joints[i].matrixWorld),
+          );
         living++;
         let u = v(q);
         u.y += q.h + 0.22;
@@ -605,8 +660,10 @@ export class View {
           a.tag.lastChild.style.width = q.hp + "%";
         }
       }
+    this.crowd.finish();
     for (let a of [...this.instances, this.shadows]) {
-      a.count = living;
+      a.count = actor && a !== this.shadows ? 0 : living;
+      a.visible = a.count > 0;
       a.instanceMatrix.needsUpdate = true;
     }
     this.effects(sim, dt, t);
@@ -628,10 +685,11 @@ export class View {
       slash = p.slash ? Math.sin((p.slash / 0.31) * PI) : 0;
     hc.fov = 58;
     hc.updateProjectionMatrix();
-    let y = [0.114, 0.142, 0.142][p.k.optic];
+    let sight = g.userData.sight;
+    let y = sight?.y ?? [0.114, 0.142, 0.142][p.k.optic];
     g.position.set(
-      (0.186 + bob) * (1 - ads),
-      -0.192 * (1 - ads) -
+      (0.186 + bob) * (1 - ads) - (sight?.x || 0) * ads,
+      (sight ? -0.272 : -0.192) * (1 - ads) -
         y * ads +
         Math.abs(bob) -
         reload * 0.18 -
@@ -659,7 +717,10 @@ export class View {
     );
     this.knife.rotation.z = 1.2 - 2.6 * slash;
     this.flame.visible = this.kick > 0.64;
-    this.flame.position.set(0.083 * (1 - ads), -0.111, -0.93);
+    if (g.userData.muzzle) {
+      g.updateMatrix();
+      this.flame.position.copy(g.userData.muzzle).applyMatrix4(g.matrix);
+    } else this.flame.position.set(0.083 * (1 - ads), -0.111, -0.93);
     this.flame.scale.setScalar(0.17 + R() * 0.22);
     r.render(this.stage, hc);
   }

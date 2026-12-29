@@ -44,7 +44,7 @@ export class Room {
           config: { iceServers: [] },
         }
       : {};
-    const key = "tacticals-v2-" + code;
+    const key = "tacticals-v3-" + code;
     let peer = (this.peer = new Peer(host ? key : undefined, options));
     const lost = (msg) => {
       if (this.alive) {
@@ -206,6 +206,7 @@ export class Room {
   close() {
     if (!this.alive) return;
     this.alive = false;
+    this.voice?.close();
     clearInterval(this.timer);
     for (let a of this.links) a.drop("Closed");
     this.peer.destroy();

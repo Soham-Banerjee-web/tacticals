@@ -4,6 +4,8 @@ const b = await chromium.launch({
   executablePath: process.env.CHROME,
   args: [
     "--no-sandbox",
+    "--use-fake-device-for-media-stream",
+    "--use-fake-ui-for-media-stream",
     "--enable-unsafe-swiftshader",
     "--use-angle=swiftshader",
     "--disable-dev-shm-usage",
@@ -112,12 +114,65 @@ try {
     );
   }
   console.log("PASS Guest 2 input synchronized to host and guest 1");
+  await a.keyboard.press("Tab");
+  await a.evaluate(
+    () =>
+      Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+        configurable: true,
+        value: async () => {
+          throw new DOMException("denied", "NotAllowedError");
+        },
+      }) && true,
+  );
+  await button(a, "mic");
+  await wait(a, () =>
+    document.querySelector("#voiceState")?.textContent.includes("denied"),
+  );
+  await j.keyboard.press("Tab");
+  await button(j, "mic");
+  await wait(j, () => testGame.room.voice.sends.size === 2);
+  await j.evaluate(() => {
+    let v = testGame.room.voice;
+    window.captured = v.stream.getAudioTracks()[0];
+    window.tx = [...v.sends.values()].map((l) => l.pc);
+  });
+  for (let listener of [a, g])
+    await wait(listener, () => !!testGame.room.voice.receives.get(2)?.audio);
+  for (let muted of [true, false]) {
+    assert.equal(
+      await a.evaluate(() => {
+        let b = document.querySelector("#row2 button");
+        b.click();
+        return (
+          b.getAttribute("aria-pressed") === "true" &&
+          testGame.room.voice.receives.get(2).audio.muted
+        );
+      }),
+      muted,
+    );
+  }
+  await button(a, "backGame");
+  console.log(
+    "PASS denied mic, simulated Chrome mic, remote audio and scoreboard mute / unmute",
+  );
   await join(h, "Late");
   await wait(h, () =>
     document.querySelector("#reason")?.textContent.includes("in progress"),
   );
   console.log("PASS Late join rejected after match launch");
   await j.evaluate(() => testGame.room.close());
+  assert(
+    await j.evaluate(
+      () =>
+        captured.readyState === "ended" &&
+        tx.every((pc) => pc.connectionState === "closed"),
+    ),
+  );
+  for (let listener of [a, g])
+    await wait(listener, () => !testGame.room.voice.receives.has(2));
+  console.log(
+    "PASS leave stopped microphone, closed senders and removed two receivers",
+  );
   await wait(a, () => testGame.sim?.players[2].offline);
   assert.equal(await a.evaluate(() => testGame.mode), "play");
   await a.evaluate(() => testGame.advance(0.1));

@@ -90,20 +90,31 @@ export class Batch {
     return b;
   }
 }
+const steel = tex(256, (c, n) => {
+  c.fillStyle = "#ededeb";
+  c.fillRect(0, 0, n, n);
+  for (let j = 0; j < 1024; j++) {
+    c.fillStyle = j % 2 ? "#2324211c" : "#ffffff32";
+    c.fillRect((j * 67) % 256, (j * 79.39) % 256, 17 + (j % 97), 0.58);
+  }
+  grit(c, n);
+});
 const metal = new T.MeshStandardMaterial({
   vertexColors: true,
-  roughness: 0.44,
-  metalness: 0.56,
+  roughness: 0.39,
+  map: steel,
+  roughnessMap: steel,
+  metalness: 0.68,
 });
 const soft = new T.MeshStandardMaterial({
   vertexColors: true,
   roughness: 0.83,
 });
 const paint = [];
-function coating(i) {
+export function coating(i) {
   if (paint[i]) return paint[i];
   let map = tex(256, (c, n) => {
-    c.fillStyle = ["#525958", "#a5acb0", "#bc6328", "#ffc14a", "#23134b"][i];
+    c.fillStyle = ["#41474a", "#a5acb0", "#bc6328", "#ffc14a", "#23134b"][i];
     c.fillRect(0, 0, n, n);
     if (i === 1)
       for (let j = 0; j < 200; j++) {
@@ -150,17 +161,16 @@ function coating(i) {
   return (paint[i] = new T.MeshStandardMaterial({
     map,
     vertexColors: true,
-    roughness: i === 3 ? 0.22 : 0.49,
+    roughness: i === 3 ? 0.22 : i === 0 ? 0.57 : 0.48,
     metalness: i === 3 ? 0.81 : 0.38,
     emissiveMap: i === 4 ? map : null,
     emissive: i === 4 ? 0x9944cc : 0,
   }));
 }
-export function weapon(k, hands = false) {
+export function buildWeaponModel(k, hands = false) {
   let g = G(),
     p = new Batch(coating(k.skin)),
     a = new Batch(metal),
-    b = new Batch(soft),
     black = 0x22272a,
     edge = 0x454b4d,
     dark = 0x101416,
@@ -227,7 +237,7 @@ export function weapon(k, hands = false) {
         0.004,
       );
       for (let r = 0; r < 8; r++) {
-        let y = 0.058 - r * 0.015,
+        let y = 0.068 - r * 0.015,
           x = s * (0.078 + 0.003 * Math.sin(r * 0.7));
         a.cyl(0xe1b453, x, y, -0.076, 0.0067, 0.061, PI / 2);
         a.cyl(0xbe6734, x, y, -0.121, 0.0067, 0.029, PI / 2, 0, 0.0013);
@@ -392,96 +402,742 @@ export function weapon(k, hands = false) {
     }
     a.box(edge, 0, 0.184, -0.02, 0.112, 0.014, 0.053, 0, 0, 0, 0.006);
     a.box(orange, 0.028, 0.09, 0.07, 0.009, 0.004, 0.003);
-  } else {
+  } else if (k.optic === 0) {
     for (let s of [-1, 1])
       a.box(black, s * 0.018, 0.089, 0.107, 0.009, 0.046, 0.024);
     a.box(black, 0, 0.089, -L * 0.8 - 0.145, 0.008, 0.044, 0.012);
     a.box(orange, 0, 0.111, -L * 0.8 - 0.146, 0.006, 0.005, 0.012);
   }
-  if (hands) {
-    b.ball(0x302f27, -0.033, -0.07, -0.257, 0.059, 0.059, 0.086);
+  // Side plates, rivets, hinged top cover and the charging handle.
+  const heavy = i === 3;
+  for (let s of [-1, 1]) {
+    const x = s * (heavy ? 0.057 : 0.044);
+    a.box(edge, x, 0.041, 0.063, 0.005, 0.014, 0.147);
+    a.box(dark, x, -0.033, 0.053, 0.006, 0.005, 0.148);
+    for (const z of [0.123, 0.019, -0.134]) {
+      a.cyl(black, x + s * 0.001, 0.037, z, 0.009, 0.008, 0, PI / 2, 0.008, 8);
+      a.cyl(silver, x + s * 0.005, 0.037, z, 0.003, 0.002, 0, PI / 2, 0.003, 6);
+    }
+    for (let z = 0.01; z > -0.14; z -= 0.017)
+      a.box(black, x, 0.009, z, 0.005, 0.008, 0.004);
+    a.box(black, x, -0.052, 0.133, 0.013, 0.045, 0.032, 0.2);
+    a.cyl(edge, x, -0.046, 0.133, 0.009, 0.019, 0, PI / 2);
+    for (let j = 0; j < 8; j++) {
+      const z = 0.435 - j * 0.002;
+      a.box(
+        j % 2 ? edge : black,
+        s * 0.022,
+        -0.116 + j * 0.017,
+        z,
+        0.038,
+        0.005,
+        0.007,
+      );
+    }
+  }
+  a.box(black, -0.066, 0.036, 0.107, 0.055, 0.018, 0.023, 0, -0.21);
+  a.cyl(edge, -0.092, 0.036, 0.115, 0.012, 0.048, PI / 2, 0, 0.011, 10);
+  for (let j = 0; j < 5; j++)
+    a.cyl(dark, -0.092, 0.036, 0.096 + 0.009 * j, 0.0125, 0.003, PI / 2);
+  if (heavy) {
+    const z = -0.084;
+    for (const s of [-1, 1]) {
+      a.box(
+        black,
+        s * 0.078,
+        -0.06 - m / 2,
+        z,
+        0.011,
+        m * 0.96,
+        0.111,
+        0,
+        0,
+        0,
+        0.004,
+      );
+      for (const j of [-1, 1])
+        a.box(
+          edge,
+          s * 0.084,
+          -0.06 - m / 2,
+          z + 0.046 * j,
+          0.006,
+          m * 0.84,
+          0.006,
+        );
+      a.box(0x343839, s * 0.085, -0.067 - m * 0.39, z, 0.005, 0.035, 0.063);
+      for (let j = -1; j <= 1; j++)
+        a.box(
+          0x636565,
+          s * 0.088,
+          -0.067 - m * 0.39 + j * 0.006,
+          z,
+          0.002,
+          0.002,
+          0.04,
+        );
+      a.cyl(dark, s * 0.032, -0.05, -0.359, 0.009, 0.288, PI / 2);
+      a.box(
+        edge,
+        s * 0.032,
+        -0.048,
+        -0.219,
+        0.03,
+        0.026,
+        0.042,
+        0,
+        0,
+        0,
+        0.006,
+      );
+      a.cyl(edge, s * 0.04, 0.006, -0.495, 0.02, 0.027, 0, PI / 2);
+      for (let j = 0; j < 8; j++) {
+        a.cyl(
+          0x663423,
+          s * 0.077,
+          0.061 - j * 0.015,
+          -0.044,
+          0.004,
+          0.016,
+          PI / 2,
+          0,
+          0.005,
+          8,
+        );
+        a.box(black, s * 0.072, 0.061 - j * 0.015, -0.085, 0.014, 0.005, 0.013);
+      }
+    }
+    a.cyl(black, 0, 0.071, -0.171, 0.014, 0.118, 0, PI / 2);
+    for (const z of [-0.176, -0.321])
+      a.box(black, 0, 0.075, z, 0.024, 0.043, 0.022, 0, 0, 0, 0.005);
+    a.cyl(carbon, 0, 0.09, -0.249, 0.013, 0.162, PI / 2);
+    for (let i = 0; i < 12; i++)
+      a.cyl(edge, 0, 0.09, -0.188 - 0.011 * i, 0.014, 0.004, PI / 2);
+    for (let j = 0; j < 3; j++) tube(edge, -0.547 - j * 0.01, 0.022, 0.004);
+  } else {
+    // Split cheek rest with a rubber butt pad and vented lower strut.
+    a.box(black, 0, 0.038, 0.314, 0.079, 0.021, 0.168, 0.056, 0, 0, 0.007);
+    for (const s of [-1, 1]) {
+      a.box(dark, 0.041 * s, -0.014, 0.331, 0.005, 0.034, 0.113);
+      for (let j = 0; j < 4; j++)
+        a.box(
+          edge,
+          0.044 * s,
+          -0.014,
+          0.292 + 0.022 * j,
+          0.003,
+          0.027,
+          0.006,
+          0.28,
+        );
+      a.cyl(black, 0.033 * s, -0.097, 0.394, 0.015, 0.026, 0, PI / 2);
+    }
+    if (i === 2) {
+      for (const s of [-1, 1]) {
+        a.cyl(
+          edge,
+          0.057 * s,
+          -0.141,
+          -0.486,
+          0.011,
+          0.246,
+          0.12,
+          s * 0.31,
+          0.014,
+          10,
+        );
+        a.cyl(
+          black,
+          0.104 * s,
+          -0.309,
+          -0.505,
+          0.008,
+          0.147,
+          0.12,
+          s * 0.31,
+          0.009,
+          10,
+        );
+        a.cyl(black, 0.13 * s, -0.381, -0.513, 0.018, 0.028, 0.12, s * 0.31);
+      }
+    }
+  }
+  // Longitudinal vent rails with deep inset slots and satin edges.
+  const span = L * (heavy ? 0.61 : 0.8),
+    center = -0.156 - L * 0.4;
+  for (const sign of [-1, 1]) {
+    for (const y of [-0.019, 0.041])
+      a.box(edge, sign * 0.037, y, center, 0.007, 0.006, span * 0.985);
+    for (let j = 0; j < Math.floor(span / 0.031); j++) {
+      const z = center + span * 0.5 - 0.022 - 0.031 * j;
+      a.box(black, sign * 0.039, 0.014, z, 0.006, 0.034, 0.024, 0, 0, 0, 0.003);
+      a.box(0x090e11, sign * 0.043, 0.016, z, 0.002, 0.019, 0.017);
+      a.box(0x797d7a, sign * 0.044, 0.004, z, 0.002, 0.002, 0.016);
+    }
+  }
+  const muzzle = -0.202 - L;
+  tube(dark, muzzle - (k.mods[0] ? 0.046 : 0.031), 0.018, 0.003);
+  tube(0x070809, muzzle - (k.mods[0] ? 0.049 : 0.034), 0.012, 0.004);
+  if (k.optic === 2) {
+    for (let s of [-1, 1])
+      for (let j = 0; j < 6; j++)
+        tube(
+          j % 2 ? edge : black,
+          s * (0.128 + j * 0.009),
+          0.062,
+          0.005,
+          0.141,
+        );
     for (let j = 0; j < 4; j++)
-      b.cyl(0x514c3c, 0.016, -0.06, -0.3 + j * 0.028, 0.015, 0.074, 0, 1.3);
-    b.cyl(0x404238, -0.113, -0.153, -0.064, 0.072, 0.491, -1.17, -0.67, 0.091);
-    b.cyl(0x252824, -0.07, -0.103, -0.18, 0.081, 0.053, -1.17, -0.67, 0.081);
-    b.box(0x77734d, -0.131, -0.064, -0.18, 0.045, 0.021, 0.072, 0.12);
-    b.ball(0x282a25, 0.016, -0.121, 0.093, 0.063, 0.073, 0.074);
-    b.cyl(0x3a392d, 0.124, -0.202, 0.267, 0.078, 0.41, 1.1, 0.51, 0.088);
+      a.cyl(j % 2 ? edge : black, 0, 0.2 + j * 0.004, 0.004, 0.025, 0.003);
+  }
+  if (k.optic === 1) {
+    for (let s of [-1, 1]) {
+      a.box(
+        black,
+        0.053 * s,
+        0.177,
+        -0.02,
+        0.013,
+        0.029,
+        0.061,
+        0,
+        0,
+        0.58 * s,
+      );
+      a.cyl(silver, 0.063 * s, 0.093, 0.024, 0.005, 0.004, 0, PI / 2);
+    }
+  }
+  if (hands) {
+    const arms = new KitBatch();
+    sleeves(arms);
+    arms.finish(g, false);
   }
   p.finish(g);
   a.finish(g);
-  b.finish(g);
   return g;
 }
-export function soldier() {
-  let g = G(),
-    parts = [];
-  const cloth = 0x45463c,
-    rig = 0x292e2b,
-    armor = 0x626552,
-    red = 0xf1411f;
-  for (let j = 0; j < 6; j++) {
-    let b = new Batch(soft),
-      s = j % 2 ? 1 : -1,
-      part = G();
-    if (j === 0) {
-      b.ball(rig, 0, 0.02, 0, 0.163, 0.182, 0.16);
-      b.ball(armor, 0, 0.106, 0.013, 0.19, 0.128, 0.19);
-      b.box(0x13191d, 0, 0.035, -0.139, 0.316, 0.114, 0.097, 0, 0, 0, 0.04);
-      b.box(0xff7527, 0, 0.04, -0.183, 0.268, 0.072, 0.037, 0, 0, 0, 0.017);
-      for (let i of [-1, 1])
-        b.box(cloth, i * 0.164, 0.01, 0, 0.062, 0.147, 0.129);
-      b.box(rig, 0, 0.144, -0.152, 0.11, 0.087, 0.086);
-    } else if (j === 1) {
-      b.box(cloth, 0, 0, 0, 0.462, 0.67, 0.327, 0, 0, 0, 0.075);
-      b.box(rig, 0, 0.012, 0, 0.51, 0.48, 0.403, 0, 0, 0, 0.058);
-      b.box(armor, 0, 0.022, 0.22, 0.387, 0.52, 0.183, 0, 0, 0, 0.062);
-      for (let i = -1; i < 2; i++)
-        b.box(
-          armor,
-          i * 0.137,
-          -0.074,
-          -0.213,
-          0.122,
-          0.212,
-          0.082,
-          0,
-          0,
-          0,
-          0.022,
-        );
-      for (let i of [-1, 1])
-        b.box(red, 0, 0.133, i * 0.216, 0.26, 0.038, 0.019);
-      b.box(0x14191b, 0.094, 0.085, -0.377, 0.106, 0.128, 0.707);
-      b.cyl(rig, 0.094, 0.099, -0.717, 0.028, 0.255, PI / 2);
-    } else if (j < 4) {
-      b.cyl(cloth, 0, -0.114, 0, 0.105, 0.32, 0, 0, 0.082);
-      b.ball(armor, 0, 0, 0, 0.116, 0.119, 0.124);
-      b.cyl(red, 0, -0.09, 0, 0.108, 0.047);
-      b.cyl(rig, -s * 0.096, -0.236, -0.149, 0.078, 0.398, PI / 2, s * 0.52);
-      b.ball(cloth, -s * 0.18, -0.224, -0.344, 0.087, 0.084, 0.095);
-    } else {
-      b.cyl(cloth, 0, -0.202, 0, 0.125, 0.436, 0, 0, 0.099);
-      b.cyl(rig, 0, -0.57, 0, 0.09, 0.39);
-      b.ball(armor, 0, -0.426, -0.058, 0.104, 0.122, 0.088);
-      b.box(rig, 0, -0.737, -0.046, 0.18, 0.153, 0.317, 0, 0, 0, 0.036);
+// The upper three quarters of the fabric atlas carry camouflage. A neutral
+// strip provides woven webbing and another provides untextured hard surfaces.
+const textile = tex(512, (c, n) => {
+  let seed = 829;
+  const rnd = () =>
+    (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
+  c.fillStyle = "#545647";
+  c.fillRect(0, 0, n, n);
+  for (let j = 0; j < 820; j++) {
+    const x = rnd() * n,
+      y = rnd() * 390,
+      r = 3 + rnd() * 23;
+    c.fillStyle = ["#24282A", "#92856B", "#40433a", "#76776a", "#32352e"][
+      j % 5
+    ];
+    c.globalAlpha = 0.3 + 0.55 * rnd();
+    for (let k = 0; k < 7; k++) {
+      c.beginPath();
+      c.ellipse(
+        x + (rnd() - 0.5) * r * 2,
+        y + (rnd() - 0.5) * r,
+        r * rnd(),
+        r * 0.47,
+        rnd() * 2,
+        0,
+        2 * PI,
+      );
+      c.fill();
     }
-    b.finish(part, false);
-    part.position.set(
-      ...(j === 0
-        ? [0, 1.565, 0]
-        : j === 1
-          ? [0, 1.105, 0]
-          : j < 4
-            ? [s * 0.287, 1.302, 0]
-            : [s * 0.14, 0.812, 0]),
-    );
-    parts.push(part);
-    g.add(part);
   }
-  return { g, parts };
+  c.globalAlpha = 1;
+  c.fillStyle = "#f5f3ee";
+  c.fillRect(0, 384, n, 128);
+  for (let k = 0; k < n; k += 3) {
+    c.fillStyle = "#1217162b";
+    c.fillRect(0, k, n, 1);
+    c.fillStyle = "#fff7da22";
+    c.fillRect(k, 0, 1, n);
+  }
+  grit(c, n);
+  c.fillStyle = "white";
+  c.fillRect(0, 484, n, 28);
+});
+textile.flipY = false;
+const fabric = new T.MeshLambertMaterial({ map: textile, vertexColors: true });
+const camo = 0xfefefe,
+  blackout = 0x171b1d,
+  carbon = 0x24282a,
+  web = 0x545647,
+  trim = 0x92856b,
+  amber = 0xe99536;
+class KitBatch extends Batch {
+  constructor() {
+    super(fabric);
+  }
+  put(geo, color, ...pose) {
+    super.put(geo, color, ...pose);
+    const uv = this.a.at(-1).attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      const u = uv.getX(i),
+        v = uv.getY(i);
+      if (color === camo) uv.setXY(i, 0.03 + 0.94 * u, 0.04 + 0.65 * v);
+      else if (color === web || color === trim || color === carbon)
+        uv.setXY(i, u, 0.77 + 0.16 * v);
+      else uv.setXY(i, 0.5, 0.976);
+    }
+  }
 }
-
+function glovedHand(b, x, y, z, s) {
+  b.ball(carbon, x, y, z, 0.055, 0.055, 0.078);
+  for (let j = 0; j < 4; j++) {
+    const dz = z - 0.045 + j * 0.029;
+    b.cyl(
+      blackout,
+      x + s * 0.028,
+      y + 0.007,
+      dz,
+      0.014,
+      0.073,
+      0,
+      s * 1.38,
+      0.012,
+      7,
+    );
+    b.ball(0x43443e, x - s * 0.025, y + 0.015, dz, 0.018, 0.022, 0.015);
+  }
+  b.box(blackout, x - s * 0.042, y, z, 0.021, 0.063, 0.093, 0, 0.02, 0, 0.008);
+  b.box(web, x - s * 0.052, y, z, 0.008, 0.046, 0.062);
+  b.cyl(
+    carbon,
+    x,
+    y + 0.038,
+    z + 0.013,
+    0.019,
+    0.082,
+    0.54,
+    s * 0.85,
+    0.015,
+    8,
+  );
+}
+export function addArms(g, grip, reach) {
+  let b = new KitBatch();
+  sleeves(b, grip, reach);
+  b.finish(g, false);
+}
+function sleeves(b, grip, reach) {
+  for (const s of [-1, 1]) {
+    const left = s < 0,
+      z = left ? (reach ?? -0.247) : (grip?.z ?? 0.098),
+      x = left ? -0.047 : 0.027,
+      y = left ? -0.055 : (grip?.y ?? -0.144);
+    glovedHand(b, x, y, z, -s);
+    const start = V(x, y - 0.018, z + 0.046),
+      end = V(s * (left ? 0.228 : 0.218), left ? -0.255 : -0.307, z + 0.43);
+    const axis = end.clone().sub(start),
+      len = axis.length();
+    const rot = new T.Quaternion().setFromUnitVectors(
+      V(0, 1, 0),
+      axis.normalize(),
+    );
+    function cuff(t, r, h, c, r2 = r) {
+      const v = start.clone().lerp(end, t);
+      b.put(
+        new T.CylinderGeometry(r, r2, h, 14).applyQuaternion(rot),
+        c,
+        v.x,
+        v.y,
+        v.z,
+      );
+    }
+    cuff(0.57, 0.089, len * 0.9, camo, 0.062);
+    cuff(0.082, 0.065, 0.09, blackout, 0.051);
+    cuff(0.175, 0.074, 0.061, web);
+    cuff(0.2, 0.075, 0.007, trim);
+    for (let j = 0; j < 5; j++)
+      cuff(0.31 + j * 0.137, 0.073 + j * 0.005, 0.038, camo, 0.066 + j * 0.005);
+    const pad = start.clone().lerp(end, 0.54);
+    b.box(
+      carbon,
+      pad.x,
+      pad.y + 0.053,
+      pad.z,
+      0.106,
+      0.051,
+      0.172,
+      0.38,
+      s * 0.43,
+      0,
+      0.018,
+    );
+    for (let t of [0.37, 0.68]) cuff(t, t < 0.5 ? 0.081 : 0.09, 0.022, carbon);
+    if (left) {
+      const v = start.clone().lerp(end, 0.183);
+      b.box(
+        blackout,
+        v.x - 0.015,
+        v.y + 0.061,
+        v.z,
+        0.076,
+        0.031,
+        0.055,
+        0.28,
+        -0.44,
+        0,
+        0.009,
+      );
+      b.box(
+        0x758984,
+        v.x - 0.015,
+        v.y + 0.077,
+        v.z,
+        0.052,
+        0.004,
+        0.034,
+        0.28,
+        -0.44,
+      );
+      b.box(
+        amber,
+        v.x - 0.035,
+        v.y + 0.079,
+        v.z,
+        0.009,
+        0.004,
+        0.012,
+        0.28,
+        -0.44,
+      );
+    }
+  }
+}
+let template;
+export function buildOperatorModel() {
+  if (!template) {
+    const groups = [];
+    for (let j = 0; j < 10; j++) {
+      const b = new KitBatch(),
+        s = j % 2 ? 1 : -1,
+        part = G();
+      if (!j) {
+        // Balaclava, wraparound goggles and helmet with a folded optical bridge.
+        b.ball(blackout, 0, -0.018, 0, 0.137, 0.164, 0.149);
+        b.ball(carbon, 0, -0.067, -0.088, 0.106, 0.094, 0.085);
+        for (let i = 0; i < 4; i++)
+          b.box(
+            0x101519,
+            0,
+            -0.053 - i * 0.017,
+            -0.17 + i * 0.003,
+            0.1 - i * 0.012,
+            0.007,
+            0.008,
+          );
+        b.ball(web, 0, 0.105, 0.012, 0.171, 0.131, 0.181);
+        b.ball(camo, 0, 0.128, 0.018, 0.167, 0.116, 0.174);
+        b.box(
+          blackout,
+          0,
+          0.099,
+          -0.114,
+          0.29,
+          0.032,
+          0.154,
+          0.025,
+          0,
+          0,
+          0.012,
+        );
+        b.box(carbon, 0, 0.174, -0.152, 0.091, 0.115, 0.065, -0.34);
+        b.box(0x555858, 0, 0.212, -0.193, 0.163, 0.03, 0.041);
+        for (const a of [-1, 1]) {
+          b.box(
+            blackout,
+            0.069 * a,
+            0.033,
+            -0.147,
+            0.15,
+            0.102,
+            0.078,
+            0,
+            -a * 0.24,
+            0,
+            0.026,
+          );
+          b.box(
+            0xb85d1a,
+            0.066 * a,
+            0.033,
+            -0.171,
+            0.126,
+            0.076,
+            0.045,
+            0,
+            -a * 0.24,
+            0,
+            0.018,
+          );
+          b.box(
+            amber,
+            0.066 * a,
+            0.046,
+            -0.19,
+            0.119,
+            0.034,
+            0.017,
+            0,
+            -a * 0.24,
+            0,
+            0.007,
+          );
+          b.box(
+            0xffdc95,
+            0.058 * a,
+            0.057,
+            -0.201,
+            0.065,
+            0.006,
+            0.007,
+            0,
+            -a * 0.24,
+          );
+          b.cyl(
+            carbon,
+            0.061 * a,
+            0.224,
+            -0.162,
+            0.036,
+            0.134,
+            1.91,
+            0,
+            0.03,
+            10,
+          );
+          b.cyl(blackout, 0.061 * a, 0.244, -0.227, 0.034, 0.024, 1.91);
+          b.cyl(0x657d82, 0.061 * a, 0.248, -0.239, 0.023, 0.005, 1.91);
+          b.box(blackout, 0.166 * a, 0.108, 0, 0.023, 0.064, 0.21);
+          for (let k = -1; k <= 1; k++)
+            b.box(trim, 0.18 * a, 0.117, 0.051 * k, 0.008, 0.015, 0.023);
+          b.box(
+            web,
+            0.162 * a,
+            0.009,
+            0.021,
+            0.062,
+            0.143,
+            0.114,
+            0,
+            0,
+            0,
+            0.022,
+          );
+          b.cyl(carbon, 0.192 * a, 0.01, 0.021, 0.052, 0.019, 0, PI / 2);
+          b.cyl(blackout, 0.199 * a, 0.01, 0.021, 0.033, 0.022, 0, PI / 2);
+          b.box(
+            carbon,
+            a * 0.123,
+            -0.062,
+            -0.067,
+            0.018,
+            0.125,
+            0.024,
+            0.6,
+            0,
+            -a * 0.34,
+          );
+        }
+        b.cyl(blackout, -0.151, -0.041, -0.093, 0.007, 0.205, 1.34);
+        b.box(carbon, -0.104, -0.067, -0.191, 0.101, 0.026, 0.022);
+        b.ball(blackout, -0.052, -0.067, -0.191, 0.03, 0.022, 0.019);
+      } else if (j === 1) {
+        b.cyl(camo, 0, 0.038, 0, 0.252, 0.56, 0, 0, 0.19, 9);
+        b.cyl(carbon, 0, 0.302, 0, 0.147, 0.141, 0, 0, 0.202, 9);
+        b.box(carbon, 0, -0.229, 0, 0.419, 0.181, 0.314, 0, 0, 0, 0.045);
+        b.box(web, 0, 0.058, 0, 0.462, 0.493, 0.388, 0, 0, 0, 0.075);
+        b.box(carbon, 0, 0.094, -0.161, 0.387, 0.373, 0.138, 0, 0, 0, 0.055);
+        b.box(blackout, 0, -0.207, 0, 0.481, 0.078, 0.365);
+        b.box(trim, 0, -0.206, -0.19, 0.086, 0.057, 0.022);
+        b.box(carbon, 0, 0.085, 0.222, 0.374, 0.468, 0.147, 0, 0, 0, 0.036);
+        b.box(web, 0, 0.033, 0.288, 0.323, 0.234, 0.082, 0, 0, 0, 0.024);
+        for (let r = 0; r < 5; r++) {
+          b.box(web, 0, 0.205 - r * 0.046, -0.232, 0.36, 0.017, 0.013);
+          b.box(blackout, 0, 0.111 - r * 0.043, 0.332, 0.31, 0.014, 0.009);
+        }
+        for (let a of [-1, 1]) {
+          b.box(
+            blackout,
+            a * 0.17,
+            0.247,
+            -0.135,
+            0.073,
+            0.231,
+            0.06,
+            0.65,
+            0,
+            a * 0.22,
+          );
+          b.box(
+            trim,
+            a * 0.17,
+            0.202,
+            -0.204,
+            0.068,
+            0.036,
+            0.028,
+            0,
+            0,
+            a * 0.21,
+          );
+          b.box(carbon, a * 0.228, -0.143, -0.085, 0.112, 0.175, 0.139);
+          b.box(web, a * 0.228, -0.099, -0.09, 0.116, 0.05, 0.151);
+          b.box(blackout, a * 0.11, 0.097, 0.327, 0.027, 0.378, 0.018);
+        }
+        for (let i = -1; i <= 1; i++) {
+          b.box(
+            web,
+            i * 0.122,
+            -0.049,
+            -0.246,
+            0.114,
+            0.219,
+            0.094,
+            0,
+            0,
+            0,
+            0.016,
+          );
+          b.box(trim, i * 0.122, 0.016, -0.292, 0.108, 0.052, 0.019);
+          b.box(carbon, i * 0.122, -0.046, -0.297, 0.033, 0.149, 0.016);
+          b.box(blackout, i * 0.122, -0.078, -0.311, 0.055, 0.041, 0.023);
+        }
+        b.box(blackout, -0.185, 0.134, 0.228, 0.08, 0.251, 0.124);
+        b.cyl(blackout, -0.18, 0.358, 0.226, 0.007, 0.24, 0.08);
+      } else if (j < 4) {
+        b.cyl(camo, 0, -0.119, 0, 0.097, 0.299, 0, 0, 0.076, 10);
+        b.ball(camo, 0, 0.006, 0, 0.106, 0.121, 0.132);
+        b.box(
+          web,
+          s * 0.045,
+          0.006,
+          0,
+          0.135,
+          0.181,
+          0.222,
+          0,
+          0,
+          -s * 0.17,
+          0.048,
+        );
+        b.box(
+          carbon,
+          s * 0.111,
+          0.006,
+          -0.006,
+          0.02,
+          0.111,
+          0.148,
+          0,
+          0,
+          -s * 0.17,
+        );
+        b.box(trim, s * 0.12, 0.021, 0, 0.014, 0.022, 0.091);
+        b.cyl(carbon, 0, -0.148, 0, 0.093, 0.044);
+        b.ball(blackout, 0, -0.25, 0, 0.085, 0.078, 0.093);
+      } else if (j < 6) {
+        b.cyl(camo, 0, -0.178, 0, 0.12, 0.414, 0, 0, 0.093, 10);
+        b.box(
+          web,
+          s * 0.085,
+          -0.165,
+          0.006,
+          0.088,
+          0.18,
+          0.173,
+          0,
+          0,
+          0,
+          0.017,
+        );
+        b.box(trim, s * 0.127, -0.124, 0, 0.016, 0.032, 0.18);
+        b.cyl(blackout, 0, -0.308, 0, 0.104, 0.032);
+      } else if (j < 8) {
+        const reach = s < 0 ? 0.58 : 0.318,
+          inward = s < 0 ? 0.367 : -0.158;
+        const hand = V(inward, 0.116, -reach),
+          length = hand.length();
+        const q = new T.Quaternion().setFromUnitVectors(
+          V(0, 1, 0),
+          hand.clone().normalize(),
+        );
+        for (const [f, r, l, c] of [
+          [0.43, 0.069, 0.86, camo],
+          [0.73, 0.074, 0.061, carbon],
+          [0.81, 0.071, 0.06, web],
+        ]) {
+          const v = hand.clone().multiplyScalar(f);
+          b.put(
+            new T.CylinderGeometry(r * 0.93, r, l * length, 9).applyQuaternion(
+              q,
+            ),
+            c,
+            v.x,
+            v.y,
+            v.z,
+          );
+        }
+        b.ball(blackout, hand.x, hand.y, hand.z, 0.065, 0.067, 0.079);
+      } else {
+        b.cyl(camo, 0, -0.164, 0, 0.096, 0.31, 0, 0, 0.074, 10);
+        b.ball(blackout, 0, -0.016, -0.039, 0.101, 0.119, 0.094);
+        b.box(web, 0, -0.025, -0.108, 0.153, 0.162, 0.072, 0, 0, 0, 0.031);
+        for (let k = 0; k < 3; k++)
+          b.box(carbon, 0, 0.013 - k * 0.036, -0.146, 0.094, 0.012, 0.011);
+        b.cyl(blackout, 0, -0.235, 0, 0.095, 0.152, 0, 0, 0.085, 9);
+        b.box(carbon, 0, -0.325, -0.045, 0.177, 0.136, 0.29, 0, 0, 0, 0.031);
+        b.box(blackout, 0, -0.396, -0.044, 0.179, 0.044, 0.298);
+        for (let k = 0; k < 4; k++)
+          b.box(
+            web,
+            0,
+            -0.21 - k * 0.024,
+            -0.09 - k * 0.012,
+            0.098,
+            0.009,
+            0.034,
+          );
+      }
+      const geo = b.finish(part, false).geometry;
+      geo.userData.shared = true;
+      groups.push(geo);
+    }
+    template = groups;
+  }
+  const g = G(),
+    parts = [],
+    joints = [];
+  for (let j = 0; j < template.length; j++) {
+    const s = j % 2 ? 1 : -1,
+      part = G();
+    mesh(part, template[j], fabric).receiveShadow = true;
+    if (j < 6) {
+      part.position.set(
+        ...(j === 0
+          ? [0, 1.565, 0]
+          : j === 1
+            ? [0, 1.105, 0]
+            : j < 4
+              ? [s * 0.277, 1.307, 0]
+              : [s * 0.128, 0.812, 0]),
+      );
+      parts.push(part);
+      g.add(part);
+    } else {
+      part.position.set(0, j < 8 ? -0.25 : -0.395, 0);
+      parts[j - 4].add(part);
+    }
+    joints.push(part);
+  }
+  return { g, parts, joints };
+}
+export { buildOperatorModel as soldier, buildWeaponModel as weapon };
 // Swept-wing strike pair, scaled for the game arenas.
 export function strikeJet(drone) {
   const g = G(),

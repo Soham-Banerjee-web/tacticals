@@ -1,6 +1,46 @@
-# Tacticals 2.0
+# Tacticals 3.0
 
-Open **docs/index.html** in a WebGL 2 browser. The game, artwork, shaders, fonts and sound effects are bundled together. Solo play works offline. For friend rooms use the same version and connection method on every device.
+[Play the game](https://soham-banerjee-web.github.io/tacticals/) · [Browse the deployed assets](https://github.com/Soham-Banerjee-web/tacticals/tree/main/docs/assets)
+
+Choose a map and select **Instant Play**. The first frame uses the built-in models. Each downloaded model replaces its own fallback as soon as it is ready. A missing file, failed network request or denied microphone permission does not block solo play.
+
+## Swap a model without rebuilding
+
+Replace one or more files in **docs/assets/** on the main branch. Keep the lowercase names and commit. After the Pages deployment finishes, reload the game. In a separate static host, place the **assets** directory next to **index.html**. The checked-in HTML already includes every script, shader, interface graphic, font and sound effect.
+
+| File | Purpose | Normalization |
+| --- | --- | --- |
+| soldier.glb | All players and bots | 1.80 m standing, feet at ground level |
+| ar.glb | AR-41 | 0.85 m long |
+| smg.glb | VX-9 | 0.64 m long |
+| sniper.glb | R-80 | 0.85 m long |
+| lmg.glb | MK-62 | 0.85 m long |
+| crate.glb, barrier.glb | Static cover | Fitted to the game's collision boxes |
+| barrel.glb, vehicle.glb | Static cover | Fitted to the game's collision boxes |
+| environment.hdr | Image-based lighting in combat and Gunsmith | Radiance equirectangular HDR, 1K preferred |
+
+**Formats.** Use a self-contained binary glTF 2.0 file with embedded textures, Y up and a standing rest or idle pose. Meshopt works. Convert Draco, KTX2, loose texture folders and other formats to standard GLB before dropping them in. Keep guns and props rigid, use an unarmed operator and use in-place clips. The game uses the pose in the first idle frame for its size measurements. A 15-second network timeout applies to each attempt. Large models and high-resolution maps can increase loading time and reduce the frame rate.
+
+**Alignment.** The loader detects the forward axis from limb names, named sockets or the relative thickness of the two ends of a gun. It places the grip at the animated right hand, falling back to a shoulder mount. Optional nodes named Grip, Muzzle and Rail improve alignment. Without these, the game estimates the grip and sight line. A node with a glTF extras property called forwardAxis can specify +X, -X, +Z or -Z for an ambiguous model. No configuration changes are needed for the supplied models. The size of a gun excludes added attachments. The game uses its own first-person sleeves, optic frames and scope overlay. Existing optics baked into replacement meshes remain visible.
+
+**Animation.** Idle, walk, run, sprint, shoot or fire, reload, and death or die are matched by clip name. Missing clips fall back to available movements, aiming effects or the physics ragdoll. The game cannot create missing rigging or recover positions that are ambiguous in an unlabelled model. The stance, hit regions, gun stats and cover collision stay under simulation control. Each map uses the same deterministic cover positions on every device.
+
+**Loading.** The first script in the deployed HTML contains ASSET_MANIFEST, generated from **src/manifest.js**. Each entry independently tries the relative file, the public binary, then a procedural model or light. The included local files prevent missing-file probes on the published build. Intentionally deleting one may show a local 404 in developer tools before the remote fallback loads. The delivered page also works if opened directly from disk, using procedural graphics so a file URL never needs network or filesystem permissions. Serve over HTTPS or localhost for local model replacements and microphone access. Append **?procedural=1** to force the offline graphics on a web server.
+
+## Art and sources
+
+The supplied operator and gun GLBs are original multipart models. **node export-defaults.js** can regenerate them in **generated/** after the development setup. This never overwrites your own assets. The operator has an amber visor, helmet mount, headset, textured carrier and articulated limbs. The heavy weapon features a linked belt, deep magazine and contoured stock.
+
+- [Three.js Soldier](https://threejs.org/examples/webgl_animation_skinning_blending.html) is the remote skinned character fallback, credited to Mixamo. It is fetched from Three.js only when needed.
+- [Shooter Asset Library](https://github.com/Touhid-HZ/shooter-asset-library/tree/1009454e3be1490de7e25a14191a3f3248b06a6d) distributes the CC0 Quaternius and Kenney conversions used for the four cover objects and the remote backup weapons. The manifest pins the raw distribution files to that revision. These are third-party conversions.
+- [Venice Sunset](https://polyhaven.com/a/venice_sunset) by Greg Zaal via Poly Haven supplies the CC0 environment light.
+- Search [downloadable operators](https://sketchfab.com/search?type=models&features=downloadable&q=rigged%20soldier), [weapons](https://sketchfab.com/search?type=models&features=downloadable&q=low%20poly%20rifle), [cover](https://polyhaven.com/models?q=crate) or [HDRIs](https://polyhaven.com/hdris). Check the individual licence, format and attribution requirements before publishing a replacement.
+
+## Multiplayer voice and touch
+
+Press **Tab** or tap the score to open the scoreboard. Enable the microphone there or press **M**. Capture starts only on request and the entire room can hear you. Each Mute teammate button changes your own playback. You can listen without sharing your microphone. If autoplay is restricted, use **Enable audio**. Guest departure and match closure release local and incoming media. Voice uses direct WebRTC and can be unavailable on networks that block peer connections, including when local game data is relayed.
+
+Drag **Fire** with one finger while steering with another. **Controls → Customize HUD** and the pause menu both open the layout editor. Move controls, select their size and press **Save HUD**. Landscape and portrait layouts are stored separately in this browser. Press **F3** during play to inspect frame rate and draw calls on your device.
 
 ## Host a friend room
 
@@ -57,14 +97,17 @@ On touch screens use the left stick, drag on open space to look, and use the con
 
 ## Rebuild and verify
 
+Use Node.js 22 or later.
+
 ```sh
+npm ci
 npm run build
 npm test
 npx playwright install chromium
 npm run verify
 ```
 
-The first command bundles scripts, artwork, fonts and notices into one HTML file. The second runs the simulation suite. The last two are optional browser and networking checks. Stop the local server before verification so port 8090 is free. Set CHROME to a local Chromium executable to override the Playwright default. The full check creates temporary diagnostic hooks, restores a release build, and captures local screenshots during the standalone smoke test.
+The build command bundles scripts, artwork, fonts and notices into one HTML file. The test command runs the simulation suite. The last two are optional browser and networking checks. Stop the local server before verification so port 8090 is free. Set CHROME to a local Chromium executable to override the Playwright default. The full check creates temporary diagnostic hooks, restores a release build, and captures local screenshots during the standalone smoke test.
 
 ## Implementation
 
@@ -79,9 +122,9 @@ See **Verification.md** for the measured results and limits of testing. Third-pa
 
 ## Publish on GitHub Pages
 
-1. Extract the archive and open the **Tacticals** folder. Confirm that **docs/index.html** is present. The release build is ready to publish.
+1. For a new deployment, extract the archive and open its project folder. Confirm that **docs/index.html** is present. The release build is ready to publish.
 2. On [GitHub](https://github.com/new) create a public repository named **tacticals** under the chosen account. Use **main** as the default branch.
-3. Use **uploading an existing file** in the new repository or **Add file → Upload files**. Drag the contents of the extracted Tacticals folder into the uploader. Commit to **main**. Verify that **docs/index.html** is directly under the repository’s docs folder.
+3. Use **uploading an existing file** in the new repository or **Add file → Upload files**. Drag the contents of the extracted project folder into the uploader. Commit to **main**. Verify that **docs/index.html** is directly under the repository’s docs folder.
 4. Open **Settings → Pages**. Under **Build and deployment**, choose **Deploy from a branch**, then **main** and **/docs**. Select **Save**.
 5. Check **Actions** for the Pages deployment. When it succeeds open **Settings → Pages → Visit site**. For the Soham-Banerjee-web account the expected project address is [the Tacticals project site](https://soham-banerjee-web.github.io/tacticals/).
 6. Launch a solo game. Then test a two-seat room using two devices on the published site. Use the same project URL on both. Leave off the local query parameter.

@@ -126,7 +126,70 @@ export function layout(id) {
     [X * 0.59, Z - 1.55],
     [-X * 0.59, -Z + 1.55],
   ];
-  return { id, boxes, X, Z, spawns };
+  // Reproducible on every peer. Keep the centre channels, bridges, stairs,
+  // spawn clearances and a pedestrian gap around every new footprint open.
+  const m = { id, boxes, X, Z, spawns };
+  let state = 9813 + id * 19;
+  const random = () =>
+    (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (const [key, width, depth, h] of [
+    ["vehicle", 4.3, 2.14, 1.6],
+    ["barrier", 4.2, 0.54, 0.84],
+    ["barrel", 0.8, 0.8, 0.95],
+    ["crate", 1.28, 1.2, 1.2],
+  ]) {
+    for (const sign of [-1, 1]) {
+      for (let j = 0; j < 180; j++) {
+        const side = random() > 0.5;
+        const [w, d] = side ? [depth, width] : [width, depth];
+        const x =
+          sign * (side ? X - w / 2 - 0.23 : 3 + random() * (X - w / 2 - 3.3));
+        const z =
+          sign *
+          (random() > 0.5 ? -1 : 1) *
+          (side ? 3 + random() * (Z - d / 2 - 3.3) : Z - d / 2 - 0.23);
+        if (X - Math.abs(x) - w / 2 < 2.2 && Z - Math.abs(z) - d / 2 < 2.2)
+          continue;
+        if (
+          Math.abs(x) - w / 2 < (id === 2 ? 5.2 : 2.15) ||
+          Math.abs(z) - d / 2 < 2.1
+        )
+          continue;
+        if (
+          spawns.some(
+            ([sx, sz]) =>
+              Math.hypot(
+                Math.max(0, Math.abs(x - sx) - w / 2),
+                Math.max(0, Math.abs(z - sz) - d / 2),
+              ) < 2.15,
+          )
+        )
+          continue;
+        if (
+          boxes.some(
+            (b) =>
+              b.kind !== "edge" &&
+              Math.abs(b.x - x) < (b.w + w) / 2 + 1.45 &&
+              Math.abs(b.z - z) < (b.d + d) / 2 + 1.45,
+          )
+        )
+          continue;
+        const base = ground(m, x, z);
+        if (
+          ![-1, 1].every((i) =>
+            [-1, 1].every(
+              (k) => ground(m, x + (i * w) / 2, z + (k * d) / 2) === base,
+            ),
+          )
+        )
+          continue;
+        block(x, z, w, d, h, "prop", base);
+        Object.assign(boxes.at(-1), { key, side, sign });
+        break;
+      }
+    }
+  }
+  return m;
 }
 export function floor(m, x, z) {
   return m.id === 2 &&

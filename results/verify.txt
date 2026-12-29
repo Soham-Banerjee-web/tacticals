@@ -1,3 +1,7 @@
+
+> tacticals@3.0.0 verify
+> node verify.js
+
 PASS Hit zones and multipliers
 PASS Fire, ADS, recoil control, attachments and reload
 PASS Sliding into prone, then stand
@@ -13,58 +17,146 @@ PASS Thermite sticks to wall
 PASS Recon, airstrike and drone unlocks, impacts and charge consumption
 PASS Cycle weapons without replenishing magazines
 PASS Jumping against a low rooftop parapet stays in bounds
-   138.3 s, 570 shots, 59 eliminations
+   151.1 s, 627 shots, 68 eliminations
 PASS Full six-combatant match on Killhouse
-   118.9 s, 817 shots, 66 eliminations
+   108.4 s, 687 shots, 55 eliminations
 PASS Full six-combatant match on Highrise Rooftop
-   194.9 s, 1711 shots, 63 eliminations
+   194.4 s, 1680 shots, 62 eliminations
 PASS Full six-combatant match on Desert Canal Outpost
 PASS Tactical sprint stamina, slide roll and friction, hold C, prone rear limb and recovery
 PASS Wall behind hips prevents prone, tap C reduces spread
 PASS Jump, landing camera dip and scaled fall damage
 PASS MK-62 continuous burst, looping horizontal pattern, prone and attachment control
 PASS Human seats 2 through 12 on every map, no bot fill and no 13th player
-   143.2s, 38–50 {"cover":909,"flank":301,"heard":577,"grenades":37,"crouch":237,"strafe":14088}
+   139.1s, 36–50 {"cover":1033,"flank":275,"heard":537,"grenades":23,"crouch":211,"strafe":12676}
 PASS Full Canal 6v6 with controlled LMG opening, five eliminations, airstrike and bot finish
-   173.1s, 41–50 {"cover":1100,"flank":325,"heard":1571,"grenades":21,"crouch":222,"strafe":17294}
+   188.2s, 42–50 {"cover":1225,"flank":353,"heard":1861,"grenades":25,"crouch":253,"strafe":17639}
 PASS 6v6 Recruit on Killhouse
-   116.4s, 43–50 {"cover":783,"flank":244,"heard":1261,"grenades":36,"crouch":175,"strafe":8724}
+   108.0s, 42–50 {"cover":651,"flank":234,"heard":1056,"grenades":39,"crouch":174,"strafe":8586}
 PASS 6v6 Regular on Highrise Rooftop
-   75.4s, 35–50 {"cover":571,"flank":151,"heard":466,"grenades":10,"crouch":115,"strafe":5171}
+   68.0s, 26–50 {"cover":394,"flank":142,"heard":417,"grenades":6,"crouch":98,"strafe":5889}
 PASS 6v6 Veteran on Desert Canal Outpost
-27 checks passed
+PASS Identical snapped cover and clear routes from every spawn on all three maps
+28 checks passed
+signal 0 1 offer
+signal 0 1 ice
+signal 1 0 answer
+signal 1 0 ice
+PASS WebRTC loopback delivered Opus silence RTP to the remote track with no listener mic. Audio sink mute/unmute passed.
+PASS peer connections closed, capture and incoming tracks stopped, audio detached
+PASS denied permission and late permission result after leave
 Tacticals • http://localhost:8090
 [
-  { i: 0, actors: 11, fps: '6.20', calls: [ 27, 27 ], jets: 2 },
-  { i: 1, actors: 11, fps: '10.40', calls: [ 19, 19 ], jets: 2 },
+  {
+    i: 0,
+    actors: 11,
+    visible: 11,
+    batches: 18,
+    triangles: 259618,
+    fps: '6.18',
+    calls: [ 51, 51 ],
+    jets: 2
+  },
+  {
+    i: 1,
+    actors: 11,
+    visible: 11,
+    batches: 18,
+    triangles: 223326,
+    fps: '8.22',
+    calls: [ 43, 43 ],
+    jets: 2
+  },
   {
     i: 2,
     actors: 11,
-    fps: '5.32',
-    calls: [ 18, 32 ],
-    reflectionRange: 249,
-    changedPixels: 47302,
+    visible: 6,
+    batches: 14,
+    triangles: 173976,
+    fps: '7.29',
+    calls: [ 36, 67 ],
+    reflectionRange: 251,
+    changedPixels: 48208,
     jets: 2
   }
 ]
+PASS local assets [
+  {
+    ar: 'local',
+    smg: 'local',
+    sniper: 'local',
+    lmg: 'local',
+    environment: 'local',
+    vehicle: 'local',
+    barrier: 'local',
+    crate: 'local',
+    barrel: 'local',
+    soldier: 'local'
+  },
+  'RightHand',
+  '-Z'
+]
+PASS procedural assets {
+  soldier: 'procedural',
+  ar: 'procedural',
+  smg: 'procedural',
+  sniper: 'procedural',
+  lmg: 'procedural',
+  environment: 'procedural',
+  crate: 'procedural',
+  barrel: 'procedural',
+  vehicle: 'procedural',
+  barrier: 'procedural'
+}
+layout { x: 791, y: 244, id: 1 } {
+  x: 631.4541625976562,
+  y: 215.86041259765625,
+  width: 91.4666748046875,
+  height: 91.4666748046875
+} [ 860, 420 ]
+PASS Fire layout after page restart {
+  x: 631.4541625976562,
+  y: 215.86041259765625,
+  width: 91.4666748046875,
+  height: 91.4666748046875
+} {
+  x: 631.4541625976562,
+  y: 215.86041259765625,
+  width: 91.4666748046875,
+  height: 91.4666748046875
+}
+{
+  yaw: 1.6530122600000003,
+  pitch: 0.12812136,
+  ammo: 28,
+  walk: 0.999949317843832,
+  fire: false,
+  lock: false,
+  ads: 0.8666666666666666
+} [
+  [ 'pointerdown', 2, 'stick' ],
+  [ 'pointerdown', 3, 'tfire' ],
+  [ 'pointerup', 3, 'tfire' ],
+  [ 'lostpointercapture', 3, 'tfire' ]
+]
+PASS simultaneous joystick and six Fire drag steps, ADS, shots, finger release, cancel, no pointer lock. Yaw increments [ 0.0453, 0.0431, 0.041, 0.041, 0.0367, 0.0345 ]
+PASS orientation restore
 PASS Capacity 13 rejected, four-letter code, capacity 3 including host, solo start disabled
 PASS Three seats occupied via relay
 PASS Additional connection rejected without disturbing roster
 PASS Lobby departure and seat reuse
 PASS Guest 2 input synchronized to host and guest 1
+PASS denied mic, simulated Chrome mic, remote audio and scoreboard mute / unmute
 PASS Late join rejected after match launch
+PASS leave stopped microphone, closed senders and removed two receivers
 PASS One disconnected player removed while others continue
 PASS Host disconnect returns remaining player to lobby
 connection closed
 Room ready
 Joining room
 gather gathering
-candidate candidate:626da4e5384a0ce2d0d93678a 1 udp 2130706431 127.0.0.1 59166 typ host generation 0 ufrag f36a
-candidate undefined
 gather complete
 gather gathering
-candidate candidate:626da4e5384a0ce2d0d93678a 1 udp 2130706431 127.0.0.1 57642 typ host generation 0 ufrag bb29
-candidate undefined
 gather complete
 connection connecting
 connection connecting
@@ -81,4 +173,35 @@ PASS Host + 11 guests via loopback WebRTC. All 11 inputs moved unique players an
 PASS 13th player rejected at capacity
 Loaded standalone HTML
 Standalone loadout persisted through combat, prone, switch, grenade, pause and exit
-PASS Production build at /tacticals/ with no asset requests, capacity field, Canal and Veteran 6v6
+PASS Production build at /tacticals/ with ten relative assets, capacity field, Canal and Veteran 6v6
+
+Public fallback check
+Tacticals • http://localhost:8090
+[
+  [ 'venice_sunset_1k.hdr', 200, '*' ],
+  [ 'Soldier.glb', 200, '*' ],
+  [ 'q-guns50-sniperrifle-2.glb', 200, '*' ],
+  [ 'q-scifi-mod-prop-crate4.glb', 200, '*' ],
+  [ 'q-guns50-submachinegun-2.glb', 200, '*' ],
+  [ 'k-racing-barrierwall.glb', 200, '*' ],
+  [ 'q-cars-suv.glb', 200, '*' ],
+  [ 'k-weapon-machinegun.glb', 200, '*' ],
+  [ 'q-guns50-assaultrifle-1.glb', 200, '*' ],
+  [ 'q-scifi-mod-prop-barrel-large.glb', 200, '*' ]
+]
+PASS public assets [
+  {
+    environment: 'public',
+    sniper: 'public',
+    smg: 'public',
+    barrier: 'public',
+    vehicle: 'public',
+    lmg: 'public',
+    ar: 'public',
+    crate: 'public',
+    barrel: 'public',
+    soldier: 'public'
+  },
+  'mixamorigRightHand',
+  '-Z'
+]

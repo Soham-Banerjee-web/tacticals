@@ -1,0 +1,158 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME,
+  args: [
+    "--no-sandbox",
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader",
+    "--disable-dev-shm-usage",
+  ],
+});
+try {
+  const context = await browser.newContext({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 860, height: 420 },
+  });
+  let errors = [];
+  const page = async () => {
+    let p = await context.newPage();
+    p.on("pageerror", (e) => {
+      console.error(e);
+      errors.push(e);
+    });
+    await p.addInitScript(
+      () => (window.requestAnimationFrame = (f) => (window.raf = f)),
+    );
+    await p.goto("http://localhost:8090/", { timeout: 90000 });
+    return p;
+  };
+  let p = await page();
+  let cdp = await context.newCDPSession(p);
+  const tap = (sel) =>
+    p.evaluate((sel) => document.querySelector(sel).click(), sel);
+  const pt = async (sel, id) => {
+    let r = await p.locator(sel).boundingBox();
+    assert.ok(r, sel);
+    return {
+      x: Math.round(r.x + r.width * 0.5),
+      y: Math.round(r.y + r.height * 0.5),
+      id,
+    };
+  };
+  const send = (type, ...touchPoints) =>
+    cdp.send("Input.dispatchTouchEvent", { type: "touch" + type, touchPoints });
+  const fire = '[data-target="tfire"]';
+  await tap("#help");
+  await tap("#editHud");
+  const initial = await pt(fire, 1);
+  await send("Start", initial);
+  await send("Move", { x: 677, y: 262, id: 1 });
+  await send("End");
+  await p.evaluate(() => {
+    let s = document.getElementById("hudSize");
+    s.value = "126";
+    s.dispatchEvent(new Event("input"));
+  });
+  const before = await p.locator(fire).boundingBox();
+  console.log(
+    "layout",
+    initial,
+    before,
+    await p.evaluate(() => [innerWidth, innerHeight]),
+  );
+  assert.ok(Math.abs(before.width - (((70 * 126) / 100) * 420) / 405) < 0.5);
+  assert.ok(Math.abs(before.x + before.width * 0.5 - 677) < 1);
+  await tap("#hudSave");
+  await p.close();
+  p = await page();
+  cdp = await context.newCDPSession(p);
+  await tap("#solo");
+  const after = await p.locator("#tfire").boundingBox();
+  for (let k of ["x", "y", "width", "height"])
+    assert.ok(Math.abs(after[k] - before[k]) < 0.1);
+  console.log("PASS Fire layout after page restart", before, after);
+  await p.evaluate(() => {
+    window.rec = [];
+    for (const evt of [
+      "pointerdown",
+      "pointerup",
+      "pointercancel",
+      "lostpointercapture",
+    ])
+      document.addEventListener(evt, (e) =>
+        rec.push([e.type, e.pointerId, e.target.id]),
+      );
+  });
+  const j = await pt("#stick", 1),
+    f = await pt("#tfire", 2),
+    move = { ...j, y: j.y - 39 };
+  const read = () =>
+    p.evaluate(() => {
+      const t = testGame,
+        a = t.sim.players[0];
+      t.advance(0.024);
+      return {
+        yaw: a.yaw,
+        pitch: a.pitch,
+        ammo: a.ammo,
+        walk: t.input().f,
+        fire: t.input().fire,
+        lock: !!document.pointerLockElement,
+        ads: a.ads,
+      };
+    });
+  await send("Start", j);
+  await send("Move", move);
+  await send("Start", move, f);
+  let start = await read();
+  let last = start,
+    steps = [];
+  for (let k = 1; k <= 6; k++) {
+    await send("Move", move, { ...f, x: f.x + k * 9, y: f.y - k * 4 });
+    const current = await read(),
+      delta = current.yaw - last.yaw;
+    assert.ok(
+      delta > 0.012 &&
+        delta < 0.07 &&
+        current.walk > 0.9 &&
+        current.fire &&
+        !current.lock,
+    );
+    steps.push(+delta.toFixed(4));
+    last = current;
+  }
+  assert.ok(last.ammo < 30 && last.ads > 0 && last.pitch > start.pitch);
+  await send("End", { ...f, x: f.x + 54, y: f.y - 24 });
+  const stop = await read();
+  console.log(stop, await p.evaluate(() => rec));
+  assert.ok(!stop.fire && stop.walk > 0.9);
+  await send("Cancel");
+  let reset = await read();
+  assert.ok(!reset.fire && reset.walk === 0 && !reset.lock);
+  await send("Start", move);
+  await send("Start", move, f);
+  await read();
+  await send("End", move);
+  const onlyFire = await read();
+  assert.ok(onlyFire.fire && onlyFire.walk === 0);
+  await send("Cancel");
+  await read();
+  assert.equal((await read()).fire, false);
+  console.log(
+    "PASS simultaneous joystick and six Fire drag steps, ADS, shots, finger release, cancel, no pointer lock. Yaw increments",
+    steps,
+  );
+  await p.setViewportSize({ width: 420, height: 860 });
+  await p.waitForTimeout(330);
+  const portrait = await pt("#tfire", 2);
+  assert.ok(portrait.x < 420 && portrait.y < 860);
+  await p.setViewportSize({ width: 860, height: 420 });
+  await p.waitForTimeout(330);
+  assert.deepEqual(await pt("#tfire", 2), f);
+  assert.equal(errors.length, 0);
+  console.log("PASS orientation restore");
+} finally {
+  await browser.close();
+}

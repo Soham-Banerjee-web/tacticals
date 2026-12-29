@@ -11,11 +11,14 @@ async function run(file, env) {
   if (code !== 0) throw new Error(file + " failed");
 }
 await run("tests.js");
+await run("voice-test.js");
 await run("build.js", { DEBUG_GAME: "1" });
 const server = node("server.js", { PORT: "8090" });
 try {
   await new Promise((resolve) => setTimeout(resolve, 1200));
   await run("render-test.js");
+  await run("asset-test.js");
+  await run("touch-test.js");
   await run("room-test.js");
   await run("webrtc-test.js");
   await run("capacity-test.js");

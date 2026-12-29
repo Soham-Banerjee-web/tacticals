@@ -1,0 +1,212 @@
+const $ = (id) => document.getElementById(id);
+const key = "tacticals.hud.3";
+const clamp = (x, l, h) => Math.max(l, Math.min(x, h));
+// Positions in percent of the viewport. Each orientation has a separate profile.
+const spec = [
+  ["stick", "Move", 14, 64, 16, 68, 96],
+  ["tfire", "Fire", 92, 58, 86, 61, 70],
+  ["taim", "ADS", 82, 72, 68, 70, 52],
+  ["tSpace", "Jump", 92, 78, 87, 74, 50],
+  ["tKeyC", "Slide", 72, 84, 70, 83, 50],
+  ["tKeyZ", "Prone", 63, 84, 52, 83, 50],
+  ["tKeyG", "Lethal", 93, 36, 87, 49, 48],
+  ["tKeyF", "Melee", 81, 50, 68, 57, 48],
+  ["tKeyQ", "Gun", 73, 32, 65, 44, 46],
+  ["tKeyR", "Load", 83, 29, 85, 38, 46],
+  ["tDigit4", "Strike", 25, 43, 33, 40, 46],
+  ["tDigit5", "Drone", 17, 40, 14, 40, 46],
+  ["radar", "Radar", 10, 17, 15, 12, 94],
+  ["status", "HP", 14, 92, 22, 92, 132, 46],
+  ["ammo", "Ammo", 88, 91, 82, 92, 106, 54],
+  ["score", "Score", 50, 7, 50, 24, 202, 30],
+  ["bars", "Streak", 45, 91, 35, 52, 84, 44],
+];
+const orientation = () => (innerWidth < innerHeight ? "portrait" : "landscape");
+const factor = () =>
+  clamp(Math.min(innerWidth / 810, innerHeight / 405), 0.78, 1.25);
+function defaults() {
+  const portrait = orientation() === "portrait";
+  return Object.fromEntries(
+    spec.map(([id, label, x, y, u, v]) => [
+      id,
+      { x: portrait ? u : x, y: portrait ? v : y, size: 100 },
+    ]),
+  );
+}
+function read() {
+  const d = defaults();
+  try {
+    const saved = JSON.parse(localStorage.getItem(key))?.[orientation()];
+    for (const id in d) {
+      const s = saved?.[id];
+      if (s && [s.x, s.y, s.size].every(Number.isFinite))
+        d[id] = {
+          x: clamp(s.x, 0, 100),
+          y: clamp(s.y, 0, 100),
+          size: clamp(s.size, 65, 170),
+        };
+    }
+  } catch {}
+  return d;
+}
+function place(el, item, data, editor) {
+  const [id, , , , , , w, h = w] = item,
+    scale =
+      (data.size / 100) * (id.startsWith("t") || id === "stick" ? factor() : 1);
+  const widget = !editor && ["status", "ammo", "bars", "score"].includes(id);
+  const width = widget ? el.offsetWidth || w : w,
+    height = widget ? el.offsetHeight || h : h;
+  const halfX = Math.min(innerWidth / 2, (width * scale) / 2 + 3),
+    halfY = Math.min(innerHeight / 2, (height * scale) / 2 + 3);
+  Object.assign(el.style, {
+    position: "absolute",
+    left: clamp((innerWidth * data.x) / 100, halfX, innerWidth - halfX) + "px",
+    top: clamp((innerHeight * data.y) / 100, halfY, innerHeight - halfY) + "px",
+    bottom: "auto",
+    right: "auto",
+    transform: "translate(-50%,-50%) scale(" + scale + ")",
+    transformOrigin: "center",
+  });
+  if (!widget) {
+    el.style.width = w + "px";
+    el.style.height = h + "px";
+  }
+}
+export function layoutController() {
+  const editor = $("layoutEditor"),
+    field = $("targets"),
+    size = $("hudSize"),
+    choice = $("hudTarget");
+  let draft,
+    selected = "tfire",
+    drag = null,
+    finish;
+  for (const item of spec) {
+    const [id, label] = item;
+    choice.add(new Option(label, id));
+    const b = document.createElement("button");
+    b.dataset.target = id;
+    b.textContent = label;
+    b.className = item.length === 8 ? "rect" : "";
+    b.onpointerdown = (e) => {
+      if (drag) return;
+      e.preventDefault();
+      b.setPointerCapture(e.pointerId);
+      select(id);
+      const r = b.getBoundingClientRect();
+      drag = {
+        id,
+        p: e.pointerId,
+        x: e.clientX - r.left - r.width / 2,
+        y: e.clientY - r.top - r.height / 2,
+      };
+    };
+    b.onpointermove = (e) => {
+      if (!drag || drag.p !== e.pointerId || drag.id !== id) return;
+      const data = draft[id];
+      data.x = clamp(((e.clientX - drag.x) / innerWidth) * 100, 0, 100);
+      data.y = clamp(((e.clientY - drag.y) / innerHeight) * 100, 0, 100);
+      place(b, item, data, true);
+    };
+    b.onlostpointercapture =
+      b.onpointerup =
+      b.onpointercancel =
+        (e) => {
+          if (drag?.p === e.pointerId) drag = null;
+        };
+    field.append(b);
+  }
+  function select(id) {
+    selected = id;
+    choice.value = id;
+    size.value = draft[id].size;
+    $("hudPercent").textContent = size.value + "%";
+    for (const b of field.children)
+      b.classList.toggle("selected", b.dataset.target === id);
+  }
+  function draw() {
+    spec.forEach((item, i) =>
+      place(field.children[i], item, draft[item[0]], true),
+    );
+    select(selected);
+  }
+  function apply() {
+    const data = read();
+    for (const item of spec) {
+      const id = item[0];
+      if (["status", "ammo", "score", "bars", "radar"].includes(id)) {
+        let customized = false;
+        try {
+          customized = !!JSON.parse(localStorage.getItem(key))?.[
+            orientation()
+          ]?.[id];
+        } catch {}
+        if (!customized) {
+          $(id).removeAttribute("style");
+          continue;
+        }
+      }
+      place($(id), item, data[id], false);
+    }
+  }
+  function edit(done) {
+    finish = done;
+    draft = read();
+    editor.hidden = false;
+    $("hudNotice").textContent = "Drag a control • select to resize";
+    draw();
+  }
+  function close() {
+    drag = null;
+    editor.hidden = true;
+    apply();
+    finish?.();
+  }
+  choice.onchange = () => select(choice.value);
+  size.oninput = () => {
+    draft[selected].size = +size.value;
+    draw();
+  };
+  $("hudReset").onclick = () => {
+    draft = defaults();
+    draw();
+  };
+  $("hudCancel").onclick = close;
+  $("hudSave").onclick = () => {
+    try {
+      let obj = {};
+      try {
+        const v = JSON.parse(localStorage.getItem(key));
+        if (v?.landscape || v?.portrait) obj = v;
+      } catch {}
+      obj[orientation()] = draft;
+      localStorage.setItem(key, JSON.stringify(obj));
+    } catch {
+      $("hudNotice").textContent = "Storage blocked • allow local site data";
+      return;
+    }
+    close();
+  };
+  $("hudDock").onclick = () => editor.classList.toggle("dockLow");
+  let lastOrientation = orientation();
+  addEventListener("resize", () => {
+    if (!editor.hidden) {
+      if (lastOrientation !== orientation()) {
+        drag = null;
+        draft = read();
+      }
+      draw();
+    }
+    lastOrientation = orientation();
+    apply();
+  });
+  apply();
+  return {
+    apply,
+    edit,
+    close,
+    get editing() {
+      return !editor.hidden;
+    },
+  };
+}

@@ -1,4 +1,5 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>TACTICALS • Combat arena</title>
+<script>ASSET_CONFIG</script>
 <style>
 @font-face{font-family:Title;src:url(data:font/woff2;base64,FONT_TITLE)}
 @font-face{font-family:UI;src:url(data:font/woff2;base64,FONT_UI)}
@@ -124,6 +125,35 @@ button:disabled{opacity:.4;cursor:default}
 @media(max-height:650px){#lobby{gap:1.65vh}.setup select{height:7.5vh;min-height:23px;font-size:13px}.setup label:after{bottom:3vh}.setup{margin-bottom:1vh}.map span{font-size:12px}#lobby h1{font-size:min(14vh,11vw)}}
 @media(max-aspect-ratio:4/5){#lobby{gap:2vh}#lobby h1{font-size:clamp(48px,16.6vw,11vh)}.setup label:after{bottom:2.55vh}.setup select{height:5.3vh}#lobby .map{min-height:52px;height:9vh}#status small{font-size:8px}#score{white-space:nowrap}}
 @media(max-height:390px) and (orientation:landscape){#lobby{gap:1.1vh}.subtitle{display:none}.map{min-height:39px}.kicker{font-size:9px}.setup select{margin-top:2px}}
+#layoutEditor{z-index:18;background:radial-gradient(ellipse,#1a282de8,#071216fb),#152126;color:white;touch-action:none}
+#targets{position:absolute;inset:0;background-image:linear-gradient(#bcdfff0c 1px,transparent 1px),linear-gradient(90deg,#bcdfff0c 1px,transparent 1px);background-size:5vw 5vh}
+#targets button{transition:none;border:1px solid #afc5c7a1;background:#172528e0;border-radius:50%;cursor:move;touch-action:none;font-size:14px;letter-spacing:.03em}
+#targets button.rect{border-radius:3px}
+#targets button.selected{color:var(--y);border:2px solid var(--y);background:#5e481c;z-index:1}
+#hudTools{display:flex;gap:9px;align-items:center;justify-content:center;flex-wrap:wrap;position:absolute;top:12%;left:50%;transform:translateX(-50%);width:min(60vw,570px);background:#091114f5;border-top:2px solid var(--y);padding:10px;box-shadow:0 5px 24px #0008}
+#layoutEditor.dockLow #hudTools{top:auto;bottom:12%}
+#hudTools button,#hudTools select,#mic,#enableAudio,.muter,#editHud,#boardOpen{font:700 16px UI,Arial;background:#1a292e;border:1px solid #546264;color:white;padding:7px 10px;letter-spacing:.03em}
+#hudTools #hudSave,#mic.active,.muter.silenced{background:var(--y);color:#111a20}
+#hudNotice{width:100%;font:12px monospace;text-align:center;color:#9bb9bf;letter-spacing:.03em}
+#hudSize{width:110px;accent-color:var(--y);cursor:ew-resize;padding:0}
+#hudDock{margin-left:auto}
+#score{cursor:pointer;pointer-events:auto;white-space:nowrap}
+#touch button,#stick,#score,#screen{touch-action:none;-webkit-touch-callout:none}
+#touch button,#stick{transition:none;right:auto!important;bottom:auto!important;margin:0;padding:0;font-size:14px}
+#touch button:active{border-color:var(--y)}
+#touch #stick{display:grid;place-items:center}
+#stick i{margin:0;pointer-events:none}
+#voiceFlag{position:absolute;top:11%;left:50%;transform:translateX(-50%);background:#0a1014b0;padding:4px 10px;font:12px UI;color:#f7c26c;text-align:center}
+#players .player{display:grid;grid-template-columns:minmax(0,1fr) 60px auto;align-items:center;gap:7px;padding:6px 0;border-bottom:var(--line)}
+#players .player span:first-child{overflow:hidden;text-overflow:ellipsis}
+#players .muter{font-size:14px;min-height:34px}
+#players .player.self{color:var(--y)}
+#players .muter:hover,#editHud:hover,#boardOpen:hover,#mic:hover{border-color:var(--y)}
+#voiceState{font:14px Arial;color:#d0e7dc;text-transform:none;letter-spacing:0}
+#voiceControls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#content .scoreHint{font:14px/1.4 Arial;text-transform:none;color:#b8c8cd;letter-spacing:0}
+@media(max-width:720px){#hudTools{width:90vw;gap:6px;top:3%}#layoutEditor.dockLow #hudTools{bottom:3%}#hudTools button,#hudTools select{padding:6px;font-size:14px}#hudSize{width:90px}#players .muter{font-size:12px;padding:4px}#voiceFlag{top:14%}}
+@media(max-height:510px) and (orientation:landscape){#hudTools{top:2%;width:73vw;gap:5px;padding:6px}#layoutEditor.dockLow #hudTools{bottom:2%}#hudTools button,#hudTools select{font-size:14px;padding:5px}}
 </style></head><body>
 <canvas id="screen"></canvas>
 <section id="home">
@@ -145,10 +175,18 @@ button:disabled{opacity:.4;cursor:default}
 <footer><span>System online</span><span id="sector"></span></footer>
 </section>
 <section id="hud" class="full" hidden>
-<div id="tags"></div><div id="scope" hidden></div><div id="hurt"></div>
-<div id="cross"></div><div id="mark"></div><div id="score"></div><div id="feed"></div><div id="dead"></div><div id="progress"></div>
+<div id="fps" style="position:absolute;right:8%;top:4%;color:white;background:#000a;padding:5px" hidden></div><div id="tags"></div><div id="scope" hidden></div><div id="hurt"></div>
+<div id="cross"></div><div id="mark"></div><div id="score" role="button" aria-label="Scoreboard" tabindex="0"></div><span id="voiceFlag" hidden></span><div id="feed"></div><div id="dead"></div><div id="progress"></div>
 <div id="banner"></div><div id="message"></div><div id="status"></div><div id="ammo"></div><div id="bars"></div><canvas id="radar" width="220" height="220"></canvas>
 <button id="pause" aria-label="Pause" data-i="pause"></button>
 <div id="touch" hidden><div id="stick"><i></i></div></div></section>
 <div class="full modal" id="modal" hidden><div class="panel"><button id="close" data-i="x" aria-label="Close"></button><h2 id="title"></h2><div id="content"></div></div></div>
+<section id="layoutEditor" hidden class="full" aria-label="HUD editor">
+ <div id="targets"></div>
+ <div id="hudTools">
+ <span id="hudNotice"></span>
+ <select id="hudTarget" aria-label="Control"></select><input id="hudSize" aria-label="Control size" type="range" min="65" max="170" step="1"><span id="hudPercent"></span>
+ <button id="hudDock">Move panel</button><button id="hudReset">Reset</button><button id="hudCancel">Cancel</button><button id="hudSave">Save HUD</button>
+ </div>
+</section>
 <script>GAME_JS</script></body></html>

@@ -1,3 +1,6 @@
+import { loadAndNormalizeModel, mapAnimations } from "./assets.js";
+import { RoomVoice } from "./voice.js";
+import { layoutController } from "./layout.js";
 import { View } from "./render.js";
 import { maps, types, kit, weapons, Match, clamp, cap, dist } from "./sim.js";
 import { Room, code4, cleanName, capacity } from "./network.js";
@@ -242,6 +245,7 @@ const controls = [
   ["Cook / release to throw", "G"],
   ["Recon UAV", "3 kills • Auto"],
   ["Airstrike / drone", "4 / 5"],
+  ["Scoreboard / mic", "Tab / M"],
   ["Pause / menu", "Esc or P"],
 ];
 const table = (rows) =>
@@ -255,14 +259,17 @@ const table = (rows) =>
         "</span></div>",
     )
     .join("");
-click("help", () =>
+click("help", () => {
   dialog(
     "Field manual",
-    table(controls) +
-      "<p>Aim at the strike location before pressing 4 or 5. Earn these at 5 and 7 consecutive eliminations. On touch screens, drag the right side to look and push the stick fully forward to sprint.</p>",
-  ),
-);
+    '<button class="gold" id="editHud">Customize HUD</button>' +
+      table(controls) +
+      "<p>Aim at the strike location before pressing 4 or 5. Earn these at 5 and 7 consecutive eliminations. On touch screens, drag Fire to aim while shooting and push the stick fully forward to sprint.</p>",
+  );
+  click("editHud", customize);
+});
 function reset() {
+  clearTouches();
   pressed = {};
   edge = {};
   stick = { x: 0, y: 0 };
@@ -291,6 +298,7 @@ function closeRoom() {
   }
 }
 function leave() {
+  if (layout.editing) layout.close();
   closeRoom();
   mode = "lobby";
   sim = null;
@@ -318,6 +326,19 @@ function begin(n, hostKit, guestKit, who = 0, names = []) {
   show("home", false);
   show("hud", true);
   show("touch", touch);
+  show("voiceFlag", !!room);
+  if (room)
+    room.voice = new RoomVoice(
+      id,
+      sim.players.length,
+      signal,
+      refreshBoard,
+      room.peer.options?.config,
+    );
+  hud(0);
+  layout.apply();
+  refreshBoard();
+
   txt("banner", "");
   txt("message", "");
   txt("feed", "");
@@ -330,21 +351,126 @@ function resume() {
   paused = false;
   lock();
 }
+function customize() {
+  const fromPlay = mode === "play";
+  show("modal", false);
+  layout.edit(() => {
+    if (fromPlay && mode === "play") {
+      paused = false;
+      pause();
+    }
+  });
+}
+function signal(slot, data) {
+  if (!room?.alive || !sim.players[slot] || sim.players[slot].offline) return;
+  if (room.host)
+    room.members
+      .find((a) => a.slot === slot)
+      ?.send({ type: "voice", from: 0, data });
+  else room.send({ type: "voice", to: slot, data });
+}
+function refreshBoard() {
+  const voice = room?.voice;
+  if (!sim || mode !== "play") return;
+  if (voice) {
+    txt("voiceFlag", voice.stream ? "MIC LIVE • M TO STOP" : voice.message);
+    if ($("mic")) {
+      txt(
+        "mic",
+        voice.stream
+          ? "Turn mic off"
+          : voice.pending
+            ? "Cancel mic"
+            : "Enable mic",
+      );
+      $("mic").classList.toggle("active", !!voice.stream);
+      txt("voiceState", voice.message);
+      show("enableAudio", voice.message.includes("Enable audio"));
+    }
+  }
+  if (!$("players") || $("modal").hidden) return;
+  for (const p of sim.players) {
+    const row = $("row" + p.id);
+    if (!row) continue;
+    row.children[1].textContent = p.kills + " / " + p.deaths;
+    const b = row.querySelector("button");
+    if (!b || !voice) continue;
+    b.disabled = !!p.offline;
+    const muted = voice.muted.has(p.id);
+    b.classList.toggle("silenced", muted);
+    b.textContent = p.offline
+      ? "Left"
+      : muted
+        ? "Unmute teammate"
+        : "Mute teammate";
+    b.setAttribute("aria-pressed", String(muted));
+    b.setAttribute("aria-label", b.textContent + " " + p.name);
+  }
+}
+function board() {
+  if (!sim || mode !== "play" || layout.editing) return;
+  if ($("players") && !$("modal").hidden) {
+    resume();
+    return;
+  }
+  paused = true;
+  reset();
+  const v = room?.voice;
+  dialog(
+    "Scoreboard",
+    '<button class="gold" id="backGame">Resume</button>' +
+      (v
+        ? '<div id="voiceControls"><button id="mic"></button><button id="enableAudio" hidden>Enable audio</button><span id="voiceState"></span></div><div class="scoreHint">Mic audio goes to everyone in this room. Mute affects only what you hear.</div>'
+        : "") +
+      '<div class="small">Operator &nbsp; / &nbsp; Kills &nbsp; / &nbsp; Deaths</div><div id="players"></div>',
+    resume,
+  );
+  for (const p of [...sim.players].sort(
+    (a, b) => b.kills - a.kills || a.deaths - b.deaths,
+  )) {
+    const row = document.createElement("div");
+    row.id = "row" + p.id;
+    row.className = "player" + (id === p.id ? " self" : "");
+    row.append(document.createElement("span"), document.createElement("span"));
+    row.firstChild.textContent =
+      (sim.teams ? (p.team ? "Red • " : "Blue • ") : "") + p.name;
+    if (v && id !== p.id) {
+      const b = document.createElement("button");
+      b.className = "muter";
+      b.onclick = () => v.mute(p.id);
+      row.append(b);
+    }
+    $("players").append(row);
+  }
+  if (v) {
+    click("mic", () => v.toggle());
+    click("enableAudio", () => v.resume());
+  }
+  click("backGame", resume);
+  refreshBoard();
+}
+click("score", board);
+
 function pause() {
   if (!sim || mode !== "play" || paused) return;
   paused = true;
   reset();
   dialog(
     room ? "Match live" : "Paused",
-    '<button class="gold" id="resume">Resume</button><button class="alt" id="quit">Leave match</button>' +
+    '<button class="gold" id="resume">Resume</button><button id="boardOpen">Scoreboard</button><button id="editHud">Customize HUD</button><button class="alt" id="quit">Leave match</button>' +
       table(controls.slice(0, 9)),
     resume,
   );
   click("resume", resume);
+  click("editHud", customize);
+  click("boardOpen", board);
   click("quit", leave);
 }
 click("pause", pause);
 function end() {
+  if (layout.editing) layout.close();
+  room?.voice?.close();
+  clearTouches();
   mode = "done";
   paused = false;
   let rank = [...sim.players].sort(
@@ -491,6 +617,8 @@ function connect(host, code, name, limit = 4) {
     const p = sim.players[a.slot];
     if (p) {
       p.offline = true;
+      room.voice?.remove(a.slot);
+      room.send({ type: "voiceLeft", slot: a.slot });
       p.hp = 0;
       p.cook = 0;
       remote[a.slot] = {};
@@ -499,6 +627,28 @@ function connect(host, code, name, limit = 4) {
     if (!room.members.length) fail("All guests disconnected.");
   }
   const receive = (msg, a) => {
+    if (msg.type === "voiceLeft" && !host) {
+      room?.voice?.remove(msg.slot);
+      return;
+    }
+    if (msg.type === "voice") {
+      if (!room?.voice || mode !== "play") return;
+      if (host) {
+        if (
+          !a.joined ||
+          !a.slot ||
+          !Number.isInteger(msg.to) ||
+          msg.to === a.slot
+        )
+          return;
+        if (msg.to === 0) room.voice.receive(a.slot, msg.data);
+        else
+          room.members
+            .find((b) => b.slot === msg.to)
+            ?.send({ type: "voice", from: a.slot, data: msg.data });
+      } else room.voice.receive(msg.from, msg.data);
+      return;
+    }
     if (host) {
       if (msg.type === "join") {
         a.k = cleanKit(msg.k);
@@ -571,6 +721,7 @@ function connect(host, code, name, limit = 4) {
         const p = sim.players[i];
         p.k.w = [0, 1, 2, 3].includes(row[0]) ? row[0] : 0;
         snapshotFields.forEach((f, j) => (p[f] = Number(row[j + 1]) || 0));
+        if (p.offline && room.voice?.slots.has(i)) room.voice.remove(i);
       });
       Object.assign(sim, {
         t: msg.t,
@@ -650,6 +801,13 @@ function configureRoom(host) {
 click("host", () => configureRoom(true));
 click("join", () => configureRoom(false));
 window.addEventListener("pagehide", closeRoom);
+document.addEventListener(
+  "pointerdown",
+  () => {
+    if (room?.voice?.message.includes("Enable audio")) room.voice.resume();
+  },
+  true,
+);
 const oneShots = [
   "jump",
   "prone",
@@ -679,7 +837,25 @@ function key(code, down) {
   if (down && actions[code]) edge[actions[code]] = true;
 }
 onkeydown = (e) => {
+  if (layout.editing) {
+    if (e.code === "Escape") layout.close();
+    return;
+  }
+  if (e.code === "F3" && mode === "play") {
+    e.preventDefault();
+    $("fps").hidden = !$("fps").hidden;
+    return;
+  }
+  if (e.code === "Tab" && mode === "play") {
+    e.preventDefault();
+    if (!e.repeat) board();
+    return;
+  }
   if (e.repeat) return;
+  if (e.code === "KeyM" && mode === "play" && room?.voice) {
+    room.voice.toggle();
+    return;
+  }
   if (e.code === "Escape" && document.pointerLockElement) {
     document.exitPointerLock();
     return;
@@ -715,12 +891,61 @@ function look(x, y) {
   angleX += x * s;
   angleY -= y * s;
 }
-let aimPointer = null;
+// Pointer capture keeps Fire active outside its circle. Each finger owns one
+// role. A Fire drag takes priority over background look without stealing Move.
+const touches = new Map();
+let stickId = null,
+  fireId = null,
+  aimId = null;
+function grab(e, role, el) {
+  if (paused || mode !== "play" || layout.editing || touches.has(e.pointerId))
+    return false;
+  if (e.pointerType === "touch" && !touch) {
+    touch = true;
+    show("touch", true);
+    document.exitPointerLock?.();
+  }
+  e.preventDefault();
+  el.setPointerCapture(e.pointerId);
+  touches.set(e.pointerId, { role, x: e.clientX, y: e.clientY, el });
+  return true;
+}
+function release(e) {
+  const n = e.pointerId,
+    a = touches.get(n);
+  if (!a) return false;
+  touches.delete(n);
+  if (stickId === n) {
+    stickId = null;
+    stick = { x: 0, y: 0 };
+    $("stick").firstChild.style.transform = "";
+  }
+  if (fireId === n) fireId = null;
+  if (aimId === n) aimId = null;
+  if (!["move", "look"].includes(a.role)) key(a.role, false);
+  return true;
+}
+function clearTouches() {
+  for (const [pointerId, a] of touches) {
+    release({ pointerId });
+    if (a.el.hasPointerCapture(pointerId))
+      a.el.releasePointerCapture(pointerId);
+  }
+}
+function steer(e) {
+  const el = $("stick"),
+    r = el.getBoundingClientRect();
+  const x = e.clientX - (r.left + r.width / 2),
+    y = e.clientY - (r.top + r.height / 2);
+  const d = Math.max(r.width * 0.35, Math.hypot(x, y));
+  stick = { x: x / d, y: -y / d };
+  el.firstChild.style.transform =
+    "translate(" + stick.x * 30 + "px," + -stick.y * 30 + "px)";
+}
 $("screen").onpointerdown = (e) => {
   if (mode !== "play" || paused) return;
-  if (e.pointerType === "touch") {
-    aimPointer = [e.pointerId, e.clientX, e.clientY];
-    $("screen").setPointerCapture(e.pointerId);
+  if (e.pointerType !== "mouse") {
+    if (aimId === null && grab(e, "look", $("screen"))) aimId = e.pointerId;
     return;
   }
   if (!document.pointerLockElement) {
@@ -731,17 +956,24 @@ $("screen").onpointerdown = (e) => {
   if (e.button === 2) pressed.aim = true;
 };
 document.addEventListener("pointermove", (e) => {
-  if (aimPointer && e.pointerId === aimPointer[0]) {
-    look(
-      (e.clientX - aimPointer[1]) * 2.15,
-      (e.clientY - aimPointer[2]) * 2.15,
-    );
-    aimPointer = [e.pointerId, e.clientX, e.clientY];
-  } else if (
-    (document.pointerLockElement || mouse) &&
-    e.pointerType !== "touch"
+  const a = touches.get(e.pointerId);
+  if (a) {
+    if (e.pointerId === stickId) steer(e);
+    else if (
+      e.pointerId === fireId ||
+      (e.pointerId === aimId && fireId === null)
+    )
+      look((e.clientX - a.x) * 2.15, (e.clientY - a.y) * 2.15);
+    a.x = e.clientX;
+    a.y = e.clientY;
+    return;
+  }
+  if (
+    e.pointerType === "mouse" &&
+    fireId === null &&
+    aimId === null &&
+    (document.pointerLockElement || mouse)
   ) {
-    // Some browsers synthesize a large cursor warp just before pointerlockchange.
     const warp =
       (firstMouse || performance.now() - lockAt < 220) &&
       Math.hypot(e.movementX, e.movementY) > 90;
@@ -750,64 +982,46 @@ document.addEventListener("pointermove", (e) => {
   }
 });
 function up(e) {
-  if (e.pointerType === "touch") {
-    if (aimPointer?.[0] === e.pointerId) aimPointer = null;
-    return;
-  }
+  if (release(e) || e.pointerType !== "mouse") return;
   mouse = false;
-  if (!e.button) pressed.fire = false;
+  if (e.button === 0 && fireId === null) pressed.fire = false;
   if (e.button === 2) pressed.aim = false;
 }
 document.addEventListener("pointerup", up);
 document.addEventListener("pointercancel", up);
-for (let [label, keycode, x, y] of [
-  ["Fire", "fire", 4, 25],
-  ["ADS", "aim", 14, 13],
-  ["Jump", "Space", 4, 7],
-  ["Slide", "KeyC", 24, 5],
-  ["Prone", "KeyZ", 34, 5],
-  ["Frag", "KeyG", 4, 44],
-  ["Melee", "KeyF", 15, 33],
-  ["Gun", "KeyQ", 21, 52],
-  ["Load", "KeyR", 12, 52],
-  ["4", "Digit4", 64, 42],
-  ["5", "Digit5", 72, 42],
+document.addEventListener("lostpointercapture", release);
+for (const [label, code] of [
+  ["Fire", "fire"],
+  ["ADS", "aim"],
+  ["Jump", "Space"],
+  ["Slide", "KeyC"],
+  ["Prone", "KeyZ"],
+  ["Frag", "KeyG"],
+  ["Melee", "KeyF"],
+  ["Gun", "KeyQ"],
+  ["Load", "KeyR"],
+  ["4", "Digit4"],
+  ["5", "Digit5"],
 ]) {
-  let b = document.createElement("button");
+  const b = document.createElement("button");
   b.textContent = label;
-  b.id = "t" + keycode;
-  b.style.right = x + "%";
-  b.style.bottom = y + "%";
-  if (label === "Fire") {
-    b.style.background = "#e9942199";
-    b.style.width = b.style.height = "65px";
-  }
+  b.id = "t" + code;
+  if (code === "fire") b.style.background = "#e9942199";
   b.onpointerdown = (e) => {
-    b.setPointerCapture(e.pointerId);
-    key(keycode, true);
+    if ([...touches.values()].some((a) => a.role === code) || !grab(e, code, b))
+      return;
+    if (code === "fire") fireId = e.pointerId;
+    key(code, true);
   };
-  b.onlostpointercapture = () => key(keycode, false);
   $("touch").append(b);
 }
-let stickEl = $("stick");
-stickEl.onpointerdown = (e) => {
-  stickEl.setPointerCapture(e.pointerId);
-  stickEl.onpointermove(e);
+$("stick").onpointerdown = (e) => {
+  if (stickId === null && grab(e, "move", $("stick"))) {
+    stickId = e.pointerId;
+    steer(e);
+  }
 };
-stickEl.onpointermove = (e) => {
-  if (!stickEl.hasPointerCapture(e.pointerId)) return;
-  let r = stickEl.getBoundingClientRect(),
-    x = e.clientX - r.left - 46,
-    y = e.clientY - r.top - 46,
-    l = Math.max(33, Math.hypot(x, y));
-  stick = { x: x / l, y: -y / l };
-  stickEl.firstChild.style.transform =
-    "translate(" + (x / l) * 33 + "px," + (y / l) * 33 + "px)";
-};
-stickEl.onlostpointercapture = () => {
-  stick = { x: 0, y: 0 };
-  stickEl.firstChild.style.transform = "";
-};
+const layout = layoutController();
 function input() {
   return {
     ...edge,
@@ -873,6 +1087,7 @@ function hud(dt) {
   if (msgTime <= 0) txt("message", "");
   if ((hudTime -= dt) > 0) return;
   hudTime = 0.065;
+  if (room && paused) refreshBoard();
   const s = Math.max(0, Math.ceil(300 - sim.t));
   txt(
     "score",
@@ -1075,6 +1290,11 @@ function frame(ms) {
     if (delta > 1.15) {
       let fps = frames / delta;
       performanceLog.push([fps, view.r.info.render.calls]);
+      if (!$("fps").hidden)
+        txt(
+          "fps",
+          Math.round(fps) + " FPS  •  " + view.r.info.render.calls + " draws",
+        );
       if (performanceLog.length > 60) performanceLog.shift();
       let scale = clamp(
         view.scale + (fps < 48 ? -0.1 : fps > 57 ? 0.025 : 0),
@@ -1092,6 +1312,8 @@ function frame(ms) {
 window.onresize = () => view.resize();
 if (DEBUG)
   window.testGame = {
+    loadAndNormalizeModel,
+    mapAnimations,
     get sim() {
       return sim;
     },
@@ -1112,5 +1334,7 @@ if (DEBUG)
     },
     feedback,
     advance,
+    input,
+    layout,
   };
 requestAnimationFrame(frame);

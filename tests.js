@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import {
   Match,
+  layout,
+  floor,
   kit,
   maps,
   vec,
@@ -412,4 +414,57 @@ for (let i = 0; i < 3; i++)
       complete(s);
     },
   );
+check(
+  "Identical snapped cover and clear routes from every spawn on all three maps",
+  () => {
+    for (let i = 0; i < 3; i++) {
+      const m = layout(i);
+      assert.deepEqual(m, layout(i));
+      const props = m.boxes.filter((b) => b.key);
+      assert.equal(props.length, 8);
+      for (const o of props) {
+        assert.equal(o.base, floor(m, o.x, o.z));
+        for (const [x, z] of m.spawns)
+          assert.ok(
+            Math.hypot(
+              Math.max(0, Math.abs(o.x - x) - o.w / 2),
+              Math.max(0, Math.abs(o.z - z) - o.d / 2),
+            ) >= 2.15,
+          );
+        for (const b of m.boxes)
+          if (b !== o)
+            assert.ok(
+              Math.abs(o.x - b.x) >= (o.w + b.w) / 2 ||
+                Math.abs(o.z - b.z) >= (o.d + b.d) / 2,
+            );
+      }
+      // Flood-fill a standing player's walkable ground using a 0.5 metre grid.
+      const q = [[0, 0]],
+        seen = new Set();
+      for (let n = 0; n < q.length; n++) {
+        const [x, z] = q[n],
+          key = x + "," + z;
+        if (
+          seen.has(key) ||
+          Math.abs(x) >= m.X ||
+          Math.abs(z) >= m.Z ||
+          m.boxes.some(
+            (b) =>
+              b.base < 1.8 &&
+              Math.abs(b.x - x) < b.w / 2 + 0.36 &&
+              Math.abs(b.z - z) < b.d / 2 + 0.36,
+          )
+        )
+          continue;
+        seen.add(key);
+        q.push([x + 0.5, z], [x - 0.5, z], [x, z + 0.5], [x, z - 0.5]);
+      }
+      for (const [x, z] of m.spawns)
+        assert.ok(
+          seen.has(Math.round(x * 2) / 2 + "," + Math.round(z * 2) / 2),
+          [i, x, z].join(),
+        );
+    }
+  },
+);
 console.log(count + " checks passed");

@@ -1,0 +1,150 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const args = [
+  "--no-sandbox",
+  "--use-angle=swiftshader",
+  "--enable-unsafe-swiftshader",
+  "--disable-dev-shm-usage",
+];
+if (process.env.HTTPS_PROXY)
+  args.push("--proxy-server=" + process.env.HTTPS_PROXY);
+const b = await chromium.launch({ executablePath: process.env.CHROME, args });
+try {
+  for (const mode of process.env.PUBLIC_ASSETS
+    ? ["public"]
+    : ["local", "procedural"]) {
+    const p = await b.newPage({
+      viewport: { width: 760, height: 420 },
+      ignoreHTTPSErrors: !!process.env.TEST_PROXY_CERT,
+    });
+    const errors = [],
+      status = [];
+    p.on("pageerror", (e) => errors.push(String(e)));
+    await p.addInitScript(
+      () => (window.requestAnimationFrame = (f) => (window.raf = f)),
+    );
+    if (mode !== "local")
+      await p.route("**/assets/*.{hdr,glb}", (r) =>
+        r.fulfill({ status: 200, body: "corrupt optional file" }),
+      );
+    if (mode === "procedural") await p.route("https://**", (r) => r.abort());
+    p.on("response", (r) => {
+      if (r.url().startsWith("https:"))
+        status.push([
+          r.url().split("/").at(-1),
+          r.status(),
+          r.headers()["access-control-allow-origin"],
+        ]);
+    });
+    await p.goto("http://localhost:8090/", { timeout: 90000 });
+    const state = await p.evaluate(async (mode) => {
+      const t = testGame,
+        v = t.view,
+        a = v.assets;
+      await a.ready;
+      const check = (ok, what) => {
+        if (!ok) throw Error(what);
+      };
+      check(
+        Object.keys(a.sources).length === 10 &&
+          Object.values(a.sources).every((x) => x === mode),
+        JSON.stringify(a.sources),
+      );
+      const keys = ["ar", "smg", "sniper", "lmg"];
+      for (const [key, m] of Object.entries(a.models)) {
+        if (key === "environment") {
+          check(
+            v.stage.environment === v.world.s.environment &&
+              m.texture === v.stage.environment,
+            "environment",
+          );
+          continue;
+        }
+        const gun = keys.includes(key);
+        check(
+          Math.abs((gun ? m.size.z : m.size.y) - ASSET_MANIFEST[key].target) <
+            1e-4,
+          key + " scale",
+        );
+        if (!gun) check(Math.abs(m.box.min.y) < 0.0001, key + " grounding");
+        else check(m.muzzle.z < 0 && m.rail.y > 0, key + " alignment");
+      }
+      const map = t.mapAnimations(
+        ["Idle", "walk", "Running", "Sprint", "Gun_Fire", "Reload", "Die"].map(
+          (name) => ({ name, duration: 1 }),
+        ),
+      );
+      check(Object.values(map).every(Boolean), "clip names");
+      t.begin(0, t.kit());
+      let [me, other] = t.sim.players;
+      Object.assign(me, { x: 0, y: 0, z: 8, yaw: 0, pitch: -0.22, ads: 1 });
+      Object.assign(other, { x: 0, y: 0, z: 5, yaw: Math.PI, pitch: 0 });
+      const draw = () => v.play(t.sim, 0, 1, 0.016);
+      draw();
+      if (mode === "procedural") {
+        check(v.instances[0].count === 5 && v.held, "fallback roster");
+        return a.sources;
+      }
+      let unit = v.crowd.actors[1];
+      check(
+        unit.held.parent === unit.socket && /righthand/i.test(unit.socket.name),
+        "hand parent",
+      );
+      check(
+        unit.socket
+          .getWorldPosition(unit.g.position.clone())
+          .distanceTo(unit.held.getWorldPosition(unit.g.position.clone())) <
+          0.0001,
+        "hand offset",
+      );
+      if (mode === "public")
+        check(
+          unit.asset.axis === "-Z" && unit.asset.skin,
+          "Three soldier facing",
+        );
+      else
+        check(
+          unit.asset.clips.reload && unit.asset.clips.shoot,
+          "default animation clips",
+        );
+      for (let w = 0; w < 4; w++) {
+        me.k.w = w;
+        me.k.optic = w % 2;
+        me.k.skin = w;
+        other.k.w = w;
+        other.motion = 1;
+        draw();
+        const aim = v.held.userData.sight
+          .clone()
+          .applyMatrix4(v.held.matrixWorld)
+          .project(v.handcam);
+        check(
+          Math.abs(aim.x) < 1e-5 && Math.abs(aim.y) < 1e-5,
+          keys[w] + " ADS",
+        );
+        check(unit.gun === a.models[keys[w]], "third-person swap");
+      }
+      check(unit.clip === unit.asset.clips.walk, "walking");
+      t.sim.t = 0.2;
+      v.shots[1] = 0.5;
+      draw();
+      if (unit.asset.clips.shoot)
+        check(unit.clip === unit.asset.clips.shoot, "shooting");
+      other.reload = 1;
+      draw();
+      if (unit.asset.clips.reload)
+        check(unit.clip === unit.asset.clips.reload, "reloading");
+      return [a.sources, unit.socket.name, unit.asset.axis];
+    }, mode);
+    if (mode === "public") {
+      console.log(status);
+      assert.equal(status.length, 10);
+      assert(status.every(([key, s, c]) => s === 200 && c === "*"));
+    }
+    assert.deepEqual(errors, []);
+    console.log("PASS", mode, "assets", state);
+    await p.close();
+  }
+} finally {
+  await b.close();
+}

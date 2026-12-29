@@ -9,6 +9,9 @@ const js = await build({
   define: { DEBUG: process.env.DEBUG_GAME === "1" ? "true" : "false" },
 });
 let html = fs.readFileSync("src/index.html", "utf8");
+html = html.replace("ASSET_CONFIG", () =>
+  fs.readFileSync("src/manifest.js", "utf8"),
+);
 let assets = {
   FONT_TITLE:
     "node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2",
@@ -52,7 +55,7 @@ const licenses = libs
   .join("\n\n");
 fs.appendFileSync(
   "dist/Tacticals.html",
-  "\n<!-- Third-party notices\n" +
+  "\n<!-- Third-party notices\nMeshoptimizer (MIT) Copyright (C) 2016-2024, by Arseny Kapoulkine. The MIT terms below apply.\n" +
     licenses.replaceAll("-->", "-- >") +
     "\n-->\n",
 );

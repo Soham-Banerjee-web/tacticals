@@ -77,6 +77,11 @@ try {
       return;
     }
     requests.push(req.url);
+    if (/^\/tacticals\/assets\/[a-z]+\.(glb|hdr)$/.test(req.url)) {
+      res.writeHead(200, { "Content-Type": "application/octet-stream" });
+      res.end(readFileSync("docs/" + req.url.slice(11)));
+      return;
+    }
     if (req.url !== "/tacticals/") {
       res.writeHead(404);
       res.end();
@@ -111,9 +116,10 @@ try {
       null,
       { timeout: 60000 },
     );
-    assert.deepEqual(requests, ["/tacticals/"]);
+    assert.equal(new Set(requests).size, 11);
+    assert(requests.slice(1).every((v) => v.startsWith("/tacticals/assets/")));
     console.log(
-      "PASS Production build at /tacticals/ with no asset requests, capacity field, Canal and Veteran 6v6",
+      "PASS Production build at /tacticals/ with ten relative assets, capacity field, Canal and Veteran 6v6",
     );
   } finally {
     server.close();

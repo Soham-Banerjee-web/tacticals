@@ -1,46 +1,43 @@
-# Tacticals 2.0 verification
+# Tacticals 3.0 verification
 
-The release was exercised under Node.js 24 and headless Chromium 131. See **results/verify.txt** for the recorded verification run. Run **npm run verify** to repeat it following the setup in the README.
+The full log is in [results/verify.txt](results/verify.txt). The suite uses Node 24, headless Chromium 131 and software WebGL 2. Use **npm run verify** to repeat the local tests on an unmodified release. The model tests are regression checks for the supplied defaults. For highly customized replacements, check their clips and sockets separately.
 
-## Friend rooms
+## Loader and placement
 
-- The browser test opened four clients. It rejected a limit of 13 and disabled starting alone. A room set to 3 filled with the host and two guests. The fourth client was refused, then successfully joined after a guest left.
-- The second guest’s movement reached the host and the other guest. The running game rejected a late join. A guest disconnect left the other two playing. Losing the host returned the remaining guest to the lobby.
-- The browser clients used the local server's WebSocket fallback. Two separate Node tests used PeerJS with werift WebRTC data channels on loopback. The first tested input, state synchronization and disconnect timeout. The second admitted 11 guests, checked that each moved a unique player, delivered a full snapshot to all 11 and rejected a thirteenth player.
-- These tests establish the local room logic and transport behavior. A 12-device match across the internet, public signaling uptime, mobile performance and NAT traversal remain unverified.
+- The browser fetched ten local files from the bundled asset folder. The loader checked the actor height, all four weapon lengths, the ground plane, the muzzle direction and both environment maps.
+- A second run substituted invalid local files to exercise the actual public URLs. All nine GLBs and the Radiance HDR were served with HTTP 200 and wildcard CORS. The public test used the environment’s HTTPS proxy. Separate curl requests checked the binary responses and headers. Browser CORS enforcement stayed enabled.
+- Both paths exercised walk, gun changes and centered aim with both iron and holographic sights. The grip coincided with RightHand in the packaged model and mixamorigRightHand on the public skinned character. The packaged operator’s shoot and reload actions were tested. Death and die keyword detection was checked with synthetic clip names. The supplied operator uses physics for deaths.
+- When every request failed or returned corrupt data, a six-player solo round still rendered with procedural models. The production smoke test used a file URL and a nested HTTP path.
+- Public checks can be repeated by running **node build.js** with DEBUG_GAME set to 1, starting **npm start**, and running **node asset-test.js** with PUBLIC_ASSETS set to 1 in a second terminal. Run **npm run build** afterwards to restore the production bundle. Third-party asset availability and arbitrary user models cannot be guaranteed.
 
-## Match simulation
+## Simulation
 
-All 27 checks passed. Six unattended rounds used bot input for the local slot and ran to the game’s end condition at a fixed 90 Hz step. Free-for-All deaths include self-inflicted damage. Team scores count opposing eliminations.
+All 28 simulation checks passed, including six unattended matches. Each team round had six players on each side. The local player slot used bot input for the unattended matches. Test results are from a fixed seed.
 
-| Arena | Free-for-All duration | Shots | Deaths | 6v6 difficulty | 6v6 duration | Blue vs Red |
+| Map | FFA time | Shots | Deaths | 6v6 difficulty | Team time | Score |
 | --- | ---: | ---: | ---: | --- | ---: | ---: |
-| Killhouse | 138.3 s | 570 | 59 | Recruit | 173.1 s | 41–50 |
-| Highrise Rooftop | 118.9 s | 817 | 66 | Regular | 116.4 s | 43–50 |
-| Desert Canal Outpost | 194.9 s | 1,711 | 63 | Veteran | 75.4 s | 35–50 |
+| Killhouse | 151.1 s | 627 | 68 | Recruit | 188.2 s | 42–50 |
+| Highrise Rooftop | 108.4 s | 687 | 55 | Regular | 108.0 s | 42–50 |
+| Desert Canal Outpost | 194.4 s | 1,680 | 62 | Veteran | 68.0 s | 26–50 |
 
-A seventh 6v6 round on Canal used a controlled opening. The harness sprinted, slid and went prone, then placed five distinct targets in sequence and compensated the MK-62 recoil while firing. Five eliminations unlocked an airstrike. The test consumed the charge, counted four explosions and checked thermite attachment. It returned all slots to bot control to finish the round in 143.2 simulated seconds at 38–50.
+A separate controlled 6v6 Canal opening exercised sprint, slide, prone, MK-62 recoil compensation, five eliminations against placed targets, the four-impact airstrike and thermite. Bots finished that round after 139.1 simulated seconds at 36–50. Edge tests included corner clearance, frag self-detonation, switching during melee, thermite on moving players and fixed surfaces, and killstreak consumption. Each of the three layouts had eight new grounded footprints without overlaps. A flood-fill checked that a standing player has a path from each spawn to the centre.
 
-Other cases cover the 20-shot LMG opening and repeating 12-shot segment, front and rear melee, switching during a lunge, ammo persistence, hit multipliers, postures, a corner and blocked prone, landing and fall damage, cooking a frag to zero, bouncing, blast falloff, five-second thermite burns, sticking to players and walls and floors, friendly fire, UAV and drone strikes. The reference still informed the weapon's silhouette and ammunition belt. The recoil curve is an original tuning choice. Fragment particles are visual and damage uses blast distance and occlusion.
+## Rendering
 
-## Graphics and deployment
+A short 24-frame benchmark ran after two warmup frames per map at a CSS viewport of 854 × 480 and a software render scale of 0.65. The benchmark synchronizes GPU completion with a pixel read and includes simulation work. All 11 remote slots were alive. Instanced rigid meshes and frustum checks reduced submission costs. The Canal camera change altered 48,208 green-channel pixels on the reflection target. Both strike jets appeared in all three tests.
 
-The renderer drew all 11 other combatants and both incoming jets on each map. The 384 × 216 Canal reflection buffer contained 249 different green-channel levels. Turning the camera changed 47,302 pixels by over five levels in that channel. The test rendered 24 timed frames per map at an 854 × 480 browser viewport with adaptive resolution and SwiftShader software WebGL.
-
-| Arena | Sampled draw calls per frame | Software FPS |
+| Map | Draw calls per frame | Software FPS |
 | --- | ---: | ---: |
-| Killhouse | 27 | 6.20 |
-| Highrise Rooftop | 19 | 10.40 |
-| Desert Canal Outpost | 18–32 | 5.32 |
+| Killhouse | 51 | 6.18 |
+| Highrise Rooftop | 43 | 8.22 |
+| Desert Canal Outpost | 36–67 | 7.29 |
 
-The samples include the normal gameplay camera and periodic water passes. Peak effects can cost more. Instancing, static geometry batching, resolution scaling and a reflection refresh every third frame limit rendering work. Sustained 60 FPS on hardware remains unverified.
+This environment had no hardware GPU. Sustained 60 FPS remains unverified. F3 toggles an in-game FPS and draw-call counter. Recheck after changing models, especially dense animated rigs.
 
-The production HTML passed a standalone browser check for Gunsmith selections, combat, prone, swapping, grenades, pause and exit. A local HTTP server then served the same bytes at **/tacticals/**. The test set the capacity field to 12, chose Canal and started Veteran 6v6. No separate game assets were requested. No public deployment was performed.
+## Controls and friend rooms
 
-## Key fixes
+Chromium touch emulation checked simultaneous joystick movement, six Fire drag steps, gradual ADS, ammo use, release and cancellation without pointer lock. A custom 126% Fire control retained the same bounds to within 0.1 CSS pixels after a page restart. Landscape layout was restored on rotation. Physical phones were not tested.
 
-- The host counts admitted players independently of pending connections. A rejected or departed guest cannot replace another player’s input.
-- A lobby departure releases the seat. During a match disconnected slots are marked offline and cleared without renumbering active players.
-- Prone clearance now tracks leg space. Rear hitboxes follow the body. Stair navigation respects the character radius and reachable step heights.
-- A melee lunge blocks weapon swapping until it finishes. A cooked frag fires one explosion and clears on respawn. Cycling weapons preserves ammunition.
-- The production build embeds all assets, writes the Pages entry point and excludes diagnostic hooks.
+The room test used four browser clients and local WebSocket fallback for gameplay messages. It covered invalid capacity, a full room, seat reuse, synchronized movement, late join rejection, guest departure and host loss. A simulated microphone and denied permission exercised listening, remote audio creation and the scoreboard buttons. On departure the outgoing track ended, both sender connections closed and the two listeners removed their audio links.
+
+A separate WebRTC loopback used werift and Opus silence to check audio delivery, mute, permission races and cleanup. Two PeerJS loopback tests covered data synchronization, disconnect timeout, all 12 seats and refusal of a thirteenth player. Real phone microphones, mobile GPU frame rates, and a multi-device internet match behind independent routers remain unverified.

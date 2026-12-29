@@ -28,11 +28,11 @@ export function scenery(id, renderer, lite = false) {
   const m = layout(id),
     { X, Z } = m,
     s = new T.Scene(),
-    haze = [0xffdeb1, 0xd9cee1, 0xffd494][id],
-    dir = V(33, 32, -26),
-    sun = new T.DirectionalLight(0xffe1b1, 2.32);
+    haze = [0xf6dab3, 0xc9c4c4, 0xffd5a7][id],
+    dir = V(37, 27, -24),
+    sun = new T.DirectionalLight(0xffdfa9, 2.68);
   s.fog = new T.FogExp2(haze, [0.021, 0.015, 0.014][id]);
-  s.add(new T.HemisphereLight(0xc5e7ff, 0xdbc199, 1.62), sun);
+  s.add(new T.HemisphereLight(0xc1d9f8, 0xd5ac88, 1.52), sun);
   sun.position.copy(dir);
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(lite ? 768 : 1536);
@@ -72,6 +72,22 @@ export function scenery(id, renderer, lite = false) {
       c.fillStyle = rand() < 0.5 ? "#00000009" : "#ffffff18";
       c.fillRect(rand() * n, rand() * n, rand() * 9, rand() * 55);
     }
+    for (let k = 0; k < 230; k++) {
+      const x = rand() * n,
+        y = rand() * n;
+      c.fillStyle = k % 2 ? "#43372221" : "#eee2cb44";
+      c.fillRect(x, y, 1 + rand() * 1.7, 6 + rand() * 119);
+      if (k % 7 === 0) c.fillRect(x, y, 19 + rand() * 40, 1.4);
+    }
+    for (let k = 0; k < 28; k++) {
+      const x = rand() * n,
+        y = rand() * n;
+      const stain = c.createRadialGradient(x, y, 0, x, y, 23 + rand() * 52);
+      stain.addColorStop(0, "#51362226");
+      stain.addColorStop(1, "#95583900");
+      c.fillStyle = stain;
+      c.fillRect(x - 75, y - 75, 150, 150);
+    }
     grit(c, n);
     c.fillStyle = "#241e1360";
     c.fillRect(0, 0, n, 2);
@@ -94,7 +110,7 @@ export function scenery(id, renderer, lite = false) {
   const iron = 0x454c4c,
     ivory = 0xe3dcc5,
     yellow = 0xffb52c,
-    teal = 0x1c6261;
+    teal = 0x364e73;
   function label(txt, x, y, z, r, w, color = "#f6f4da", back = "#183640") {
     let t = tex(256, (c, n) => {
       c.fillStyle = back;
@@ -162,6 +178,188 @@ export function scenery(id, renderer, lite = false) {
         d.box(yellow, 0, 0.01, z + j * 2.48, 8, 0.02, 0.09);
     }
   }
+  // All opaque prop parts join the existing static batches. The canvas bed
+  // and cab fill a pre-existing cover footprint, preserving sight lines.
+  function hauler(x, z) {
+    const cab = x + 2.78,
+      rubber = 0x202427,
+      body = 0x576054,
+      canvas = 0x7c7861;
+    d.box(rubber, x, 0.65, z, 7.96, 0.63, 2.75);
+    b.box(body, x, 0.97, z, 8, 0.67, 2.95);
+    b.box(canvas, x - 1.25, 2.1, z, 5.5, 1.8, 2.94);
+    b.box(body, cab, 1.78, z, 2.39, 1.62, 2.93);
+    d.box(0x24373b, cab, 2.38, z, 2.44, 0.83, 2.97);
+    d.box(body, cab, 2.89, z, 2.52, 0.21, 3);
+    d.box(iron, x + 4, 1.03, z, 0.145, 0.94, 2.92);
+    d.box(0x111819, x + 4.08, 1.16, z, 0.04, 0.7, 1.48);
+    for (let i = 0; i < 9; i++)
+      d.box(0x646761, x + 4.11, 1.16, z - 0.66 + i * 0.165, 0.032, 0.66, 0.042);
+    d.box(body, x + 4.02, 2.38, z, 0.08, 0.85, 0.073);
+    for (let s of [-1, 1]) {
+      for (let axle of [-2.99, -1.56, 2.71]) {
+        d.cyl(
+          rubber,
+          x + axle,
+          0.62,
+          z + 1.335 * s,
+          0.617,
+          0.44,
+          PI / 2,
+          0,
+          0.617,
+          16,
+        );
+        d.cyl(iron, x + axle, 0.62, z + 1.565 * s, 0.342, 0.071, PI / 2);
+        d.cyl(body, x + axle, 0.62, z + 1.61 * s, 0.178, 0.076, PI / 2);
+        for (let j = 0; j < 6; j++)
+          d.cyl(
+            0x909080,
+            x + axle + Math.cos((j * PI) / 3) * 0.233,
+            0.62 + Math.sin((j * PI) / 3) * 0.233,
+            z + 1.607 * s,
+            0.035,
+            0.03,
+            PI / 2,
+            0,
+            0.035,
+            6,
+          );
+      }
+      for (let j = 0; j < 6; j++) {
+        d.box(
+          0x44483f,
+          x - 3.89 + j * 1.04,
+          2.08,
+          z + 1.488 * s,
+          0.081,
+          1.86,
+          0.043,
+        );
+        d.box(
+          trimMetal,
+          x - 3.89 + j * 1.04,
+          1.46,
+          z + 1.518 * s,
+          0.102,
+          0.126,
+          0.039,
+        );
+      }
+      d.box(body, cab - 0.75, 2.35, z + s * 1.482, 0.099, 0.88, 0.084);
+      d.box(body, cab + 0.93, 2.35, z + s * 1.482, 0.121, 0.88, 0.084);
+      d.box(blackSteel, cab - 0.29, 1.81, z + s * 1.476, 0.3, 0.07, 0.061);
+      d.box(0xedd393, x + 4.085, 1.24, z + 1.14 * s, 0.063, 0.266, 0.353);
+      d.box(blackSteel, x - 4.034, 1.53, z + 0.94 * s, 0.046, 2.9, 0.081);
+      d.box(0xc94e2e, x - 4.043, 1.07, z + 1.3 * s, 0.07, 0.185, 0.233);
+    }
+  }
+  const trimMetal = 0x87867a,
+    blackSteel = 0x2e3739;
+  function revetment(x, z, w, l, h) {
+    const rows = Math.round(h / 0.26),
+      cols = Math.round(w / 0.82),
+      height = h / rows;
+    b.box(0x5a5e49, x, h * 0.48, z, w - 0.16, h * 0.95, l - 0.17);
+    for (let j = 0; j < rows; j++) {
+      for (let k = 0; k < cols; k++)
+        for (let s of [-1, 1]) {
+          const a = x - w / 2 + ((k + 0.5) * w) / cols + (j % 2 ? 0.04 : -0.04);
+          d.put(
+            new T.SphereGeometry(1, 7, 5).scale(
+              (w / cols) * 0.58,
+              height * 0.63,
+              0.35,
+            ),
+            [0x626955, 0x62604a, 0x777758][(j + k) % 3],
+            a,
+            height * (j + 0.51),
+            z + s * (l * 0.5 - 0.29),
+            0,
+            rand() * 0.12,
+            rand() * 0.09,
+          );
+        }
+    }
+  }
+  function facade(o) {
+    const { x, z, w, d: l, h, base } = o;
+    const wide = w >= l,
+      span = wide ? w : l,
+      depth = wide ? l : w;
+    for (let sign of [-1, 1]) {
+      function panel(c, u, v, length, height, thick, off = 0) {
+        const k = sign * (depth / 2 + thick * 0.5 + off);
+        d.box(
+          c,
+          x + (wide ? u : k),
+          base + v,
+          z + (wide ? k : u),
+          wide ? length : thick,
+          height,
+          wide ? thick : length,
+        );
+      }
+      panel(id === 2 ? 0x946643 : 0x716d60, 0, 0.166, span, 0.332, 0.035);
+      if (o.kind === "wall" && id === 0) {
+        for (let v = 0; v < Math.ceil(span * 5); v++) {
+          const u = (rand() - 0.5) * span * 0.96;
+          panel(
+            0xc4a575,
+            u,
+            h * 0.44 + (rand() - 0.5) * 0.15,
+            0.05 + rand() * 0.15,
+            0.012 + rand() * 0.042,
+            0.012,
+            0.025,
+          );
+        }
+        for (let n = -span / 2 + 0.22; n < span / 2; n += 1.12) {
+          panel(0x7d694b, n, h * 0.72, 0.018, h * 0.51, 0.015);
+          for (const level of [0.17, 0.58, 0.91])
+            panel(0x4f4d42, n, h * level, 0.044, 0.044, 0.018, 0.008);
+        }
+      }
+      if (o.kind === "roof") {
+        for (let n = -span / 2 + 1; n < span / 2 - 0.9; n += 2.5) {
+          panel(0x3c484e, n, 1.84, 2.17, 1.59, 0.041);
+          panel(0x62808b, n, 1.9, 2.04, 1.29, 0.025, 0.042);
+          panel(0x9cabb2, n, 1.9, 0.063, 1.45, 0.024, 0.071);
+          panel(blackSteel, n, 2.58, 2.23, 0.11, 0.12, 0.044);
+        }
+      }
+      if (o.kind === "sand" && h > 2.7) {
+        panel(0x7b5132, 0, h * 0.85, span, 0.091, 0.088);
+        panel(0x493f33, 0, 1.05, 1.02, 2.1, 0.101);
+        for (let j = 0; j < 5; j++)
+          panel(0x706046, 0, 0.32 + j * 0.379, 0.916, 0.341, 0.035, 0.104);
+        for (let j of [-1, 1]) {
+          panel(blackSteel, j * 1.19, h * 0.68, 1.21, 0.831, 0.081);
+          panel(0x637070, j * 1.19, h * 0.68, 1.063, 0.699, 0.027, 0.085);
+          panel(blackSteel, j * 1.19, h * 0.68, 0.065, 0.766, 0.023, 0.112);
+          panel(0xb28b63, j * 1.19, h * 0.68 + 0.44, 1.357, 0.093, 0.265);
+        }
+      }
+    }
+  }
+  if (!id) {
+    for (const sgn of [-1, 1]) {
+      const x = sgn * 6,
+        z = -sgn * (Z + 4);
+      b.box(0xb79568, x, 3.2, z, 13, 6.4, 5);
+      d.box(0x484742, x, 6.45, z, 13.6, 0.21, 5.8);
+      d.box(0x344f71, x, 3.6, z, 13.17, 0.38, 5.12);
+      for (let j = -5; j < 6; j += 2) {
+        d.box(blackSteel, x + j, 4.92, z, 1.42, 1.42, 5.084);
+        d.box(0x777a6f, x + j, 4.92, z, 0.071, 1.47, 5.136);
+        d.box(0x675842, x + j + 0.88, 3.2, z, 0.095, 6.4, 5.16);
+      }
+      for (let j = 0; j < 4; j++)
+        d.box(iron, x - 4 + j * 2.68, 7, z + 0.2, 0.081, 1.17, 0.091);
+      d.box(yellow, x, 7.59, z + 0.2, 8.34, 0.067, 0.068);
+    }
+  }
+
   for (let o of m.boxes) {
     let { x, z, w, d: l, h, base: y, kind: k } = o,
       front = w >= l,
@@ -181,6 +379,16 @@ export function scenery(id, renderer, lite = false) {
                   : k === "edge" && !id
                     ? 0x97a197
                     : 0xbbbcb6;
+    if (k === "prop") continue;
+    if (id === 2 && k === "cargo") {
+      hauler(x, z);
+      continue;
+    }
+    if (id !== 1 && k === "crate" && h <= 1.45) {
+      revetment(x, z, w, l, h);
+      continue;
+    }
+    if (k === "wall" || k === "roof" || k === "sand") facade(o);
     b.box(c, x, y + h / 2, z, w, h, l);
     if (k === "edge" || k === "wall" || k === "sand" || k === "roof") {
       d.box(
@@ -278,7 +486,65 @@ export function scenery(id, renderer, lite = false) {
           );
         }
       }
+      if (!cargo) {
+        for (let j of [-1, 1]) {
+          d.box(
+            0x5c5345,
+            x + w * j * 0.33,
+            y + h / 2,
+            z,
+            0.1,
+            h + 0.04,
+            l + 0.055,
+          );
+          for (let m of [-1, 1])
+            d.box(
+              0x95856c,
+              x + w * j * 0.33,
+              y + h * 0.34,
+              z + m * (l * 0.5 + 0.041),
+              0.154,
+              0.169,
+              0.053,
+            );
+        }
+      }
       if (cargo) {
+        for (let j of [-1, 1]) {
+          for (let q of [-1, 1]) {
+            d.cyl(
+              0xa29072,
+              x + w * j * 0.33,
+              y + h / 2,
+              z + q * (l * 0.5 + 0.092),
+              0.034,
+              h * 0.94,
+              0,
+              0,
+              0.034,
+              7,
+            );
+            d.box(
+              iron,
+              x + w * j * 0.32,
+              y + 0.81,
+              z + q * (l * 0.5 + 0.123),
+              0.323,
+              0.064,
+              0.065,
+            );
+          }
+          for (let a = 0; a < 3; a++)
+            d.box(
+              0xb8a277,
+              x + w * 0.5 * j,
+              y + 0.48 + a * 0.81,
+              z + l * 0.48,
+              0.194,
+              0.15,
+              0.25,
+            );
+        }
         for (let t = -l / 2 + 0.22; t < l / 2; t += 0.305)
           d.box(c, x, y + h / 2, z + t, w + 0.11, h - 0.18, 0.105);
         for (let t = -w / 2 + 0.22; t < w / 2; t += 0.305)
@@ -438,6 +704,7 @@ export function scenery(id, renderer, lite = false) {
     s,
     m,
     water,
+    install: populateCover(m, s, sun),
     rt,
     update(cam, t, force = false) {
       cloudlets.position.set(Math.sin(t * 0.5), Math.sin(t * 0.3), (t % 6) - 3);
@@ -463,6 +730,7 @@ export function scenery(id, renderer, lite = false) {
     },
     dispose() {
       s.traverse((o) => {
+        if (o.geometry?.userData.shared) return;
         o.geometry?.dispose();
         o.material?.map?.dispose();
         o.material?.dispose();
@@ -471,4 +739,103 @@ export function scenery(id, renderer, lite = false) {
       rt?.dispose();
     },
   };
+}
+// Batch the static pieces of each model across all approved cover footprints.
+function coverGroup(key, slots) {
+  const root = G(),
+    batch = new Batch(new T.MeshLambertMaterial({ vertexColors: true }));
+  for (let { x, z, base: y, w, d, h, side } of slots) {
+    if (key === "barrel") {
+      batch.cyl(0x925434, x, y + h / 2, z, 0.385, h);
+      for (const k of [0.04, 0.31, 0.68, 0.96])
+        batch.cyl(0x3f403d, x, y + k * h, z, 0.396, 0.039);
+    } else if (key === "vehicle") {
+      const part = (c, u, v, a, b, l) =>
+        batch.box(
+          c,
+          x + (side ? 0 : u),
+          y + v,
+          z + (side ? u : 0),
+          side ? l : a,
+          b,
+          side ? a : l,
+        );
+      part(0x51584a, 0, 0.62, 4.25, 0.76, 2);
+      part(0x354044, -0.43, 1.27, 3.1, 0.57, 1.91);
+      part(0x5b5b4c, -0.43, 1.564, 3.13, 0.072, 1.94);
+      for (const a of [-1, 1])
+        for (const b of [-1, 1])
+          batch.cyl(
+            0x232525,
+            x + a * (side ? 0.92 : 1.39),
+            y + 0.4,
+            z + b * (side ? 1.39 : 0.92),
+            0.4,
+            0.29,
+            side ? 0 : PI / 2,
+            side ? PI / 2 : 0,
+          );
+    } else {
+      batch.box(
+        key === "barrier" ? 0x9b9788 : 0x665841,
+        x,
+        y + h / 2,
+        z,
+        w,
+        h,
+        d,
+      );
+      for (const k of [0.12, 0.87])
+        batch.box(
+          key === "barrier" ? 0xfca42a : 0x39382e,
+          x,
+          y + h * k,
+          z,
+          w + 0.01,
+          0.08,
+          d + 0.01,
+        );
+    }
+  }
+  batch.finish(root);
+  return root;
+}
+function populateCover(m, s, sun) {
+  const groups = {};
+  for (const b of m.boxes) if (b.key) (groups[b.key] ??= []).push(b);
+  const defaults = {};
+  for (const [key, slots] of Object.entries(groups)) {
+    defaults[key] = coverGroup(key, slots);
+    s.add(defaults[key]);
+  }
+  function install(key, asset) {
+    const slots = groups[key];
+    if (!slots || !asset || !defaults[key].visible) return;
+    const { root, size } = asset;
+    root.updateMatrixWorld(true);
+    root.traverse((o) => {
+      if (!o.isMesh || !o.visible) return;
+      const instances = new T.InstancedMesh(
+        o.geometry,
+        o.material,
+        slots.length,
+      );
+      instances.castShadow = instances.receiveShadow = true;
+      slots.forEach(({ x, z, base, w, d, h, sign }, i) => {
+        const turn = size.x > size.z !== w > d;
+        const matrix = new T.Matrix4().makeRotationY(
+          (turn ? PI / 2 : 0) + (sign < 0 ? PI : 0),
+        );
+        matrix.scale(
+          V((turn ? d : w) / size.x, h / size.y, (turn ? w : d) / size.z),
+        );
+        matrix.setPosition(x, base, z);
+        instances.setMatrixAt(i, matrix.multiply(o.matrixWorld));
+      });
+      s.add(instances);
+    });
+    defaults[key].visible = false;
+    sun.shadow.needsUpdate = true;
+  }
+  return install;
 }

@@ -23,7 +23,9 @@ try {
     window.requestAnimationFrame = (f) => (window.nextFrame = f);
   });
   await p.goto("http://localhost:8090/", { timeout: 90000 });
-  await p.evaluate(() => document.fonts.ready);
+  await p.evaluate(() =>
+    Promise.all([document.fonts.ready, testGame.view.assets.ready]),
+  );
   const stats = await p.evaluate(() => {
     const t = testGame,
       v = t.view,
@@ -52,7 +54,10 @@ try {
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
       let benchmark = {
         i,
-        actors: v.instances[0].count,
+        actors: v.shadows.count,
+        visible: v.crowd.count,
+        batches: v.crowd.batches.size,
+        triangles: v.r.info.render.triangles,
         fps: (24000 / (performance.now() - start)).toFixed(2),
         calls: [Math.min(...calls.slice(2)), Math.max(...calls.slice(2))],
       };
@@ -87,7 +92,12 @@ try {
     return res;
   });
   console.log(stats);
-  assert(stats.every((m) => m.actors === 11 && m.jets === 2));
+  assert(
+    stats.every(
+      (m) =>
+        m.actors === 11 && m.jets === 2 && m.visible > 0 && m.batches >= 10,
+    ),
+  );
   assert(stats[2].reflectionRange > 5 && stats[2].changedPixels > 100);
   assert.deepEqual(errors, []);
 } finally {
