@@ -1,3 +1,4 @@
+import { buttonIcon } from "./controls.js";
 const $ = (id) => document.getElementById(id);
 const key = "tacticals.hud.3";
 const clamp = (x, l, h) => Math.max(l, Math.min(x, h));
@@ -11,8 +12,8 @@ const spec = [
   ["tKeyZ", "Prone", 63, 84, 52, 83, 50],
   ["tKeyG", "Lethal", 93, 36, 87, 49, 48],
   ["tKeyF", "Melee", 81, 50, 68, 57, 48],
-  ["tKeyQ", "Gun", 73, 32, 65, 44, 46],
-  ["tKeyR", "Load", 83, 29, 85, 38, 46],
+  ["tKeyQ", "Switch gun", 73, 32, 65, 44, 46],
+  ["tKeyR", "Reload", 83, 29, 85, 38, 46],
   ["tDigit4", "Strike", 25, 43, 33, 40, 46],
   ["tDigit5", "Drone", 17, 40, 14, 40, 46],
   ["radar", "Radar", 10, 17, 15, 12, 94],
@@ -86,7 +87,7 @@ export function layoutController() {
     choice.add(new Option(label, id));
     const b = document.createElement("button");
     b.dataset.target = id;
-    b.textContent = label;
+    buttonIcon(b, id, label);
     b.className = item.length === 8 ? "rect" : "";
     b.onpointerdown = (e) => {
       if (drag) return;

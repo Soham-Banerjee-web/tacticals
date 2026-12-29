@@ -668,7 +668,7 @@ const camo = 0xfefefe,
   web = 0x545647,
   trim = 0x92856b,
   amber = 0xe99536;
-class KitBatch extends Batch {
+export class KitBatch extends Batch {
   constructor() {
     super(fabric);
   }
@@ -685,7 +685,7 @@ class KitBatch extends Batch {
     }
   }
 }
-function glovedHand(b, x, y, z, s) {
+export function glovedHand(b, x, y, z, s) {
   b.ball(carbon, x, y, z, 0.055, 0.055, 0.078);
   for (let j = 0; j < 4; j++) {
     const dz = z - 0.045 + j * 0.029;
@@ -719,16 +719,18 @@ function glovedHand(b, x, y, z, s) {
   );
 }
 export function addArms(g, grip, reach) {
-  let b = new KitBatch();
-  sleeves(b, grip, reach);
-  b.finish(g, false);
+  for (const side of [-1, 1]) {
+    const b = new KitBatch();
+    sleeves(b, grip, reach, side);
+    b.finish(g, false).name = side < 0 ? "SupportArm" : "TriggerArm";
+  }
 }
-function sleeves(b, grip, reach) {
-  for (const s of [-1, 1]) {
+function sleeves(b, grip, reach, side) {
+  for (const s of side ? [side] : [-1, 1]) {
     const left = s < 0,
       z = left ? (reach ?? -0.247) : (grip?.z ?? 0.098),
       x = left ? -0.047 : 0.027,
-      y = left ? -0.055 : (grip?.y ?? -0.144);
+      y = left ? (grip?.y === 0 ? 0.02 : -0.055) : (grip?.y ?? -0.144);
     glovedHand(b, x, y, z, -s);
     const start = V(x, y - 0.018, z + 0.046),
       end = V(s * (left ? 0.228 : 0.218), left ? -0.255 : -0.307, z + 0.43);

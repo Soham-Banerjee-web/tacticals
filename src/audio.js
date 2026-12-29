@@ -38,6 +38,18 @@ export function sound(key, v = 1) {
     s.stop(t + len + 0.01);
   }
   switch (key) {
+    case "eject":
+      voice(2600, 400, 0.123, 0.46, 0, true);
+      voice(432, 81, 0.08, 0.11);
+      break;
+    case "insert":
+      voice(230, 48, 0.12, 0.28);
+      voice(3240, 510, 0.105, 0.62, 0.014, true);
+      break;
+    case "rack":
+      voice(1100, 4600, 0.112, 0.43, 0, true);
+      voice(4500, 320, 0.117, 0.52, 0.08, true);
+      break;
     case "step":
       voice(126, 41, 0.125, 0.065);
       voice(770, 170, 0.13, 0.118, 0, true);

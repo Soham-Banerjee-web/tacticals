@@ -1,3 +1,5 @@
+import { rayBox } from "./sim.js";
+import { animateReload } from "./reload.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
@@ -14,6 +16,10 @@ const patterns = {
   sprint: /sprint|dash/,
   shoot: /shoot|fire|attack/,
   reload: /reload|magchange/,
+  crouch: /crouch|duck/,
+  crawl: /crawl|prone/,
+  slide: /slide/,
+  jump: /jump|airborne/,
   death: /death|die|dying|dead/,
 };
 export function mapAnimations(clips) {
@@ -265,32 +271,42 @@ export class Arsenal {
       location.protocol === "file:" ||
       new URLSearchParams(location.search).has("procedural");
     this.ready = Promise.all(
-      Object.entries(ASSET_MANIFEST).map(async ([key, spec]) => {
-        if (!offline)
-          for (const from of ["local", "public"]) {
-            let result;
-            try {
-              result =
-                spec.kind === "light"
-                  ? await lighting(spec[from], r)
-                  : await loadAndNormalizeModel(
-                      spec[from],
-                      spec.target,
-                      from === "local" ? "auto" : spec.forward,
-                      spec.kind,
-                    );
-            } catch {
-              continue;
+      Object.entries(ASSET_MANIFEST)
+        .map(async ([key, spec]) => {
+          if (!offline)
+            for (const from of ["local", "public"]) {
+              let result;
+              try {
+                result =
+                  spec.kind === "light"
+                    ? await lighting(spec[from], r)
+                    : await loadAndNormalizeModel(
+                        spec[from],
+                        spec.target,
+                        from === "local" ? "auto" : spec.forward,
+                        spec.kind,
+                      );
+              } catch {
+                continue;
+              }
+              result.local = from === "local";
+              this.models[key] = result;
+              this.sources[key] = from;
+              this.revision++;
+              this.change(key);
+              return;
             }
-            result.local = from === "local";
-            this.models[key] = result;
-            this.sources[key] = from;
-            this.revision++;
-            this.change(key);
-            return;
-          }
-        this.sources[key] = "procedural";
-      }),
+          this.sources[key] = "procedural";
+        })
+        .map((task, i) =>
+          task.finally(() =>
+            this.progress?.(
+              Object.keys(this.sources).length,
+              Object.keys(ASSET_MANIFEST).length,
+              Object.keys(ASSET_MANIFEST)[i],
+            ),
+          ),
+        ),
     );
   }
 }
@@ -348,7 +364,7 @@ function fittings(g, k, a) {
       b.box(edge, m.x, m.y, m.z + i * 0.014, 0.05, 0.013, 0.005);
   }
   if (k.mods[1]) b.cyl(black, x, 0.001, a.box.min.z * 0.48, 0.023, 0.15, 0.1);
-  if (k.mods[2])
+  if (k.mods[2] && !a.root.getObjectByName("Magazine"))
     b.box(
       black,
       x,
@@ -404,6 +420,8 @@ export function equipped(a, k, hands) {
     }
     o.material = mat;
   });
+  const magazine = gun.getObjectByName("Magazine");
+  if (k.mods[2] && magazine) magazine.scale.y *= 1.32;
   root.add(gun);
   fittings(root, k, a);
   if (hands) addArms(root, V(), a.box.min.z * 0.51);
@@ -424,7 +442,19 @@ export class Crowd {
     this.simple = G();
     simple.finish(this.simple, false);
   }
-  start(camera) {
+  start(camera, map) {
+    this.eye = camera.position;
+    if (this.map !== map) {
+      this.map = map;
+      // Use only solid wall volumes. No windows, vehicles, custom props
+      // or reflections may take part in the occlusion decision.
+      this.solids =
+        map?.id === 2
+          ? []
+          : map?.boxes.filter((b) =>
+              ["wall", "roof", "cargo"].includes(b.kind),
+            ) || [];
+    }
     this.volume = new T.Frustum().setFromProjectionMatrix(
       this.pose.multiplyMatrices(
         camera.projectionMatrix,
@@ -468,6 +498,34 @@ export class Crowd {
       if (o.count) o.instanceMatrix.needsUpdate = true;
     }
   }
+  occluded(q) {
+    const o = this.eye,
+      d = V(q.x - o.x, q.y + 0.9 - o.y, q.z - o.z);
+    if (d.lengthSq() < 16) return false;
+    // All eight extremities (including the muzzle and prone feet) must be
+    // behind the same convex obstacle before skipping animation and skinning.
+    const r = q.pose === 2 ? 1.65 : 1.16;
+    for (const b of this.solids) {
+      const mid = rayBox(o, d, b);
+      if (!mid || mid.t >= 1 || mid.t <= 0) continue;
+      let hidden = true;
+      const delta = V();
+      for (let k = 0; k < 8; k++) {
+        delta.set(
+          d.x + (k & 1 ? r : -r),
+          d.y + (k & 2 ? 1.22 : -1.01),
+          d.z + (k & 4 ? r : -r),
+        );
+        const hit = rayBox(o, delta, b);
+        if (!hit || hit.t >= 1) {
+          hidden = false;
+          break;
+        }
+      }
+      if (hidden) return true;
+    }
+    return false;
+  }
   spawn(q, asset) {
     const g = G(),
       body = clone(asset.root),
@@ -487,7 +545,8 @@ export class Crowd {
         !o.morphTargetInfluences &&
         o.visible
       ) {
-        rigid.push(o);
+        if (!/^Mask[012]$/.test(o.name) || o.name === "Mask" + (q.id % 3))
+          rigid.push(o);
         o.visible = false;
       }
     });
@@ -505,9 +564,10 @@ export class Crowd {
   draw(q, asset, gun, dt, t, low, shot, defaultPose) {
     const actor = this.actors[q.id] || (asset && this.spawn(q, asset));
     if (!q.hp && !actor) return;
-    const visible = this.volume.intersectsSphere(
-      new T.Sphere(V(q.x, q.y + 0.9, q.z), 1.72),
-    );
+    const visible =
+      this.volume.intersectsSphere(
+        new T.Sphere(V(q.x, q.y + 0.9, q.z), 1.72),
+      ) && !this.occluded(q);
     if (actor) {
       const { g, mixer, body, rigid, socket } = actor,
         clips = asset.clips;
@@ -515,14 +575,20 @@ export class Crowd {
       g.visible = !!(visible && (q.hp || dying));
       if (!g.visible) return;
       const moving = q.motion > 0.19;
+      const stance = q.slide
+        ? clips.slide
+        : q.pose === 2
+          ? clips.crawl
+          : q.pose === 1
+            ? clips.crouch
+            : !q.grounded
+              ? clips.jump
+              : null;
       const clip =
         (dying
           ? clips.death
-          : q.reload
-            ? clips.reload
-            : shot > t
-              ? clips.shoot
-              : null) ||
+          : stance ||
+            (q.reload ? clips.reload : shot > t ? clips.shoot : null)) ||
         (moving
           ? q.sprint > 0.35
             ? clips.sprint || clips.run
@@ -540,12 +606,20 @@ export class Crowd {
         actor.action = act;
         actor.clip = clip;
       }
+      if (actor.action && (clip === clips.crawl || clip === clips.crouch))
+        actor.action.timeScale = moving ? 1 : 0;
       mixer.update(dt);
       g.position.copy(q);
       g.rotation.set(0, -(q.pose === 2 ? q.legYaw : q.yaw), 0);
-      g.scale.y = (q.h / 1.8) * (1 - low) + low * 0.92;
-      body.rotation.x = -1.53 * low;
-      body.position.set(0, 0.26 * low, 1.57 * low);
+      if (clips.crawl && clips.crouch) {
+        body.position.set(0, 0, 0);
+        body.rotation.x = 0;
+        g.scale.y = 1;
+      } else {
+        g.scale.y = (q.h / 1.8) * (1 - low) + low * 0.92;
+        body.rotation.x = -1.53 * low;
+        body.position.set(0, 0.26 * low, 1.57 * low);
+      }
       g.updateMatrixWorld(true);
       for (const m of rigid) this.submit(m);
       if (!q.hp) return;
@@ -566,11 +640,12 @@ export class Crowd {
       }
       // Cancel arbitrary bind-pose roll and bone scale while keeping the grip
       // locked to the animated hand. World pitch/yaw follows the simulation.
+      const tilt = animateReload(actor.held, q);
       const matrix = actor.held.matrix;
       matrix.copy(socket.matrixWorld).invert();
       this.pose
         .makeRotationFromEuler(
-          new T.Euler(q.pitch, -q.yaw, q.reload ? -0.32 : 0, "YXZ"),
+          new T.Euler(q.pitch, -q.yaw, -0.47 * tilt, "YXZ"),
         )
         .setPosition(point(socket));
       matrix.multiply(this.pose);

@@ -46,6 +46,7 @@ try {
   const fire = '[data-target="tfire"]';
   await tap("#help");
   await tap("#editHud");
+  assert.equal(await p.locator(fire + " svg").count(), 1);
   const initial = await pt(fire, 1);
   await send("Start", initial);
   await send("Move", { x: 677, y: 262, id: 1 });
@@ -69,6 +70,8 @@ try {
   p = await page();
   cdp = await context.newCDPSession(p);
   await tap("#solo");
+  assert.equal(await p.locator("#touch button[aria-label] svg").count(), 11);
+  assert.equal(await p.locator("#touch").textContent(), "");
   const after = await p.locator("#tfire").boundingBox();
   for (let k of ["x", "y", "width", "height"])
     assert.ok(Math.abs(after[k] - before[k]) < 0.1);

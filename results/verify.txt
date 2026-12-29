@@ -1,5 +1,5 @@
 
-> tacticals@3.0.0 verify
+> tacticals@4.0.0 verify
 > node verify.js
 
 PASS Hit zones and multipliers
@@ -50,36 +50,37 @@ Tacticals • http://localhost:8090
   {
     i: 0,
     actors: 11,
-    visible: 11,
-    batches: 18,
-    triangles: 259618,
-    fps: '6.18',
-    calls: [ 51, 51 ],
+    visible: 6,
+    batches: 17,
+    triangles: 179994,
+    fps: '1.06',
+    calls: [ 53, 54 ],
     jets: 2
   },
   {
     i: 1,
     actors: 11,
-    visible: 11,
-    batches: 18,
-    triangles: 223326,
-    fps: '8.22',
-    calls: [ 43, 43 ],
+    visible: 6,
+    batches: 21,
+    triangles: 111790,
+    fps: '2.93',
+    calls: [ 48, 53 ],
     jets: 2
   },
   {
     i: 2,
     actors: 11,
     visible: 6,
-    batches: 14,
-    triangles: 173976,
-    fps: '7.29',
-    calls: [ 36, 67 ],
+    batches: 13,
+    triangles: 147372,
+    fps: '4.58',
+    calls: [ 39, 68 ],
     reflectionRange: 251,
-    changedPixels: 48208,
+    changedPixels: 48113,
     jets: 2
   }
 ]
+PASS Final asset motion, geometry and rendering
 PASS local assets [
   {
     ar: 'local',
@@ -87,10 +88,10 @@ PASS local assets [
     sniper: 'local',
     lmg: 'local',
     environment: 'local',
-    vehicle: 'local',
-    barrier: 'local',
     crate: 'local',
     barrel: 'local',
+    vehicle: 'local',
+    barrier: 'local',
     soldier: 'local'
   },
   'RightHand',
@@ -174,34 +175,3 @@ PASS 13th player rejected at capacity
 Loaded standalone HTML
 Standalone loadout persisted through combat, prone, switch, grenade, pause and exit
 PASS Production build at /tacticals/ with ten relative assets, capacity field, Canal and Veteran 6v6
-
-Public fallback check
-Tacticals • http://localhost:8090
-[
-  [ 'venice_sunset_1k.hdr', 200, '*' ],
-  [ 'Soldier.glb', 200, '*' ],
-  [ 'q-guns50-sniperrifle-2.glb', 200, '*' ],
-  [ 'q-scifi-mod-prop-crate4.glb', 200, '*' ],
-  [ 'q-guns50-submachinegun-2.glb', 200, '*' ],
-  [ 'k-racing-barrierwall.glb', 200, '*' ],
-  [ 'q-cars-suv.glb', 200, '*' ],
-  [ 'k-weapon-machinegun.glb', 200, '*' ],
-  [ 'q-guns50-assaultrifle-1.glb', 200, '*' ],
-  [ 'q-scifi-mod-prop-barrel-large.glb', 200, '*' ]
-]
-PASS public assets [
-  {
-    environment: 'public',
-    sniper: 'public',
-    smg: 'public',
-    barrier: 'public',
-    vehicle: 'public',
-    lmg: 'public',
-    ar: 'public',
-    crate: 'public',
-    barrel: 'public',
-    soldier: 'public'
-  },
-  'mixamorigRightHand',
-  '-Z'
-]

@@ -154,13 +154,25 @@ button:disabled{opacity:.4;cursor:default}
 #content .scoreHint{font:14px/1.4 Arial;text-transform:none;color:#b8c8cd;letter-spacing:0}
 @media(max-width:720px){#hudTools{width:90vw;gap:6px;top:3%}#layoutEditor.dockLow #hudTools{bottom:3%}#hudTools button,#hudTools select{padding:6px;font-size:14px}#hudSize{width:90px}#players .muter{font-size:12px;padding:4px}#voiceFlag{top:14%}}
 @media(max-height:510px) and (orientation:landscape){#hudTools{top:2%;width:73vw;gap:5px;padding:6px}#layoutEditor.dockLow #hudTools{bottom:2%}#hudTools button,#hudTools select{font-size:14px;padding:5px}}
-</style></head><body>
+#touch button,#targets button:not(.rect){background:radial-gradient(circle at 40% 20%,#303c4491,#081016b5);border:1px solid #ebf8ffc0;box-shadow:inset 0 0 0 3px #15212b77,0 2px 9px #0004;color:white;padding:0}
+#touch #tfire,#targets [data-target="tfire"]{background:radial-gradient(#eda72eb0,#945006b8);border:2px solid #ffdd90}
+#touch button.active,#touch button:active,#targets button.selected{color:#ffdc80;border-color:#ffc338;background:#664816bd;box-shadow:0 0 12px #ffa41570}
+.glyph{width:58%;height:58%;stroke-width:2;pointer-events:none;filter:drop-shadow(0 1px 1px #0007)}
+#help{min-width:32px}#help .glyph{width:1.65em;height:1.65em}#pause .glyph{width:21px;height:21px}
+.legend{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.legend span{display:flex;align-items:center;gap:8px}.legend svg{color:#ffbf3b;width:25px;height:25px}
+#boot{position:fixed;inset:0;background:radial-gradient(ellipse at 52% 40%,#233034,#070d10 70%);display:grid;place-items:center;z-index:30}
+#boot section{width:min(79vw,440px)}#boot b{font:normal clamp(42px,12vw,80px) Title}#boot div{background:#34454a;height:4px;margin:17px 0}
+#boot i{display:block;height:100%;width:0;background:var(--y);transition:width .15s}
+#boot small{color:#ffca63}#boot button{display:block;margin:28px 0 0;border:var(--line);padding:8px 16px;font-size:14px}
+#progress.loading:after{content:"";display:block;height:3px;width:128px;margin:6px auto;background:linear-gradient(to right,var(--y) var(--percent),#ffffff47 var(--percent))}
+</style></head><body aria-busy="true">
+<div id="boot"><section role="status"><b>TACTICALS</b><div><i id="bootBar"></i></div><small id="bootCount" style="float:right">0 / 10</small><small id="bootLabel">Starting renderer</small><button id="skipLoad">Continue while loading</button></section></div>
 <canvas id="screen"></canvas>
 <section id="home">
 <img id="operator" alt="" src="data:image/webp;base64,OPERATOR_DATA">
 <div id="shade"></div><canvas id="sparks"></canvas>
 <header><svg class="brand" viewBox="0 0 64 46"><path d="M0 2h64l-8 10H8zM10 16h19v27L19 31v-6zM54 16H35v27l10-12v-6z"/></svg>
-<nav><button class="on" id="deploy">Deploy</button><button id="arm">Gunsmith</button><button id="help">Controls</button></nav>
+<nav><button class="on" id="deploy">Deploy</button><button id="arm">Gunsmith</button><button id="help" aria-label="Controls"></button></nav>
 <div class="right"><button id="sound" aria-label="Toggle sound"></button><button id="fullscreen" aria-label="Toggle fullscreen" data-i="full"></button></div></header>
 <main id="lobby">
 <div><div class="kicker">Bot mode</div><h1>TACTICALS</h1><div class="subtitle" id="rules">15 eliminations <i></i> 5 minutes <i></i> 6 players</div></div>

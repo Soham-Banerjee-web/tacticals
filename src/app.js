@@ -1,8 +1,19 @@
+import { buttonIcon, actionsList, glyph } from "./controls.js";
 import { loadAndNormalizeModel, mapAnimations } from "./assets.js";
 import { RoomVoice } from "./voice.js";
 import { layoutController } from "./layout.js";
 import { View } from "./render.js";
-import { maps, types, kit, weapons, Match, clamp, cap, dist } from "./sim.js";
+import {
+  reloadTimes,
+  maps,
+  types,
+  kit,
+  weapons,
+  Match,
+  clamp,
+  cap,
+  dist,
+} from "./sim.js";
 import { Room, code4, cleanName, capacity } from "./network.js";
 import { unlock, toggle, sound } from "./audio.js";
 const $ = (id) => document.getElementById(id),
@@ -92,6 +103,7 @@ let pressed = {},
   hurt = 0,
   now = 0;
 function dialog(title, html, close = () => show("modal", false)) {
+  if (!$("boot").hidden) $("skipLoad").click();
   document.exitPointerLock?.();
   txt("title", title);
   $("content").innerHTML = html;
@@ -100,8 +112,27 @@ function dialog(title, html, close = () => show("modal", false)) {
   click("close", close);
 }
 try {
+  const boot = $("boot");
+  const done = () => {
+    if (!boot.hidden) {
+      boot.hidden = true;
+      document.body.removeAttribute("aria-busy");
+    }
+  };
+  $("skipLoad").onclick = done;
   view = new View();
+  view.assets.progress = (n, total, key) => {
+    $("bootBar").style.width = (100 * n) / total + "%";
+    $("bootCount").textContent = n + " / " + total;
+    $("bootLabel").textContent = "Loaded " + key;
+  };
+  view.assets.ready.finally(() => {
+    $("bootLabel").textContent = "Ready";
+    done();
+  });
+  setTimeout(done, 8000);
 } catch (e) {
+  $("boot").hidden = true;
   dialog(
     "WebGL 2 required",
     "<p>Open in Chrome or Edge with hardware acceleration enabled.</p>",
@@ -259,11 +290,21 @@ const table = (rows) =>
         "</span></div>",
     )
     .join("");
+buttonIcon($("help"), "help", "Controls");
+buttonIcon($("pause"), "pause", "Pause");
 click("help", () => {
   dialog(
     "Field manual",
     '<button class="gold" id="editHud">Customize HUD</button>' +
-      table(controls) +
+      (touch
+        ? '<div class="legend">' +
+          actionsList
+            .map(
+              ([name, key]) => "<span>" + glyph("t" + key) + name + "</span>",
+            )
+            .join("") +
+          "</div>"
+        : table(controls)) +
       "<p>Aim at the strike location before pressing 4 or 5. Earn these at 5 and 7 consecutive eliminations. On touch screens, drag Fire to aim while shooting and push the stick fully forward to sprint.</p>",
   );
   click("editHud", customize);
@@ -309,6 +350,7 @@ function leave() {
   menu();
 }
 function begin(n, hostKit, guestKit, who = 0, names = []) {
+  $("skipLoad").click();
   id = who;
   sim = new Match(n, hostKit, guestKit, settings);
   sim.players.forEach((p, i) => {
@@ -535,7 +577,7 @@ const cleanKit = (a) => ({
 // Room loadouts, names and IDs arrive once at launch. Only the equipped
 // weapon index, pose, HUD and animation data change between snapshots.
 const snapshotFields =
-  "x y z h yaw pitch pose legYaw hp kills deaths ammo stock grenades streak stamina ads air drone sprint sprinting motion seq action roll dip cook reload slash slide respawn uav blocked offline".split(
+  "x y z h yaw pitch pose legYaw hp kills deaths ammo stock grenades streak stamina ads air drone sprint sprinting motion seq action roll dip cook reload slash slide respawn uav blocked offline grounded".split(
     " ",
   );
 function packPlayer(p) {
@@ -990,23 +1032,10 @@ function up(e) {
 document.addEventListener("pointerup", up);
 document.addEventListener("pointercancel", up);
 document.addEventListener("lostpointercapture", release);
-for (const [label, code] of [
-  ["Fire", "fire"],
-  ["ADS", "aim"],
-  ["Jump", "Space"],
-  ["Slide", "KeyC"],
-  ["Prone", "KeyZ"],
-  ["Frag", "KeyG"],
-  ["Melee", "KeyF"],
-  ["Gun", "KeyQ"],
-  ["Load", "KeyR"],
-  ["4", "Digit4"],
-  ["5", "Digit5"],
-]) {
+for (const [label, code] of actionsList) {
   const b = document.createElement("button");
-  b.textContent = label;
   b.id = "t" + code;
-  if (code === "fire") b.style.background = "#e9942199";
+  buttonIcon(b, b.id, label);
   b.onpointerdown = (e) => {
     if ([...touches.values()].some((a) => a.role === code) || !grab(e, code, b))
       return;
@@ -1102,6 +1131,11 @@ function hud(dt) {
       " D",
   );
   txt("dead", p.hp ? "" : "Redeploying in " + Math.ceil(p.respawn));
+  $("progress").classList.toggle("loading", !!p.reload);
+  $("progress").style.setProperty(
+    "--percent",
+    100 * (1 - p.reload / reloadTimes[p.k.w]) + "%",
+  );
   txt(
     "progress",
     p.blocked
@@ -1152,7 +1186,15 @@ function hud(dt) {
   if (touch) {
     show("tDigit4", p.air);
     show("tDigit5", p.drone);
-    txt("tKeyG", p.k.gren ? "Heat" : "Frag");
+    buttonIcon(
+      $("tKeyG"),
+      p.k.gren ? "heat" : "tKeyG",
+      p.k.gren ? "Thermite" : "Frag grenade",
+    );
+    $("taim").classList.toggle("active", p.ads > 0.65);
+    $("tKeyR").classList.toggle("active", p.reload > 0);
+    $("tKeyC").classList.toggle("active", p.pose === 1);
+    $("tKeyZ").classList.toggle("active", p.pose === 2);
   }
   feed = feed.filter((f) => f.t > now).slice(0, 4);
   $("feed").innerText = feed.map((f) => f.line).join("\n");

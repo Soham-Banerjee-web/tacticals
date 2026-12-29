@@ -1,12 +1,12 @@
-# Tacticals 3.0 verification
+# Tacticals 4.0 verification
 
-The full log is in [results/verify.txt](results/verify.txt). The suite uses Node 24, headless Chromium 131 and software WebGL 2. Use **npm run verify** to repeat the local tests on an unmodified release. The model tests are regression checks for the supplied defaults. For highly customized replacements, check their clips and sockets separately.
+The log is in [results/verify.txt](results/verify.txt). The suite uses Node 24, headless Chromium 131 and software WebGL 2. Use **npm run verify** to repeat the local tests on an unmodified release. The model tests are regression checks for the supplied defaults. For highly customized replacements, check their clips and sockets separately.
 
 ## Loader and placement
 
 - The browser fetched ten local files from the bundled asset folder. The loader checked the actor height, all four weapon lengths, the ground plane, the muzzle direction and both environment maps.
-- A second run substituted invalid local files to exercise the actual public URLs. All nine GLBs and the Radiance HDR were served with HTTP 200 and wildcard CORS. The public test used the environment’s HTTPS proxy. Separate curl requests checked the binary responses and headers. Browser CORS enforcement stayed enabled.
-- Both paths exercised walk, gun changes and centered aim with both iron and holographic sights. The grip coincided with RightHand in the packaged model and mixamorigRightHand on the public skinned character. The packaged operator’s shoot and reload actions were tested. Death and die keyword detection was checked with synthetic clip names. The supplied operator uses physics for deaths.
+- The 3.0 fallback test substituted invalid local files to exercise the actual public URLs. All nine GLBs and the Radiance HDR were served with HTTP 200 and wildcard CORS. The public test used the environment’s HTTPS proxy. Separate curl requests checked the binary responses and headers. Browser CORS enforcement stayed enabled.
+- The current local test and previous fallback test exercised walk, gun changes and centered aim with both iron and holographic sights. The grip coincided with RightHand in the packaged model and mixamorigRightHand on the public skinned character. The packaged operator has a skinned body and a right-hand bone. The browser selected walking, shooting, reload, crouch, crawl, slide and jump clips. Each of the four viewmodels was inspected at magazine extraction, bolt travel and reset. The MK-62 cover and belt were checked mid-cycle. Completion of all ten asset slots dismissed the startup screen. Death and die keyword detection was checked with synthetic clip names. The supplied operator uses physics for deaths.
 - When every request failed or returned corrupt data, a six-player solo round still rendered with procedural models. The production smoke test used a file URL and a nested HTTP path.
 - Public checks can be repeated by running **node build.js** with DEBUG_GAME set to 1, starting **npm start**, and running **node asset-test.js** with PUBLIC_ASSETS set to 1 in a second terminal. Run **npm run build** afterwards to restore the production bundle. Third-party asset availability and arbitrary user models cannot be guaranteed.
 
@@ -20,23 +20,23 @@ All 28 simulation checks passed, including six unattended matches. Each team rou
 | Highrise Rooftop | 108.4 s | 687 | 55 | Regular | 108.0 s | 42–50 |
 | Desert Canal Outpost | 194.4 s | 1,680 | 62 | Veteran | 68.0 s | 26–50 |
 
-A separate controlled 6v6 Canal opening exercised sprint, slide, prone, MK-62 recoil compensation, five eliminations against placed targets, the four-impact airstrike and thermite. Bots finished that round after 139.1 simulated seconds at 36–50. Edge tests included corner clearance, frag self-detonation, switching during melee, thermite on moving players and fixed surfaces, and killstreak consumption. Each of the three layouts had eight new grounded footprints without overlaps. A flood-fill checked that a standing player has a path from each spawn to the centre.
+A separate controlled 6v6 Canal opening exercised sprint, slide, prone, MK-62 recoil compensation, five eliminations against placed targets, the four-impact airstrike and thermite. Bots finished that round after 139.1 simulated seconds at 36–50. Edge tests included corner clearance, frag self-detonation, switching during melee, thermite on moving players and fixed surfaces, and killstreak consumption. Each of the three layouts had eight grounded footprints without overlaps. A flood-fill checked that a standing player has a path from each spawn to the centre.
 
 ## Rendering
 
-A short 24-frame benchmark ran after two warmup frames per map at a CSS viewport of 854 × 480 and a software render scale of 0.65. The benchmark synchronizes GPU completion with a pixel read and includes simulation work. All 11 remote slots were alive. Instanced rigid meshes and frustum checks reduced submission costs. The Canal camera change altered 48,208 green-channel pixels on the reflection target. Both strike jets appeared in all three tests.
+A short 24-frame benchmark ran after two warmup frames per map at a CSS viewport of 854 × 480 and a software render scale of 0.65. The software renderer shared this machine with another browser check. The benchmark synchronizes GPU completion with a pixel read and includes simulation work. All 11 remote slots were alive. Rigid accessories share instanced geometry. For Killhouse and Highrise the renderer skips actors fully concealed by a solid wall, roof or container. The Canal keeps them available for reflections. The Canal camera change altered 48,113 green-channel pixels on the reflection target. Both strike jets appeared in all three tests.
 
 | Map | Draw calls per frame | Software FPS |
 | --- | ---: | ---: |
-| Killhouse | 51 | 6.18 |
-| Highrise Rooftop | 43 | 8.22 |
-| Desert Canal Outpost | 36–67 | 7.29 |
+| Killhouse | 53–54 | 1.06 |
+| Highrise Rooftop | 48–53 | 2.93 |
+| Desert Canal Outpost | 39–68 | 4.58 |
 
 This environment had no hardware GPU. Sustained 60 FPS remains unverified. F3 toggles an in-game FPS and draw-call counter. Recheck after changing models, especially dense animated rigs.
 
 ## Controls and friend rooms
 
-Chromium touch emulation checked simultaneous joystick movement, six Fire drag steps, gradual ADS, ammo use, release and cancellation without pointer lock. A custom 126% Fire control retained the same bounds to within 0.1 CSS pixels after a page restart. Landscape layout was restored on rotation. Physical phones were not tested.
+The browser verified icon-only touch buttons, accessible names and the matching Fire icon in the layout editor. Chromium touch emulation checked simultaneous joystick movement, six Fire drag steps, gradual ADS, ammo use, release and cancellation without pointer lock. A custom 126% Fire control retained the same bounds to within 0.1 CSS pixels after a page restart. Landscape layout was restored on rotation. Physical phones were not tested.
 
 The room test used four browser clients and local WebSocket fallback for gameplay messages. It covered invalid capacity, a full room, seat reuse, synchronized movement, late join rejection, guest departure and host loss. A simulated microphone and denied permission exercised listening, remote audio creation and the scoreboard buttons. On departure the outgoing track ended, both sender connections closed and the two listeners removed their audio links.
 

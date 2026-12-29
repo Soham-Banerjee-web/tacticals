@@ -947,7 +947,7 @@ export class Match {
     );
     if (!p.slash && !p.cook && !p.reload) {
       if ((u.reload || !p.ammo) && p.stock && p.ammo < cap(p)) {
-        p.reload = [1.75, 1.32, 2.2, 3.3][p.k.w];
+        p.reload = reloadTimes[p.k.w];
         this.event("reload", p);
       } else if (u.fire && !p.cd && p.ammo) this.shoot(p);
     }
@@ -1295,3 +1295,5 @@ function cover(m, p, threat) {
   }
   return choice;
 }
+
+export const reloadTimes = [1.75, 1.32, 2.2, 3.3];

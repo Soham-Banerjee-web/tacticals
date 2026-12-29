@@ -28,9 +28,9 @@ export function scenery(id, renderer, lite = false) {
   const m = layout(id),
     { X, Z } = m,
     s = new T.Scene(),
-    haze = [0xf6dab3, 0xc9c4c4, 0xffd5a7][id],
-    dir = V(37, 27, -24),
-    sun = new T.DirectionalLight(0xffdfa9, 2.68);
+    haze = [0xd4dece, 0xffc99b, 0xffd5a7][id],
+    dir = V(37, id === 1 ? 13 : 27, -24),
+    sun = new T.DirectionalLight(id === 1 ? 0xffb16e : 0xffdfa9, 2.68);
   s.fog = new T.FogExp2(haze, [0.021, 0.015, 0.014][id]);
   s.add(new T.HemisphereLight(0xc1d9f8, 0xd5ac88, 1.52), sun);
   sun.position.copy(dir);
@@ -59,7 +59,7 @@ export function scenery(id, renderer, lite = false) {
       fragmentShader: cloud,
       uniforms: {
         sun: { value: dir.clone().normalize() },
-        sky: { value: new T.Color([0x30789e, 0x414b86, 0x3889aa][id]) },
+        sky: { value: new T.Color([0x4d86a7, 0x434573, 0x3889aa][id]) },
         horizon: { value: new T.Color(haze) },
       },
     }),
@@ -587,19 +587,6 @@ export function scenery(id, renderer, lite = false) {
           w + 0.1,
         );
     } else {
-      let h = 7 + rand() * 22;
-      bg.cyl(
-        id ? 0xb4794e : 0x5d7362,
-        x,
-        h / 2 - 4,
-        z,
-        rand() * 8,
-        h,
-        0,
-        0,
-        14 + rand() * 12,
-        7,
-      );
       if (i < 30)
         palm(
           Math.cos(r) * (X * 1.48 + rand() * 5),
@@ -643,6 +630,122 @@ export function scenery(id, renderer, lite = false) {
     for (let i = 0; i < 26; i++)
       for (let j of [-1, 1])
         d.box(0xe4c368, j * 9, 0.007, i * 1.48 - 18, 0.1, 0.015, 0.81);
+  // Layers of uneven ridges and undergrowth live beyond the playable perimeter.
+  if (id !== 1) {
+    for (let layer = 0; layer < 3; layer++) {
+      const ridge = new T.PlaneGeometry(1, 1, 132, 5),
+        p = ridge.attributes.position;
+      for (let j = 0; j < p.count; j++) {
+        const a = (p.getX(j) + 0.5) * PI * 2,
+          v = 0.5 + p.getY(j),
+          rad = Z + 11 + layer * 15 + v * 15 + 3 * Math.cos(a * 12 + layer);
+        const top =
+          8 +
+          layer * 7 +
+          4 * Math.cos(a * 6 + layer) +
+          2 * Math.sin(a * 17) +
+          3 * rand();
+        p.setXYZ(j, rad * Math.cos(a), v * top - 4, rad * Math.sin(a));
+      }
+      ridge.computeVertexNormals();
+      bg.put(
+        ridge,
+        (id ? [0x936345, 0x886657, 0xcd8958] : [0x3b5545, 0x495853, 0x506163])[
+          layer
+        ],
+        0,
+        0,
+        0,
+      );
+    }
+    function spray(x, y, z, scale, count) {
+      for (let j = 0; j < count; j++) {
+        const leaf = new T.PlaneGeometry(1, 1, 2, 5),
+          p = leaf.attributes.position,
+          L = scale * (0.56 + rand() * 0.75),
+          elevation = rand() + 0.2;
+        for (let k = 0; k < p.count; k++) {
+          let t = p.getY(k) + 0.5,
+            u = p.getX(k);
+          p.setXYZ(
+            k,
+            L * u * Math.pow(Math.sin(t * PI), 0.67) * 0.41,
+            L * (t * elevation + 0.26 * Math.sin(t * PI) - 0.092 * Math.abs(u)),
+            L * t,
+          );
+        }
+        leaf.computeVertexNormals();
+        bg.put(
+          leaf,
+          [0x315030, 0x688234, 0x5b742c, 0x384931, 0x91a64c][j % 5],
+          x,
+          y,
+          z,
+          0,
+          j * 2.4 + rand(),
+          0,
+        );
+      }
+    }
+    for (let s of [-1, 1])
+      for (let i = 0; i < (id ? 12 : 32); i++) {
+        const z = Z * (rand() * 2 - 1),
+          x = s * (X + 0.44 + rand() * 0.51);
+        spray(x, 0, z, 1 + rand() * 2, 8);
+        if (id === 0 && i % 2 === 0) {
+          const h = 5 + rand() * 7;
+          bg.cyl(0x413e2e, x, h / 2, z, 0.145, h, 0, 0, 0.36, 8);
+          for (let j = 0; j < 4; j++) {
+            const a = rand() * 2 * PI,
+              dx = 1.96 * Math.cos(a),
+              dz = 1.96 * Math.sin(a),
+              dy = h - 0.8 + rand() * 1.4;
+            const p = V(dx, dy - h + 2.7, dz),
+              q = new T.Quaternion().setFromUnitVectors(
+                V(0, 1, 0),
+                p.clone().normalize(),
+              );
+            bg.put(
+              new T.CylinderGeometry(
+                0.054,
+                0.126,
+                p.length(),
+                6,
+              ).applyQuaternion(q),
+              0x514b38,
+              x + dx / 2,
+              (dy + h - 2.7) / 2,
+              z + dz / 2,
+            );
+            spray(x + dx, dy, z + dz, 2.5, lite ? 6 : 12);
+          }
+        }
+      }
+  }
+  let helicopter, rotor;
+  if (id === 1) {
+    const craft = new Batch(d.mat),
+      blades = new Batch(d.mat),
+      dark = 0x222930;
+    helicopter = G();
+    s.add(helicopter);
+    craft.ball(dark, 0, 0, 0, 2.76, 1.17, 1.03);
+    craft.ball(0x415563, 1.32, 0.265, 0, 1.59, 0.906, 0.939);
+    craft.cyl(dark, -4, 0.56, 0, 0.16, 4.88, 0, 1.37, 0.66);
+    craft.box(dark, -6.14, 1.6, 0, 0.58, 2.3, 0.2, 0, 0, 0.33);
+    craft.box(dark, -5.26, 1.14, 0, 1, 0.13, 3.68);
+    craft.cyl(dark, 0, 1.26, 0, 0.17, 0.91);
+    for (const s of [-1, 1]) {
+      craft.cyl(dark, -0.66, 0.95, 0.48 * s, 0.384, 2.52, 0, PI / 2);
+      craft.box(dark, 0, -1.1, 0.713 * s, 0.13, 0.891, 0.11);
+      craft.cyl(dark, 0, -1.45, s * 0.717, 0.32, 0.18, PI / 2);
+      craft.box(0x47525c, -0.55, 0.114, s * 1.013, 1.39, 1.4, 0.063);
+      blades.box(dark, 0, 0, 0, 13, 0.063, 0.269, 0, (s * PI) / 4);
+    }
+    craft.finish(helicopter, false);
+    rotor = blades.finish(helicopter, false);
+    rotor.position.y = 1.76;
+  }
   b.finish(s);
   d.finish(s);
   let backdrop = bg.finish(s, false);
@@ -707,6 +810,16 @@ export function scenery(id, renderer, lite = false) {
     install: populateCover(m, s, sun),
     rt,
     update(cam, t, force = false) {
+      if (helicopter) {
+        const a = t * 0.143;
+        helicopter.position.set(
+          Math.sin(a) * 39,
+          16 + Math.sin(t * 0.61) * 1.47,
+          -Math.cos(a) * 39,
+        );
+        helicopter.rotation.set(0.126, -a, -0.093, "YXZ");
+        rotor.rotation.y = t * 32;
+      }
       cloudlets.position.set(Math.sin(t * 0.5), Math.sin(t * 0.3), (t % 6) - 3);
       if (!water) return;
       water.material.uniforms.u.value = t;

@@ -44,7 +44,7 @@ export class Room {
           config: { iceServers: [] },
         }
       : {};
-    const key = "tacticals-v3-" + code;
+    const key = "tacticals-v4-" + code;
     let peer = (this.peer = new Peer(host ? key : undefined, options));
     const lost = (msg) => {
       if (this.alive) {

@@ -1,0 +1,69 @@
+import { reloadTimes } from "./sim.js";
+import { sound } from "./audio.js";
+const smooth = (t) => {
+  const a = Math.min(1, Math.max(0, t));
+  return a * a * (3 - 2 * a);
+};
+const rigs = new WeakMap();
+export function animateReload(root, p, first = false) {
+  let rig = rigs.get(root);
+  if (!rig) {
+    rig = { last: 0 };
+    for (const key of ["Magazine", "Cover", "Bolt", "Belt", "SupportArm"]) {
+      const o = root.getObjectByName(key);
+      if (o) rig[key] = { o, p: o.position.clone(), r: o.rotation.clone() };
+    }
+    rigs.set(root, rig);
+  }
+  if (!p.reload && !rig.last) return 0;
+  const t = p.reload ? Math.max(0, 1 - p.reload / reloadTimes[p.k.w]) : 0;
+  const range = (a, b) => smooth((t - a) / (b - a)),
+    hold = (a, b, c, d) => range(a, b) * (1 - range(c, d));
+  const lift = hold(0, 0.18, 0.83, 1),
+    grab = hold(0.07, 0.22, 0.62, 0.73),
+    drop = hold(0.22, 0.42, 0.46, 0.62),
+    rack = hold(0.69, 0.79, 0.81, 0.87),
+    latch = hold(0.1, 0.25, 0.62, 0.72),
+    reach = hold(0.61, 0.76, 0.83, 0.95);
+  function move(key, x, y, z, rx = 0, rz = 0) {
+    const node = rig[key];
+    if (!node) return;
+    const { o, p, r } = node;
+    o.position.set(p.x + x, p.y + y, p.z + z);
+    o.rotation.set(r.x + rx, r.y, r.z + rz);
+  }
+  move(
+    "Magazine",
+    -0.056 * drop,
+    -0.225 * drop,
+    0.03 * drop,
+    0.23 * drop,
+    -0.15 * drop,
+  );
+  move(
+    "Belt",
+    -0.056 * drop,
+    -0.225 * drop,
+    0.03 * drop,
+    0.23 * drop,
+    -0.15 * drop,
+  );
+  move("Cover", 0, 0, 0, -1.25 * latch);
+  move("Bolt", 0, 0, 0.073 * rack);
+  move(
+    "SupportArm",
+    -0.056 * drop - 0.03 * reach,
+    -0.092 * grab - 0.225 * drop + 0.058 * reach,
+    0.18 * grab + 0.249 * reach + 0.073 * rack,
+    0.09 * drop,
+  );
+  if (first && t > rig.last)
+    for (const [mark, key] of [
+      [0.22, "eject"],
+      [0.62, "insert"],
+      [0.81, "rack"],
+    ])
+      if (rig.last < mark && t >= mark) sound(key);
+  rig.last = t;
+  return lift;
+}

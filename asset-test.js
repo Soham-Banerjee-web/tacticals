@@ -50,6 +50,11 @@ try {
           Object.values(a.sources).every((x) => x === mode),
         JSON.stringify(a.sources),
       );
+      check(
+        document.querySelector("#boot").hidden &&
+          document.querySelector("#bootCount").textContent === "10 / 10",
+        "loading completion",
+      );
       const keys = ["ar", "smg", "sniper", "lmg"];
       for (const [key, m] of Object.entries(a.models)) {
         if (key === "environment") {
@@ -70,9 +75,19 @@ try {
         else check(m.muzzle.z < 0 && m.rail.y > 0, key + " alignment");
       }
       const map = t.mapAnimations(
-        ["Idle", "walk", "Running", "Sprint", "Gun_Fire", "Reload", "Die"].map(
-          (name) => ({ name, duration: 1 }),
-        ),
+        [
+          "Idle",
+          "walk",
+          "Running",
+          "Sprint",
+          "Gun_Fire",
+          "Reload",
+          "Die",
+          "Crouch",
+          "Crawl",
+          "Slide",
+          "Jump",
+        ].map((name) => ({ name, duration: 1 })),
       );
       check(Object.values(map).every(Boolean), "clip names");
       t.begin(0, t.kit());
@@ -134,6 +149,51 @@ try {
       draw();
       if (unit.asset.clips.reload)
         check(unit.clip === unit.asset.clips.reload, "reloading");
+      if (mode === "local") {
+        check(unit.asset.skin && unit.socket.isBone, "skeletal grip");
+        other.reload = 0;
+        v.shots[1] = 0;
+        for (const [pose, slide, grounded, name] of [
+          [1, 0, true, "crouch"],
+          [2, 0, true, "crawl"],
+          [1, 0.45, true, "slide"],
+          [0, 0, false, "jump"],
+        ]) {
+          Object.assign(other, { pose, slide, grounded });
+          draw();
+          check(unit.clip && unit.clip === unit.asset.clips[name], name);
+        }
+        const part = (name) => v.held.getObjectByName(name);
+        me.ads = 0;
+        for (const [w, time] of [1.75, 1.32, 2.2, 3.3].entries()) {
+          me.k.w = w;
+          draw();
+          const y = part("Magazine").position.y,
+            z = part("Bolt").position.z;
+          me.reload = time * 0.56;
+          draw();
+          check(
+            part("Magazine").position.y < y - 0.2 &&
+              part("SupportArm").position.y < -0.2,
+            "magazine draw",
+          );
+          if (w === 3)
+            check(
+              part("Cover").rotation.x < -1 && part("Belt").position.y < -0.2,
+              "feed cover",
+            );
+          me.reload = time * 0.2;
+          draw();
+          check(part("Bolt").position.z > z + 0.05, "bolt cycle");
+          me.reload = 0;
+          draw();
+          check(
+            Math.abs(part("Magazine").position.y - y) < 0.001 &&
+              Math.abs(part("Bolt").position.z - z) < 0.001,
+            "reload reset",
+          );
+        }
+      }
       return [a.sources, unit.socket.name, unit.asset.axis];
     }, mode);
     if (mode === "public") {

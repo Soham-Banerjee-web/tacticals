@@ -1,3 +1,4 @@
+import { animateReload } from "./reload.js";
 import { Arsenal, Crowd, gunKeys, equipped } from "./assets.js";
 import * as T from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -272,7 +273,7 @@ export class View {
     c.position.set(
       0,
       0,
-      Math.max(1.02, 2.19 / (c.aspect * (portrait ? 1 : 0.56))),
+      Math.max(1.02, 1.6 / (c.aspect * (portrait ? 1 : 0.56))),
     );
     c.setViewOffset(
       innerWidth,
@@ -570,7 +571,7 @@ export class View {
       this.rag(f.q);
       return false;
     });
-    this.crowd.start(c);
+    this.crowd.start(c, sim.m);
     const actor = this.assets.models.soldier;
     let living = 0;
     for (let q of sim.players)
@@ -681,25 +682,25 @@ export class View {
         (p.pose === 2 ? 0.00035 : 0.009) *
         (1 - ads) *
         p.motion,
-      reload = p.reload ? Math.sin(Math.min(PI, p.reload * 2)) : 0,
+      reload = animateReload(g, p, true),
       slash = p.slash ? Math.sin((p.slash / 0.31) * PI) : 0;
     hc.fov = 58;
     hc.updateProjectionMatrix();
     let sight = g.userData.sight;
     let y = sight?.y ?? [0.114, 0.142, 0.142][p.k.optic];
     g.position.set(
-      (0.186 + bob) * (1 - ads) - (sight?.x || 0) * ads,
+      (0.186 + bob - 0.137 * reload) * (1 - ads) - (sight?.x || 0) * ads,
       (sight ? -0.272 : -0.192) * (1 - ads) -
         y * ads +
         Math.abs(bob) -
-        reload * 0.18 -
+        reload * -0.22 -
         slash * 0.43 -
         (p.cook ? 0.18 : 0),
-      -0.406 + 0.044 * this.kick - 0.095 * ads,
+      -0.406 + 0.044 * this.kick - 0.095 * ads - 0.187 * reload,
     );
     g.rotation.set(
-      0.035 * (1 - ads) + 0.034 * this.kick - 0.5 * reload,
-      0.105 * (1 - ads),
+      0.035 * (1 - ads) + 0.034 * this.kick + 0.133 * reload,
+      0.105 * (1 - ads) + 0.45 * reload,
       -0.09 * (1 - ads) - 0.77 * reload - 0.51 * slash,
     );
     let run = p.sprint * (1 - ads);

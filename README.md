@@ -1,8 +1,17 @@
-# Tacticals 3.0
+# Tacticals 4.0
 
 [Play the game](https://soham-banerjee-web.github.io/tacticals/) · [Browse the deployed assets](https://github.com/Soham-Banerjee-web/tacticals/tree/main/docs/assets)
 
-Choose a map and select **Instant Play**. The first frame uses the built-in models. Each downloaded model replaces its own fallback as soon as it is ready. A missing file, failed network request or denied microphone permission does not block solo play.
+The loading screen counts completed asset slots. **Continue while loading** opens the menu immediately. The menu also opens automatically after eight seconds on slow networks. Choose a map and select **Instant Play**. The first frame uses the built-in models. Each downloaded model replaces its own fallback as soon as it is ready. A missing file, failed network request or denied microphone permission does not block solo play.
+
+## Controls and animations
+
+Open the **keyboard icon** in the lobby for the field manual and HUD editor. Touch controls use the same SVGs in the manual, editor and game. Drag the large amber target to fire and aim. Tap the circular arrow with the cartridge to reload. On desktop press **R**. Reloading starts automatically at zero rounds if you have reserve ammunition.
+
+- The field operator uses a skinned uniform, alternating foot placement and two-link arm and leg animation baked into ten clips. Operators rotate through three headgear styles by player slot. They share the same body and hitboxes.
+- Each weapon reload uses the simulation clock. The left hand travels to the magazine, the magazine comes out and goes back, then the bolt cycles. The MK-62 opens its feed cover and changes the belt. Switching guns cancels the action.
+- Killhouse has a perimeter canopy. Highrise has a circling helicopter with a spinning rotor. The Canal has layered ridges and waterside vegetation. The maps retain the same collision and spawn layouts.
+- Friends should refresh to the same version before joining. The new room protocol sends airborne state. The existing saved HUD layouts still work.
 
 ## Swap a model without rebuilding
 
@@ -23,16 +32,18 @@ Replace one or more files in **docs/assets/** on the main branch. Keep the lower
 
 **Alignment.** The loader detects the forward axis from limb names, named sockets or the relative thickness of the two ends of a gun. It places the grip at the animated right hand, falling back to a shoulder mount. Optional nodes named Grip, Muzzle and Rail improve alignment. Without these, the game estimates the grip and sight line. A node with a glTF extras property called forwardAxis can specify +X, -X, +Z or -Z for an ambiguous model. No configuration changes are needed for the supplied models. The size of a gun excludes added attachments. The game uses its own first-person sleeves, optic frames and scope overlay. Existing optics baked into replacement meshes remain visible.
 
-**Animation.** Idle, walk, run, sprint, shoot or fire, reload, and death or die are matched by clip name. Missing clips fall back to available movements, aiming effects or the physics ragdoll. The game cannot create missing rigging or recover positions that are ambiguous in an unlabelled model. The stance, hit regions, gun stats and cover collision stay under simulation control. Each map uses the same deterministic cover positions on every device.
+**Moving gun parts.** For separate reload motion use nodes named **Magazine**, **Bolt**, **Cover** and **Belt**. The supplied rigs use metres, Y up and −Z toward the muzzle. Put the cover pivot at the hinge. One-piece overrides still get the weapon tilt and hand motion.
+
+**Animation.** Idle, walk, run, sprint, shoot or fire, reload, crouch, crawl or prone, slide, jump, and death or die are matched by clip name. Missing clips fall back to available movements, aiming effects or the physics ragdoll. The game cannot create missing rigging or recover positions that are ambiguous in an unlabelled model. The stance, hit regions, gun stats and cover collision stay under simulation control. Each map uses the same deterministic cover positions on every device.
 
 **Loading.** The first script in the deployed HTML contains ASSET_MANIFEST, generated from **src/manifest.js**. Each entry independently tries the relative file, the public binary, then a procedural model or light. The included local files prevent missing-file probes on the published build. Intentionally deleting one may show a local 404 in developer tools before the remote fallback loads. The delivered page also works if opened directly from disk, using procedural graphics so a file URL never needs network or filesystem permissions. Serve over HTTPS or localhost for local model replacements and microphone access. Append **?procedural=1** to force the offline graphics on a web server.
 
 ## Art and sources
 
-The supplied operator and gun GLBs are original multipart models. **node export-defaults.js** can regenerate them in **generated/** after the development setup. This never overwrites your own assets. The operator has an amber visor, helmet mount, headset, textured carrier and articulated limbs. The heavy weapon features a linked belt, deep magazine and contoured stock.
+All nine supplied GLBs are original models generated with Three.js. **node export-defaults.js** can regenerate them in **generated/** after the development setup. This never overwrites your own assets. The operator has an amber visor, helmet mount, headset, textured carrier and articulated limbs. The heavy weapon features a linked belt, deep magazine and contoured stock.
 
 - [Three.js Soldier](https://threejs.org/examples/webgl_animation_skinning_blending.html) is the remote skinned character fallback, credited to Mixamo. It is fetched from Three.js only when needed.
-- [Shooter Asset Library](https://github.com/Touhid-HZ/shooter-asset-library/tree/1009454e3be1490de7e25a14191a3f3248b06a6d) distributes the CC0 Quaternius and Kenney conversions used for the four cover objects and the remote backup weapons. The manifest pins the raw distribution files to that revision. These are third-party conversions.
+- [Shooter Asset Library](https://github.com/Touhid-HZ/shooter-asset-library/tree/1009454e3be1490de7e25a14191a3f3248b06a6d) distributes the CC0 Quaternius and Kenney conversions used as remote backups for the cover objects and weapons. The manifest pins the raw distribution files to that revision. These are third-party conversions.
 - [Venice Sunset](https://polyhaven.com/a/venice_sunset) by Greg Zaal via Poly Haven supplies the CC0 environment light.
 - Search [downloadable operators](https://sketchfab.com/search?type=models&features=downloadable&q=rigged%20soldier), [weapons](https://sketchfab.com/search?type=models&features=downloadable&q=low%20poly%20rifle), [cover](https://polyhaven.com/models?q=crate) or [HDRIs](https://polyhaven.com/hdris). Check the individual licence, format and attribution requirements before publishing a replacement.
 
