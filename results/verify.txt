@@ -4,6 +4,7 @@
 
 PASS Hit zones and multipliers
 PASS Fire, ADS, recoil control, attachments and reload
+PASS Hip fire stays unzoomed, interrupts sprint and preserves explicit ADS
 PASS Sliding into prone, then stand
 PASS Prone against a tight corner cannot leave the arena
 PASS Climb highrise steps and cross elevated bridge
@@ -37,7 +38,7 @@ PASS 6v6 Regular on Highrise Rooftop
    68.0s, 26–50 {"cover":394,"flank":142,"heard":417,"grenades":6,"crouch":98,"strafe":5889}
 PASS 6v6 Veteran on Desert Canal Outpost
 PASS Identical snapped cover and clear routes from every spawn on all three maps
-28 checks passed
+29 checks passed
 signal 0 1 offer
 signal 0 1 ice
 signal 1 0 answer
@@ -126,21 +127,34 @@ PASS Fire layout after page restart {
   width: 91.4666748046875,
   height: 91.4666748046875
 }
+PASS upper-left hip-fire, joystick, independent aim drag, tap and cancellation
 {
-  yaw: 1.6530122600000003,
-  pitch: 0.12812136,
-  ammo: 28,
+  yaw: 1.8071876099999997,
+  pitch: 0.13661342666666668,
+  ammo: 27,
   walk: 0.999949317843832,
   fire: false,
   lock: false,
-  ads: 0.8666666666666666
+  ads: 0.7999999999999999
 } [
   [ 'pointerdown', 2, 'stick' ],
-  [ 'pointerdown', 3, 'tfire' ],
-  [ 'pointerup', 3, 'tfire' ],
-  [ 'lostpointercapture', 3, 'tfire' ]
+  [ 'pointerdown', 3, 'thip' ],
+  [ 'pointerdown', 4, 'screen' ],
+  [ 'pointercancel', 2, 'stick' ],
+  [ 'lostpointercapture', 2, 'stick' ],
+  [ 'pointercancel', 3, 'thip' ],
+  [ 'lostpointercapture', 3, 'thip' ],
+  [ 'pointercancel', 4, 'screen' ],
+  [ 'lostpointercapture', 4, 'screen' ],
+  [ 'pointerdown', 5, 'thip' ],
+  [ 'pointerup', 5, 'thip' ],
+  [ 'lostpointercapture', 5, 'thip' ],
+  [ 'pointerdown', 6, 'stick' ],
+  [ 'pointerdown', 7, 'tfire' ],
+  [ 'pointerup', 7, 'tfire' ],
+  [ 'lostpointercapture', 7, 'tfire' ]
 ]
-PASS simultaneous joystick and six Fire drag steps, ADS, shots, finger release, cancel, no pointer lock. Yaw increments [ 0.0453, 0.0431, 0.041, 0.041, 0.0367, 0.0345 ]
+PASS simultaneous joystick and six Fire drag steps, ADS, shots, finger release, cancel, no pointer lock. Yaw increments [ 0.0453, 0.042, 0.0421, 0.0377, 0.0356, 0.0334 ]
 PASS orientation restore
 PASS Capacity 13 rejected, four-letter code, capacity 3 including host, solo start disabled
 PASS Three seats occupied via relay

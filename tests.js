@@ -57,6 +57,21 @@ check("Fire, ADS, recoil control, attachments and reload", () => {
   run(s, 170);
   assert.equal(p.ammo, 45);
 });
+check(
+  "Hip fire stays unzoomed, interrupts sprint and preserves explicit ADS",
+  () => {
+    const { s, p, q } = setup();
+    run(s, 16, { hip: true, run: true, f: 1 });
+    assert.ok(p.ammo < 30 && q.hp < 100 && !p.sprinting && p.burst > 0);
+    assert.equal(p.ads, 0);
+    run(s, 18, { hip: true, aim: true });
+    assert.equal(p.ads, 1);
+    run(s, 18, { hip: true });
+    assert.equal(p.ads, 0);
+    run(s, 1);
+    assert.equal(p.burst, 0);
+  },
+);
 check("Sliding into prone, then stand", () => {
   let { s, p } = setup();
   run(s, 1, { run: true, crouch: true, f: 1 });

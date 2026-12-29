@@ -3,6 +3,7 @@ const symbols = {
   help: '<rect x="2" y="6" width="28" height="20" rx="4"/><path d="M7 11h1m5 0h1m5 0h1m5 0h.1M7 16h1m5 0h1m5 0h1m5 0h.1M10 21h12"/>',
   stick:
     '<path d="M16 2v28M2 16h28M12 6l4-4 4 4M12 26l4 4 4-4M6 12l-4 4 4 4M26 12l4 4-4 4"/>',
+  thip: '<g transform="rotate(32 16 16)" fill="currentColor" stroke="none"><path d="M6 14l2.5-6 2.5 6v10H6zm7-5 3-7 3 7v15h-6zm8 5 2.5-6 2.5 6v10h-5zM6 26h5v3H6zm7 0h6v3h-6zm8 0h5v3h-5z"/></g>',
   tfire:
     '<circle cx="16" cy="16" r="11"/><circle cx="16" cy="16" r="5" fill="currentColor"/><path d="M16 1v7m0 16v7M1 16h7m16 0h7"/>',
   taim: '<circle cx="16" cy="16" r="10"/><path d="M16 1v10m0 10v10M1 16h10m10 0h10"/><circle cx="16" cy="16" r="1"/>',
@@ -51,7 +52,8 @@ export function buttonIcon(b, key, label) {
   b.innerHTML = glyph(key);
 }
 export const actionsList = [
-  ["Fire", "fire"],
+  ["Hip fire", "hip"],
+  ["Fire + ADS", "fire"],
   ["Aim down sights", "aim"],
   ["Jump", "Space"],
   ["Crouch or slide", "KeyC"],

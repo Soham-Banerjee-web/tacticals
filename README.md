@@ -6,7 +6,7 @@ The loading screen counts completed asset slots. **Continue while loading** open
 
 ## Controls and animations
 
-Open the **keyboard icon** in the lobby for the field manual and HUD editor. Touch controls use the same SVGs in the manual, editor and game. Drag the large amber target to fire and aim. Tap the circular arrow with the cartridge to reload. On desktop press **R**. Reloading starts automatically at zero rounds if you have reserve ammunition.
+Open the **keyboard icon** in the lobby for the field manual and HUD editor. Touch controls use the same SVGs in the manual, editor and game. Hold the upper-left three-round icon to hip-fire without automatic zoom. Drag that button or swipe the screen with your other thumb to look around. The large amber target on the right still fires with automatic ADS. Both buttons can be moved and resized in the HUD editor. Tap the circular arrow with the cartridge to reload. On desktop press **R**. Reloading starts automatically at zero rounds if you have reserve ammunition.
 
 - The field operator uses a skinned uniform, alternating foot placement and two-link arm and leg animation baked into ten clips. Operators rotate through three headgear styles by player slot. They share the same body and hitboxes.
 - Each weapon reload uses the simulation clock. The left hand travels to the magazine, the magazine comes out and goes back, then the bolt cycles. The MK-62 opens its feed cover and changes the belt. Switching guns cancels the action.

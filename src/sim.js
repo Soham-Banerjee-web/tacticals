@@ -938,6 +938,7 @@ export class Match {
     }
     if (u.air && p.air) this.strike(p, false);
     if (u.drone && p.drone) this.strike(p, true);
+    const firing = u.fire || u.hip;
     let ads = !p.slash && !p.reload && !p.cook && (u.fire || u.aim),
       w = weapons[p.k.w];
     p.ads = clamp(
@@ -949,15 +950,16 @@ export class Match {
       if ((u.reload || !p.ammo) && p.stock && p.ammo < cap(p)) {
         p.reload = reloadTimes[p.k.w];
         this.event("reload", p);
-      } else if (u.fire && !p.cd && p.ammo) this.shoot(p);
+      } else if (firing && !p.cd && p.ammo) this.shoot(p);
     }
-    if (!u.fire) p.burst = 0;
+    if (!firing) p.burst = 0;
     const moving = (u.f || 0) > 0;
     if (p.stamina >= 24) p.winded = false;
     p.sprinting = !!(
       moving &&
       u.run &&
       !ads &&
+      !firing &&
       p.pose === 0 &&
       !p.winded &&
       p.grounded &&

@@ -70,7 +70,7 @@ try {
   p = await page();
   cdp = await context.newCDPSession(p);
   await tap("#solo");
-  assert.equal(await p.locator("#touch button[aria-label] svg").count(), 11);
+  assert.equal(await p.locator("#touch button[aria-label] svg").count(), 12);
   assert.equal(await p.locator("#touch").textContent(), "");
   const after = await p.locator("#tfire").boundingBox();
   for (let k of ["x", "y", "width", "height"])
@@ -106,6 +106,37 @@ try {
         ads: a.ads,
       };
     });
+  const hip = await pt("#thip", 3);
+  assert.ok(hip.x < 860 * 0.33 && hip.y < 420 * 0.3);
+  const initialAmmo = (await read()).ammo;
+  await send("Start", j);
+  await send("Move", move);
+  await send("Start", move, hip);
+  const hipStart = await read();
+  await send("Move", move, { ...hip, x: hip.x + 16 });
+  const hipEnd = await read();
+  assert.ok(
+    hipEnd.walk > 0.9 &&
+      hipEnd.ammo < initialAmmo &&
+      hipEnd.ads === 0 &&
+      hipEnd.yaw > hipStart.yaw &&
+      !hipEnd.lock,
+  );
+  const look = { id: 4, x: 460, y: 210 };
+  await send("Start", move, hip, look);
+  await send("Move", move, hip, { ...look, x: 490 });
+  const hipLook = await read();
+  assert.ok(hipLook.yaw > hipEnd.yaw && !hipLook.ads);
+  await send("Cancel");
+  assert.equal(await p.evaluate(() => testGame.input().hip), false);
+  await send("Start", hip);
+  await send("End");
+  assert.equal(await p.evaluate(() => testGame.input().hip), true);
+  assert.equal((await read()).ads, 0);
+  assert.equal(await p.evaluate(() => testGame.input().hip), false);
+  console.log(
+    "PASS upper-left hip-fire, joystick, independent aim drag, tap and cancellation",
+  );
   await send("Start", j);
   await send("Move", move);
   await send("Start", move, f);
@@ -150,6 +181,8 @@ try {
   await p.setViewportSize({ width: 420, height: 860 });
   await p.waitForTimeout(330);
   const portrait = await pt("#tfire", 2);
+  const portraitHip = await pt("#thip", 3);
+  assert.ok(portraitHip.x < 140 && portraitHip.y < 280);
   assert.ok(portrait.x < 420 && portrait.y < 860);
   await p.setViewportSize({ width: 860, height: 420 });
   await p.waitForTimeout(330);

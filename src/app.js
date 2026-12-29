@@ -305,7 +305,7 @@ click("help", () => {
             .join("") +
           "</div>"
         : table(controls)) +
-      "<p>Aim at the strike location before pressing 4 or 5. Earn these at 5 and 7 consecutive eliminations. On touch screens, drag Fire to aim while shooting and push the stick fully forward to sprint.</p>",
+      "<p>Aim at the strike location before pressing 4 or 5. Earn these at 5 and 7 consecutive eliminations. Hold the three rounds at the upper left to fire from the hip. The right Fire button automatically aims down sights. Drag either to look around. Push the stick fully forward to sprint.</p>",
   );
   click("editHud", customize);
 });
@@ -708,7 +708,8 @@ function connect(host, code, name, limit = 4) {
         let u = msg.u || {},
           input = (remote[a.slot] ??= {});
         for (let f of ["f", "r"]) input[f] = clamp(Number(u[f]) || 0, -1, 1);
-        for (let f of ["run", "hold", "fire", "aim", "low"]) input[f] = !!u[f];
+        for (let f of ["run", "hold", "fire", "hip", "aim", "low"])
+          input[f] = !!u[f];
         for (let f of oneShots) if (u[f]) input[f] = true;
         const p = sim.players[a.slot];
         p.yaw += clamp(+msg.x || 0, -4, 4);
@@ -876,6 +877,7 @@ const actions = {
 function key(code, down) {
   pressed[code] = down;
   if (code === "fire" && down) edge.tap = true;
+  if (code === "hip" && down) edge.hipTap = true;
   if (down && actions[code]) edge[actions[code]] = true;
 }
 onkeydown = (e) => {
@@ -1003,7 +1005,8 @@ document.addEventListener("pointermove", (e) => {
     if (e.pointerId === stickId) steer(e);
     else if (
       e.pointerId === fireId ||
-      (e.pointerId === aimId && fireId === null)
+      (e.pointerId === aimId && fireId === null) ||
+      (a.role === "hip" && fireId === null && aimId === null)
     )
       look((e.clientX - a.x) * 2.15, (e.clientY - a.y) * 2.15);
     a.x = e.clientX;
@@ -1013,6 +1016,7 @@ document.addEventListener("pointermove", (e) => {
   if (
     e.pointerType === "mouse" &&
     fireId === null &&
+    !pressed.hip &&
     aimId === null &&
     (document.pointerLockElement || mouse)
   ) {
@@ -1058,6 +1062,7 @@ function input() {
     f: stick.y + !!pressed.KeyW - !!pressed.KeyS,
     run: pressed.ShiftLeft || pressed.ShiftRight || stick.y > 0.87,
     fire: !!pressed.fire || !!edge.tap,
+    hip: !!pressed.hip || !!edge.hipTap,
     aim: !!pressed.aim,
     hold: !!pressed.KeyG,
     low: !!pressed.KeyC,

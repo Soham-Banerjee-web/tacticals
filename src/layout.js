@@ -5,6 +5,7 @@ const clamp = (x, l, h) => Math.max(l, Math.min(x, h));
 // Positions in percent of the viewport. Each orientation has a separate profile.
 const spec = [
   ["stick", "Move", 14, 64, 16, 68, 96],
+  ["thip", "Hip fire", 26, 19, 14, 27, 60],
   ["tfire", "Fire", 92, 58, 86, 61, 70],
   ["taim", "ADS", 82, 72, 68, 70, 52],
   ["tSpace", "Jump", 92, 78, 87, 74, 50],

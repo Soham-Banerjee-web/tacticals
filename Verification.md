@@ -12,7 +12,7 @@ The log is in [results/verify.txt](results/verify.txt). The suite uses Node 24, 
 
 ## Simulation
 
-All 28 simulation checks passed, including six unattended matches. Each team round had six players on each side. The local player slot used bot input for the unattended matches. Test results are from a fixed seed.
+All 29 simulation checks passed, including six unattended matches. Each team round had six players on each side. The local player slot used bot input for the unattended matches. Test results are from a fixed seed.
 
 | Map | FFA time | Shots | Deaths | 6v6 difficulty | Team time | Score |
 | --- | ---: | ---: | ---: | --- | ---: | ---: |
@@ -36,7 +36,7 @@ This environment had no hardware GPU. Sustained 60 FPS remains unverified. F3 to
 
 ## Controls and friend rooms
 
-The browser verified icon-only touch buttons, accessible names and the matching Fire icon in the layout editor. Chromium touch emulation checked simultaneous joystick movement, six Fire drag steps, gradual ADS, ammo use, release and cancellation without pointer lock. A custom 126% Fire control retained the same bounds to within 0.1 CSS pixels after a page restart. Landscape layout was restored on rotation. Physical phones were not tested.
+The hip-fire update reran the simulation and touch suites. Touch emulation confirmed the upper-left trigger consumes ammunition without zooming, plus simultaneous joystick movement, screen look, short taps and cancellation. The browser verified icon-only touch buttons, accessible names and the matching Fire icon in the layout editor. Chromium touch emulation checked simultaneous joystick movement, six Fire drag steps, gradual ADS, ammo use, release and cancellation without pointer lock. A custom 126% Fire control retained the same bounds to within 0.1 CSS pixels after a page restart. Landscape layout was restored on rotation. Physical phones were not tested.
 
 The room test used four browser clients and local WebSocket fallback for gameplay messages. It covered invalid capacity, a full room, seat reuse, synchronized movement, late join rejection, guest departure and host loss. A simulated microphone and denied permission exercised listening, remote audio creation and the scoreboard buttons. On departure the outgoing track ended, both sender connections closed and the two listeners removed their audio links.
 

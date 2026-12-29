@@ -53,7 +53,7 @@ server.listen(8232, "127.0.0.1", async () => {
     assert.equal(requests.length, 10);
     assert(requests.every((u) => u.includes("/tacticals/assets/")));
     assert(await p.locator("#boot").isHidden());
-    assert.equal(await p.locator("#touch button svg").count(), 11);
+    assert.equal(await p.locator("#touch button svg").count(), 12);
     await p.locator("#solo").click({ timeout: 60000 });
     await p.waitForFunction(
       () => document.getElementById("ammo").innerText.includes("AR-41"),
