@@ -42,7 +42,7 @@ try {
   await page.locator("#save").click();
   await page.locator("#solo").click();
   await page.waitForFunction(
-    () => document.querySelector("#ammo").textContent.includes("R-80"),
+    () => document.querySelector("#ammo").textContent.includes("Locus Demonic"),
     null,
     { timeout: 90000 },
   );
@@ -116,10 +116,10 @@ try {
       null,
       { timeout: 60000 },
     );
-    assert.equal(new Set(requests).size, 11);
+    assert.equal(new Set(requests).size, 14);
     assert(requests.slice(1).every((v) => v.startsWith("/tacticals/assets/")));
     console.log(
-      "PASS Production build at /tacticals/ with ten relative assets, capacity field, Canal and Veteran 6v6",
+      "PASS Production build at /tacticals/ with thirteen relative assets, capacity field, Canal and Veteran 6v6",
     );
   } finally {
     server.close();

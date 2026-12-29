@@ -1,4 +1,4 @@
-# Tacticals 4.0
+# Tacticals 5.0
 
 [Play the game](https://soham-banerjee-web.github.io/tacticals/) · [Browse the deployed assets](https://github.com/Soham-Banerjee-web/tacticals/tree/main/docs/assets)
 
@@ -6,9 +6,14 @@ The loading screen counts completed asset slots. **Continue while loading** open
 
 ## Controls and animations
 
+In **Customize HUD**, adjust **Look sensitivity** for normal movement and **ADS sensitivity** for aiming. Both sliders range from 20% to 250% of the original sensitivity and apply to touch and mouse. **Save HUD** keeps them across restarts and rotations. **Reset** restores both to 100% and resets the current layout. **Cancel** discards edits.
+
+Tap the ADS icon or right-click once to aim, then again to release. A completed slide automatically returns the operator to standing when clear of low cover. Holding crouch to go prone still interrupts a slide.
+
 Open the **keyboard icon** in the lobby for the field manual and HUD editor. Touch controls use the same SVGs in the manual, editor and game. Hold the upper-left three-round icon to hip-fire without automatic zoom. Drag that button or swipe the screen with your other thumb to look around. The large amber target on the right still fires with automatic ADS. Both buttons can be moved and resized in the HUD editor. Tap the circular arrow with the cartridge to reload. On desktop press **R**. Reloading starts automatically at zero rounds if you have reserve ammunition.
 
-- The field operator uses a skinned uniform, alternating foot placement and two-link arm and leg animation baked into ten clips. Operators rotate through three headgear styles by player slot. They share the same body and hitboxes.
+- In **Gunsmith → Operator**, select **Ranger**, **Nikto** or **Velikan**. Drag the preview to rotate. The selected outfit is visible to friends. Bots cycle through all three, with the same hitboxes and ten animation clips. First-person arms use the shared glove and sleeve rig.
+- Choose **Assault Rifle → Rifle model** for the AK-47 or SAK-21. Both use the same rifle stats. SMG equips the KRISS Vector and Sniper Rifle equips Locus Demonic. LMG keeps the MK-62. Choose Matte for the model's supplied colors. Click any gun or attachment option to return to the weapon preview. **Equip loadout** returns to the lobby.
 - Each weapon reload uses the simulation clock. The left hand travels to the magazine, the magazine comes out and goes back, then the bolt cycles. The MK-62 opens its feed cover and changes the belt. Switching guns cancels the action.
 - Killhouse has a perimeter canopy. Highrise has a circling helicopter with a spinning rotor. The Canal has layered ridges and waterside vegetation. The maps retain the same collision and spawn layouts.
 - Friends should refresh to the same version before joining. The new room protocol sends airborne state. The existing saved HUD layouts still work.
@@ -19,16 +24,16 @@ Replace one or more files in **docs/assets/** on the main branch. Keep the lower
 
 | File | Purpose | Normalization |
 | --- | --- | --- |
-| soldier.glb | All players and bots | 1.80 m standing, feet at ground level |
-| ar.glb | AR-41 | 0.85 m long |
-| smg.glb | VX-9 | 0.64 m long |
-| sniper.glb | R-80 | 0.85 m long |
+| soldier.glb, nikto.glb, velikan.glb | Ranger, Nikto, Velikan | 1.80 m standing, feet at ground level |
+| ar.glb, sak.glb | AK-47, SAK-21 | 0.85 m long |
+| smg.glb | KRISS Vector | 0.64 m long |
+| sniper.glb | Locus Demonic | 0.85 m long |
 | lmg.glb | MK-62 | 0.85 m long |
 | crate.glb, barrier.glb | Static cover | Fitted to the game's collision boxes |
 | barrel.glb, vehicle.glb | Static cover | Fitted to the game's collision boxes |
 | environment.hdr | Image-based lighting in combat and Gunsmith | Radiance equirectangular HDR, 1K preferred |
 
-**Formats.** Use a self-contained binary glTF 2.0 file with embedded textures, Y up and a standing rest or idle pose. Meshopt works. Convert Draco, KTX2, loose texture folders and other formats to standard GLB before dropping them in. Keep guns and props rigid, use an unarmed operator and use in-place clips. The game uses the pose in the first idle frame for its size measurements. A 15-second network timeout applies to each attempt. Large models and high-resolution maps can increase loading time and reduce the frame rate.
+**Formats.** Use a self-contained binary glTF 2.0 file with embedded textures, Y up and a standing rest or idle pose. Meshopt works. Convert Draco, KTX2, loose texture folders and other formats to standard GLB before dropping them in. Keep guns and props rigid, use an unarmed operator and use in-place clips. The game uses the pose in the first idle frame for its size measurements. Local requests have a 60-second timeout and public fallbacks have 15 seconds. Large models and high-resolution maps can increase loading time and reduce the frame rate.
 
 **Alignment.** The loader detects the forward axis from limb names, named sockets or the relative thickness of the two ends of a gun. It places the grip at the animated right hand, falling back to a shoulder mount. Optional nodes named Grip, Muzzle and Rail improve alignment. Without these, the game estimates the grip and sight line. A node with a glTF extras property called forwardAxis can specify +X, -X, +Z or -Z for an ambiguous model. No configuration changes are needed for the supplied models. The size of a gun excludes added attachments. The game uses its own first-person sleeves, optic frames and scope overlay. Existing optics baked into replacement meshes remain visible.
 
@@ -40,7 +45,7 @@ Replace one or more files in **docs/assets/** on the main branch. Keep the lower
 
 ## Art and sources
 
-All nine supplied GLBs are original models generated with Three.js. **node export-defaults.js** can regenerate them in **generated/** after the development setup. This never overwrites your own assets. The operator has an amber visor, helmet mount, headset, textured carrier and articulated limbs. The heavy weapon features a linked belt, deep magazine and contoured stock.
+See [model credits](CREDITS.md) for the seven adapted GLBs and their original creators. The MK-62 and four cover props use the original procedural designs. **node export-defaults.js** regenerates the earlier procedural set in **generated/**, leaving the supplied files in **docs/assets/** intact. Serve the **docs** folder over HTTP or HTTPS to use the GLBs. Opening the standalone HTML as a file uses procedural graphics.
 
 - [Three.js Soldier](https://threejs.org/examples/webgl_animation_skinning_blending.html) is the remote skinned character fallback, credited to Mixamo. It is fetched from Three.js only when needed.
 - [Shooter Asset Library](https://github.com/Touhid-HZ/shooter-asset-library/tree/1009454e3be1490de7e25a14191a3f3248b06a6d) distributes the CC0 Quaternius and Kenney conversions used as remote backups for the cover objects and weapons. The manifest pins the raw distribution files to that revision. These are third-party conversions.
@@ -94,7 +99,7 @@ Click inside the game to capture the mouse. On touch devices use landscape orien
 | --- | --- |
 | WASD, Shift | Move, sprint |
 | C, Z, Space | Tap C to crouch or slide while sprinting forward. Hold C or press Z for prone. Space jumps or stands. |
-| Left mouse, right mouse | Fire with automatic aiming down sights, hold manual aim |
+| Left mouse, right mouse | Fire with automatic aiming down sights, toggle manual aim |
 | Mouse | Look and correct recoil |
 | R, Q | Reload, cycle weapons |
 | F or V | Melee within 2.2 m. A frontal hit deals 100 damage and a backstab is lethal. |

@@ -46,16 +46,16 @@ try {
         if (!ok) throw Error(what);
       };
       check(
-        Object.keys(a.sources).length === 10 &&
+        Object.keys(a.sources).length === 13 &&
           Object.values(a.sources).every((x) => x === mode),
         JSON.stringify(a.sources),
       );
       check(
         document.querySelector("#boot").hidden &&
-          document.querySelector("#bootCount").textContent === "10 / 10",
+          document.querySelector("#bootCount").textContent === "13 / 13",
         "loading completion",
       );
-      const keys = ["ar", "smg", "sniper", "lmg"];
+      const keys = ["ar", "smg", "sniper", "lmg", "sak"];
       for (const [key, m] of Object.entries(a.models)) {
         if (key === "environment") {
           check(
@@ -122,7 +122,9 @@ try {
           unit.asset.clips.reload && unit.asset.clips.shoot,
           "default animation clips",
         );
-      for (let w = 0; w < 4; w++) {
+      for (let index = 0; index < keys.length; index++) {
+        const w = index % 4;
+        me.k.sak = other.k.sak = +(index === 4);
         me.k.w = w;
         me.k.optic = w % 2;
         me.k.skin = w;
@@ -135,9 +137,9 @@ try {
           .project(v.handcam);
         check(
           Math.abs(aim.x) < 1e-5 && Math.abs(aim.y) < 1e-5,
-          keys[w] + " ADS",
+          keys[index] + " ADS",
         );
-        check(unit.gun === a.models[keys[w]], "third-person swap");
+        check(unit.gun === a.models[keys[index]], "third-person swap");
       }
       check(unit.clip === unit.asset.clips.walk, "walking");
       t.sim.t = 0.2;
@@ -151,6 +153,26 @@ try {
         check(unit.clip === unit.asset.clips.reload, "reloading");
       if (mode === "local") {
         check(unit.asset.skin && unit.socket.isBone, "skeletal grip");
+        for (const [i, key] of ["soldier", "nikto", "velikan"].entries()) {
+          const actor = v.crowd.actors[i || 3];
+          check(
+            actor.asset === a.models[key] && actor.socket.isBone,
+            key + " operator",
+          );
+          for (const clip of [
+            "idle",
+            "walk",
+            "run",
+            "sprint",
+            "shoot",
+            "reload",
+            "crouch",
+            "crawl",
+            "slide",
+            "jump",
+          ])
+            check(actor.asset.clips[clip], key + " " + clip);
+        }
         other.reload = 0;
         v.shots[1] = 0;
         for (const [pose, slide, grounded, name] of [
@@ -165,7 +187,9 @@ try {
         }
         const part = (name) => v.held.getObjectByName(name);
         me.ads = 0;
-        for (const [w, time] of [1.75, 1.32, 2.2, 3.3].entries()) {
+        for (const [index, time] of [1.75, 1.32, 2.2, 3.3, 1.75].entries()) {
+          const w = index % 4;
+          me.k.sak = +(index === 4);
           me.k.w = w;
           draw();
           const y = part("Magazine").position.y,
@@ -198,7 +222,7 @@ try {
     }, mode);
     if (mode === "public") {
       console.log(status);
-      assert.equal(status.length, 10);
+      assert.equal(status.length, 13);
       assert(status.every(([key, s, c]) => s === 200 && c === "*"));
     }
     assert.deepEqual(errors, []);

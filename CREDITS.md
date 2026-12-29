@@ -1,0 +1,21 @@
+# Tacticals model credits
+
+These adaptations use the supplied GLB files. The following credits and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) designations come from the embedded Sketchfab metadata. The original asset metadata is also retained inside each game file. No endorsement is implied.
+
+| Game file | Source model | Creator |
+| --- | --- | --- |
+| [soldier.glb](docs/assets/soldier.glb) | [Call of Duty:Ghosts - Rangers gmod](https://sketchfab.com/3d-models/call-of-dutyghosts-rangers-gmod-08ae12061bc7439a85dbcd1c65f44461) | [Someone](https://sketchfab.com/phamnguyenduyhieu9680) |
+| [nikto.glb](docs/assets/nikto.glb) | [COD MW2 Nikto GMOD/garry's mod](https://sketchfab.com/3d-models/cod-mw2-nikto-gmodgarrys-mod-51d8a99bec8148e2baf6c37e959098ee) | [Someone](https://sketchfab.com/phamnguyenduyhieu9680) |
+| [velikan.glb](docs/assets/velikan.glb) | [CODMW2 - Custom Velikan gmod/garry's mod](https://sketchfab.com/3d-models/codmw2-custom-velikan-gmodgarrys-mod-26055dbe945549d5afdd4c421a73cc82) | [Someone](https://sketchfab.com/phamnguyenduyhieu9680) |
+| [ar.glb](docs/assets/ar.glb) | [AK-47 Assault rifle](https://sketchfab.com/3d-models/ak-47-assault-rifle-948f6b1beeb749759b91bf1d5a6db481) | [Nneako](https://sketchfab.com/nickolasa.mcintosh) |
+| [sak.glb](docs/assets/sak.glb) | [Low-Poly SAK-21](https://sketchfab.com/3d-models/low-poly-sak-21-a63b9da9df36450e88a777c4e6110380) | [TastyTony](https://sketchfab.com/TastyTony) |
+| [smg.glb](docs/assets/smg.glb) | [Kriss_vector (basic).ver](https://sketchfab.com/3d-models/kriss-vector-basicver-042d2b7e67c6472aa6a814c27b70f609) | [kio](https://sketchfab.com/kio00) |
+| [sniper.glb](docs/assets/sniper.glb) | [LOCUS DEMONIC Free](https://sketchfab.com/3d-models/locus-demonic-free-c96967baa00f410aa590ffaf675445b3) | [ObsceneApple7457](https://sketchfab.com/ObsceneApple7457) |
+
+## Changes for browser play
+
+The characters use simplified meshes, repacked base-color textures and skin weights remapped to the game's skeleton. Ten in-place animation clips use the Tacticals movement system. The two uploaded copies of Rangers were identical and share one file.
+
+Weapon meshes have been aligned around a grip, simplified where needed, textured using atlases and split into animated parts. The game supplies sights, attachment meshes and camos. The Locus conversion includes a replacement bolt handle and uses the game's optics in place of its integrated scope. Loose display items are omitted.
+
+See the [game documentation](README.md#art-and-sources) for original procedural art, lighting and optional fallback models.

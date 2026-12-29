@@ -52,7 +52,24 @@ try {
       let start = performance.now();
       for (let j = 0; j < 24; j++) draw();
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      // A prop may share one draw call with several players. Check every
+      // visible piece made it into a batch, independent of the mesh layout.
+      const expected = v.crowd.actors
+        .filter((a) => a?.g.visible)
+        .flatMap((a) => [...a.pieces, ...a.rigid]);
+      const batches = [...v.crowd.batches.values()];
+      const complete =
+        batches.reduce((n, b) => n + b.count, 0) === expected.length &&
+        expected.every((o) =>
+          batches.some(
+            (b) =>
+              b.geometry === o.geometry &&
+              b.material === o.material &&
+              b.count > 0,
+          ),
+        );
       let benchmark = {
+        complete,
         i,
         actors: v.shadows.count,
         visible: v.crowd.count,
@@ -95,7 +112,11 @@ try {
   assert(
     stats.every(
       (m) =>
-        m.actors === 11 && m.jets === 2 && m.visible > 0 && m.batches >= 10,
+        m.actors === 11 &&
+        m.jets === 2 &&
+        m.visible > 0 &&
+        m.complete &&
+        m.batches > 0,
     ),
   );
   assert(stats[2].reflectionRange > 5 && stats[2].changedPixels > 100);

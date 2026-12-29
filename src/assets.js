@@ -7,6 +7,9 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { G, V, Batch, coating, addArms, weapon } from "./models.js";
 export const gunKeys = ["ar", "smg", "sniper", "lmg"];
+export const gunKey = (k) => (k.w === 0 && k.sak ? "sak" : gunKeys[k.w]);
+export const operatorKey = (k) =>
+  ["soldier", "nikto", "velikan"][k.operator] || "soldier";
 const clean = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 const bounds = (o) => new T.Box3().setFromObject(o, true);
 const patterns = {
@@ -566,6 +569,13 @@ export class Crowd {
     });
   }
   draw(q, asset, gun, dt, t, low, shot, defaultPose) {
+    const previous = this.actors[q.id];
+    if (previous && previous.asset !== asset) {
+      previous.mixer.stopAllAction();
+      previous.g.removeFromParent();
+      previous.body.traverse((o) => o.skeleton?.dispose());
+      delete this.actors[q.id];
+    }
     const actor = this.actors[q.id] || (asset && this.spawn(q, asset));
     if (!q.hp && !actor) return;
     const visible =

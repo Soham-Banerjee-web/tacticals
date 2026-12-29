@@ -1,10 +1,16 @@
-# Tacticals 4.0 verification
+# Tacticals 5.0 verification
 
-The log is in [results/verify.txt](results/verify.txt). The suite uses Node 24, headless Chromium 131 and software WebGL 2. Use **npm run verify** to repeat the local tests on an unmodified release. The model tests are regression checks for the supplied defaults. For highly customized replacements, check their clips and sockets separately.
+See the [5.0 checks](results/models.txt) and the [previous full suite](results/verify.txt). The suite uses Node 24, headless Chromium 131 and software WebGL 2. Use **npm run verify** to repeat the local tests on an unmodified release. The model tests are regression checks for the supplied defaults. For highly customized replacements, check their clips and sockets separately.
+
+## Models and input
+
+The local browser tests loaded three skinned operators, five weapon models, four cover objects and the HDR light. Each operator has ten clips. The test verified the right-hand attachment, crosshair projection and independent magazine and bolt motion. A separate Gunsmith inspection showed the Ranger, Nikto and Velikan previews and both assault rifle variants. Velikan's forearm was corrected by remapping the auxiliary ulna, wrist and shoulder bones.
+
+The touch test isolates gestures from incoming bot fire. It checks both sensitivity sliders across a restart, HUD placement, tap-to-toggle ADS through a firing cycle, hip-fire, joystick input and cancellation. The simulation checks slide recovery with and without clearance. Live multiplayer on separate phones and hardware GPU performance were not measured.
 
 ## Loader and placement
 
-- The browser fetched ten local files from the bundled asset folder. The loader checked the actor height, all four weapon lengths, the ground plane, the muzzle direction and both environment maps.
+- The browser fetched thirteen local files from the bundled asset folder. The loader checked three actor heights, all five weapon lengths, the ground plane, the muzzle direction and both environment maps.
 - The 3.0 fallback test substituted invalid local files to exercise the actual public URLs. All nine GLBs and the Radiance HDR were served with HTTP 200 and wildcard CORS. The public test used the environment’s HTTPS proxy. Separate curl requests checked the binary responses and headers. Browser CORS enforcement stayed enabled.
 - The current local test and previous fallback test exercised walk, gun changes and centered aim with both iron and holographic sights. The grip coincided with RightHand in the packaged model and mixamorigRightHand on the public skinned character. The packaged operator has a skinned body and a right-hand bone. The browser selected walking, shooting, reload, crouch, crawl, slide and jump clips. Each of the four viewmodels was inspected at magazine extraction, bolt travel and reset. The MK-62 cover and belt were checked mid-cycle. Completion of all ten asset slots dismissed the startup screen. Death and die keyword detection was checked with synthetic clip names. The supplied operator uses physics for deaths.
 - When every request failed or returned corrupt data, a six-player solo round still rendered with procedural models. The production smoke test used a file URL and a nested HTTP path.
@@ -12,7 +18,7 @@ The log is in [results/verify.txt](results/verify.txt). The suite uses Node 24, 
 
 ## Simulation
 
-All 29 simulation checks passed, including six unattended matches. Each team round had six players on each side. The local player slot used bot input for the unattended matches. Test results are from a fixed seed.
+All 31 simulation checks passed, including six unattended matches. Each team round had six players on each side. The local player slot used bot input for the unattended matches. Test results are from a fixed seed.
 
 | Map | FFA time | Shots | Deaths | 6v6 difficulty | Team time | Score |
 | --- | ---: | ---: | ---: | --- | ---: | ---: |
@@ -24,19 +30,21 @@ A separate controlled 6v6 Canal opening exercised sprint, slide, prone, MK-62 re
 
 ## Rendering
 
+The browser now compares the visible weapon parts with submitted mesh instances. This replaces a minimum of ten batches, which failed when shared materials and geometry reduced the total to nine.
+
 A short 24-frame benchmark ran after two warmup frames per map at a CSS viewport of 854 × 480 and a software render scale of 0.65. The software renderer shared this machine with another browser check. The benchmark synchronizes GPU completion with a pixel read and includes simulation work. All 11 remote slots were alive. Rigid accessories share instanced geometry. For Killhouse and Highrise the renderer skips actors fully concealed by a solid wall, roof or container. The Canal keeps them available for reflections. The Canal camera change altered 48,113 green-channel pixels on the reflection target. Both strike jets appeared in all three tests.
 
 | Map | Draw calls per frame | Software FPS |
 | --- | ---: | ---: |
-| Killhouse | 53–54 | 1.06 |
-| Highrise Rooftop | 48–53 | 2.93 |
-| Desert Canal Outpost | 39–68 | 4.58 |
+| Killhouse | 51–52 | 1.06 |
+| Highrise Rooftop | 46–50 | 1.68 |
+| Desert Canal Outpost | 35–60 | 2.12 |
 
 This environment had no hardware GPU. Sustained 60 FPS remains unverified. F3 toggles an in-game FPS and draw-call counter. Recheck after changing models, especially dense animated rigs.
 
 ## Controls and friend rooms
 
-The hip-fire update reran the simulation and touch suites. Touch emulation confirmed the upper-left trigger consumes ammunition without zooming, plus simultaneous joystick movement, screen look, short taps and cancellation. The browser verified icon-only touch buttons, accessible names and the matching Fire icon in the layout editor. Chromium touch emulation checked simultaneous joystick movement, six Fire drag steps, gradual ADS, ammo use, release and cancellation without pointer lock. A custom 126% Fire control retained the same bounds to within 0.1 CSS pixels after a page restart. Landscape layout was restored on rotation. Physical phones were not tested.
+The 5.0 update reran the simulation, voice and touch checks. The room and PeerJS results below are from the previous release. Touch emulation confirmed the upper-left trigger consumes ammunition without zooming, plus simultaneous joystick movement, screen look, short taps and cancellation. The browser verified icon-only touch buttons, accessible names and the matching Fire icon in the layout editor. Chromium touch emulation checked simultaneous joystick movement, six Fire drag steps, gradual ADS, ammo use, release and cancellation without pointer lock. A custom 126% Fire control retained the same bounds to within 0.1 CSS pixels after a page restart. Landscape layout was restored on rotation. Physical phones were not tested.
 
 The room test used four browser clients and local WebSocket fallback for gameplay messages. It covered invalid capacity, a full room, seat reuse, synchronized movement, late join rejection, guest departure and host loss. A simulated microphone and denied permission exercised listening, remote audio creation and the scoreboard buttons. On departure the outgoing track ended, both sender connections closed and the two listeners removed their audio links.
 
@@ -44,4 +52,6 @@ A separate WebRTC loopback used werift and Opus silence to check audio delivery,
 
 ## Slow connection
 
-A cold Pages check triggered public fallback once. A repeat used the ten bundled assets. To keep slower local downloads alive, the local fetch deadline is now 60 seconds. A separate production test delayed soldier.glb by 17.5 seconds and verified ten local requests, no backup requests, completed loading, all 11 touch icons and a running solo round. Run `node loading-test.cjs` to repeat this check. The menu can still open after eight seconds or immediately via the skip button.
+On the previous release, a cold Pages check triggered public fallback once. A repeat used the ten bundled assets. To keep slower local downloads alive, the local fetch deadline is now 60 seconds. A separate production test delayed soldier.glb by 17.5 seconds and verified ten local requests, no backup requests, completed loading, all 11 touch icons and a running solo round. Run `node loading-test.cjs` to repeat this check. The menu can still open after eight seconds or immediately via the skip button.
+
+In the 5.0 test the production build served all 13 assets under the repository subpath, including a delayed Ranger response. The standalone file test used procedural graphics.

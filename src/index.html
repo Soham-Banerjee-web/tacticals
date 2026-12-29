@@ -167,8 +167,16 @@ button:disabled{opacity:.4;cursor:default}
 #boot i{display:block;height:100%;width:0;background:var(--y);transition:width .15s}
 #boot small{color:#ffca63}#boot button{display:block;margin:28px 0 0;border:var(--line);padding:8px 16px;font-size:14px}
 #progress.loading:after{content:"";display:block;height:3px;width:128px;margin:6px auto;background:linear-gradient(to right,var(--y) var(--percent),#ffffff47 var(--percent))}
+#hudTools .sens{flex-basis:100%;display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:7px 0;border-block:1px solid #526269}
+.sens label{display:grid;grid-template-columns:auto minmax(40px,1fr) 3em;align-items:center;gap:7px;font:700 14px UI}
+.sens input{width:100%;margin:0;accent-color:var(--y);cursor:ew-resize;touch-action:none}
+.sens output{color:var(--y);text-align:right;font-variant-numeric:tabular-nums}
+#hudTools{max-height:90vh;overflow:auto;touch-action:pan-y}
+#hudTools #hudDock{margin-left:0}
+#touch #taim[aria-pressed="true"]{border-color:var(--y);box-shadow:0 0 0 2px #ffc23b88,inset 0 0 12px #ffbb3480}
+@media(max-width:480px){#hudTools .sens{grid-template-columns:1fr;gap:12px}.sens label{grid-template-columns:7.1em 1fr 3em}}
 </style></head><body aria-busy="true">
-<div id="boot"><section role="status"><b>TACTICALS</b><div><i id="bootBar"></i></div><small id="bootCount" style="float:right">0 / 10</small><small id="bootLabel">Starting renderer</small><button id="skipLoad">Continue while loading</button></section></div>
+<div id="boot"><section role="status"><b>TACTICALS</b><div><i id="bootBar"></i></div><small id="bootCount" style="float:right">0 / 13</small><small id="bootLabel">Starting renderer</small><button id="skipLoad">Continue while loading</button></section></div>
 <canvas id="screen"></canvas>
 <section id="home">
 <img id="operator" alt="" src="data:image/webp;base64,OPERATOR_DATA">
@@ -200,6 +208,10 @@ button:disabled{opacity:.4;cursor:default}
  <div id="hudTools">
  <span id="hudNotice"></span>
  <select id="hudTarget" aria-label="Control"></select><input id="hudSize" aria-label="Control size" type="range" min="65" max="170" step="1"><span id="hudPercent"></span>
+ <div class="sens">
+ <label for="lookSpeed">Look sensitivity<input id="lookSpeed" type="range" min="20" max="250" step="5"><output id="lookValue" for="lookSpeed"></output></label>
+ <label for="adsSpeed">ADS sensitivity<input id="adsSpeed" type="range" min="20" max="250" step="5"><output id="adsValue" for="adsSpeed"></output></label>
+ </div>
  <button id="hudDock">Move panel</button><button id="hudReset">Reset</button><button id="hudCancel">Cancel</button><button id="hudSave">Save HUD</button>
  </div>
 </section>

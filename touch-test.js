@@ -41,12 +41,33 @@ try {
       id,
     };
   };
-  const send = (type, ...touchPoints) =>
-    cdp.send("Input.dispatchTouchEvent", { type: "touch" + type, touchPoints });
+  const send = async (type, ...touchPoints) => {
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touch" + type,
+      touchPoints,
+    });
+    // CDP can acknowledge a cancellation before the renderer receives pointercancel.
+    if (type === "Cancel")
+      await p.waitForFunction(
+        () =>
+          !testGame.input().hip &&
+          !testGame.input().fire &&
+          !testGame.input().f,
+        null,
+        { polling: 25, timeout: 8000 },
+      );
+  };
   const fire = '[data-target="tfire"]';
   await tap("#help");
   await tap("#editHud");
   assert.equal(await p.locator(fire + " svg").count(), 1);
+  for (const [key, v] of [
+    ["look", 120],
+    ["ads", 75],
+  ]) {
+    await p.locator("#" + key + "Speed").fill(String(v));
+    assert.equal(await p.locator("#" + key + "Value").textContent(), v + "%");
+  }
   const initial = await pt(fire, 1);
   await send("Start", initial);
   await send("Move", { x: 677, y: 262, id: 1 });
@@ -69,6 +90,21 @@ try {
   await p.close();
   p = await page();
   cdp = await context.newCDPSession(p);
+  await tap("#help");
+  await tap("#editHud");
+  assert.equal(await p.locator("#lookSpeed").inputValue(), "120");
+  assert.equal(await p.locator("#adsSpeed").inputValue(), "75");
+  await tap("#hudReset");
+  assert.equal(await p.locator("#adsSpeed").inputValue(), "100");
+  await tap("#hudCancel");
+  assert.deepEqual(
+    await p.evaluate(() => [
+      testGame.layout.sensitivity(0),
+      testGame.layout.sensitivity(1),
+    ]),
+    [1.2, 0.75],
+  );
+  await p.evaluate(() => testGame.view.assets.ready);
   await tap("#solo");
   assert.equal(await p.locator("#touch button[aria-label] svg").count(), 12);
   assert.equal(await p.locator("#touch").textContent(), "");
@@ -77,6 +113,8 @@ try {
     assert.ok(Math.abs(after[k] - before[k]) < 0.1);
   console.log("PASS Fire layout after page restart", before, after);
   await p.evaluate(() => {
+    // Keep live bot fire from killing the player and correctly clearing ADS during gesture checks.
+    for (const bot of testGame.sim.players.slice(1)) bot.bot = false;
     window.rec = [];
     for (const evt of [
       "pointerdown",
@@ -177,6 +215,46 @@ try {
   console.log(
     "PASS simultaneous joystick and six Fire drag steps, ADS, shots, finger release, cancel, no pointer lock. Yaw increments",
     steps,
+  );
+  const adsBtn = await pt("#taim", 5);
+  const swipe = async () => {
+    const a = await read();
+    await send("Start", look);
+    await send("Move", { ...look, x: look.x + 20 });
+    await send("End");
+    return (await read()).yaw - a.yaw;
+  };
+  await p.evaluate(() => testGame.advance(0.26));
+  assert.ok(Math.abs((await swipe()) - 20 * 2.15 * 0.00245 * 1.2) < 0.0001);
+  await send("Start", adsBtn);
+  await send("End");
+  await p.evaluate(() => testGame.advance(0.26));
+  assert.equal((await read()).ads, 1);
+  assert.equal(await p.locator("#taim").getAttribute("aria-pressed"), "true");
+  assert.ok(
+    Math.abs((await swipe()) - 20 * 2.15 * 0.00245 * 0.66 * 0.75) < 0.0001,
+  );
+  await send("Start", f);
+  await read();
+  await send("End");
+  await p.evaluate(() => testGame.advance(0.24));
+  console.log(
+    "After Fire",
+    await p.evaluate(() => ({
+      hp: testGame.sim.players[0].hp,
+      aim: testGame.input().aim,
+      paused: testGame.paused,
+      actions: rec.slice(-9),
+    })),
+  );
+  assert.equal((await read()).ads, 1);
+  await send("Start", adsBtn);
+  await send("End");
+  await p.evaluate(() => testGame.advance(0.26));
+  assert.equal((await read()).ads, 0);
+  assert.equal(await p.locator("#taim").getAttribute("aria-pressed"), "false");
+  console.log(
+    "PASS sensitivity save, reset and cancel, measured look and ADS swipes, tap ADS stays active through firing, second tap releases",
   );
   await p.setViewportSize({ width: 420, height: 860 });
   await p.waitForTimeout(330);

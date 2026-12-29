@@ -7,6 +7,28 @@ const ASSET_MANIFEST = {
     target: 1.8,
     forward: "auto",
   },
+  nikto: {
+    local: "./assets/nikto.glb",
+    public: "https://threejs.org/examples/models/gltf/Soldier.glb",
+    kind: "actor",
+    target: 1.8,
+    forward: "auto",
+  },
+  velikan: {
+    local: "./assets/velikan.glb",
+    public: "https://threejs.org/examples/models/gltf/Soldier.glb",
+    kind: "actor",
+    target: 1.8,
+    forward: "auto",
+  },
+  sak: {
+    local: "./assets/sak.glb",
+    public:
+      "https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/1009454e3be1490de7e25a14191a3f3248b06a6d/assets/weapons/q-guns50-assaultrifle-1.glb",
+    kind: "weapon",
+    target: 0.85,
+    forward: "+X",
+  },
   ar: {
     local: "./assets/ar.glb",
     public:

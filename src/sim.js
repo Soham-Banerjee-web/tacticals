@@ -2,7 +2,7 @@ export const maps = ["Killhouse", "Highrise Rooftop", "Desert Canal Outpost"],
   types = ["Close quarters", "Vertical", "Long range"];
 export const weapons = [
   {
-    name: "AR-41",
+    name: "AK-47",
     type: "Assault Rifle",
     mag: 30,
     rpm: 700,
@@ -11,7 +11,7 @@ export const weapons = [
     ads: 6,
   },
   {
-    name: "VX-9",
+    name: "KRISS Vector",
     type: "SMG",
     mag: 32,
     rpm: 960,
@@ -20,7 +20,7 @@ export const weapons = [
     ads: 8,
   },
   {
-    name: "R-80",
+    name: "Locus Demonic",
     type: "Sniper Rifle",
     mag: 6,
     rpm: 55,
@@ -40,6 +40,8 @@ export const weapons = [
 ];
 export const kit = () => ({
   w: 0,
+  sak: 0,
+  operator: 0,
   optic: 1,
   mods: [true, false, false, false],
   skin: 0,
@@ -462,7 +464,15 @@ export class Match {
             ])[i],
         bot: !guest && i > 0,
         k: structuredClone(
-          i ? guests[i - 1] || { ...kit(), w: i % 4, gren: +(i % 3 === 0) } : k,
+          i
+            ? guests[i - 1] || {
+                ...kit(),
+                operator: i % 3,
+                sak: +(i % 8 === 4),
+                w: i % 4,
+                gren: +(i % 3 === 0),
+              }
+            : k,
         ),
         kills: 0,
         deaths: 0,
@@ -534,6 +544,7 @@ export class Match {
       ads: 0,
       burst: 0,
       slide: 0,
+      standAfterSlide: false,
       pose: 0,
       lowTime: 0,
       sprinting: false,
@@ -810,6 +821,7 @@ export class Match {
       if ((p.respawn -= dt) <= 0) this.spawn(p);
       return;
     }
+    const sliding = p.slide > 0;
     for (let f of [
       "cd",
       "inv",
@@ -836,6 +848,9 @@ export class Match {
     let oldPose = p.pose,
       holdProne = u.low && p.lowTime < 0.36 && p.lowTime + dt >= 0.36;
     p.lowTime = u.low ? p.lowTime + dt : 0;
+    if (sliding && !p.slide && p.pose === 1) p.standAfterSlide = true;
+    if (u.crouch || u.prone || holdProne || u.jump) p.standAfterSlide = false;
+    if (p.standAfterSlide) p.pose = 0;
     if (u.prone || holdProne) {
       if (p.pose === 2 && !holdProne) {
         p.pose = 0;
@@ -897,6 +912,8 @@ export class Match {
       p.h = old;
       p.pose = oldPose;
     }
+    // Retry after exiting low cover, but never override a deliberate stance change.
+    if (p.pose === 0) p.standAfterSlide = false;
     p.roll +=
       ((p.slide ? Math.sin((Math.PI * p.slide) / 0.68) * 0.118 : 0) - p.roll) *
       Math.min(1, dt * 18);

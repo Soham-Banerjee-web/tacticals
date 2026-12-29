@@ -72,6 +72,32 @@ check(
     assert.equal(p.burst, 0);
   },
 );
+check("Completed slide rises smoothly and stays standing", () => {
+  const { s, p } = setup();
+  run(s, 1, { run: true, f: 1, crouch: true });
+  run(s, 59);
+  assert.ok(p.slide > 0 && p.pose === 1);
+  run(s, 4);
+  assert.ok(!p.slide && p.pose === 0 && p.h > 0.79 && p.h < 1.8);
+  run(s, 30);
+  assert.equal(p.h, 1.8);
+  assert.ok(!p.standAfterSlide);
+});
+check("Auto-stand waits for slide clearance and respects manual crouch", () => {
+  const { s, p } = setup();
+  run(s, 1, { run: true, crouch: true, f: 1 });
+  run(s, 45);
+  const roof = { base: 1.07, x: p.x, z: p.z, w: 2, d: 2, h: 0.1, kind: "roof" };
+  s.m.boxes.push(roof);
+  run(s, 22);
+  assert.ok(p.standAfterSlide && p.pose === 1 && p.h < 1.07);
+  s.m.boxes.pop();
+  run(s, 21);
+  assert.equal(p.h, 1.8);
+  run(s, 1, { crouch: true });
+  run(s, 85);
+  assert.equal(p.pose, 1);
+});
 check("Sliding into prone, then stand", () => {
   let { s, p } = setup();
   run(s, 1, { run: true, crouch: true, f: 1 });

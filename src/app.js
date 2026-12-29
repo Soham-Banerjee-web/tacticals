@@ -72,7 +72,7 @@ let k = kit(),
 try {
   let saved = JSON.parse(localStorage.tacticals);
   if (saved) {
-    k = saved.k;
+    k = { ...kit(), ...saved.k };
     map = saved.map;
     if (saved.settings) settings = saved.settings;
   }
@@ -145,13 +145,14 @@ function save() {
     localStorage.tacticals = JSON.stringify({ k, map, settings });
   } catch {}
 }
+const weaponLabel = (k) => (k.w === 0 && k.sak ? "SAK-21" : weapons[k.w].name);
 function choose(n) {
   map = n;
   view.load(n);
   save();
   txt("mode", types[n]);
   txt("sector", "Sector 0" + (n + 1) + "   /   " + maps[n]);
-  txt("active", weapons[k.w].name + "   +");
+  txt("active", weaponLabel(k) + "   +");
   document
     .querySelectorAll(".map")
     .forEach((b, i) => b.classList.toggle("on", i === map));
@@ -180,6 +181,8 @@ $("match").onchange = $("difficulty").onchange = setup;
 setup();
 const opts = [
   ["w", "Weapon class", weapons.map((w) => w.type)],
+  ["sak", "Rifle model", ["AK-47", "SAK-21"]],
+  ["operator", "Operator", ["Ranger", "Nikto", "Velikan"]],
   ["optic", "Optic", ["Iron sights", "Holographic", "Sniper scope"]],
   [
     "mods",
@@ -196,6 +199,7 @@ const opts = [
 function groups() {
   $("groups").replaceChildren();
   for (let [key, name, items] of opts) {
+    if (key === "sak" && k.w !== 0) continue;
     let el = document.createElement("div");
     el.style.margin = "0 0 1.2vh";
     el.innerHTML = "<small>" + name + '</small><div class="options"></div>';
@@ -211,6 +215,7 @@ function groups() {
             '"></i>'
           : "") + item;
       b.onclick = () => {
+        view.inspectOperator = key === "operator";
         if (key === "mods") k.mods[i] = !k.mods[i];
         else k[key] = i;
         save();
@@ -223,7 +228,10 @@ function groups() {
   let w = weapons[k.w];
   $("stats").innerHTML =
     '<b class="yellow">' +
-    w.name +
+    (view.inspectOperator
+      ? ["Ranger", "Nikto", "Velikan"][k.operator] + " / "
+      : "") +
+    weaponLabel(k) +
     "</b> &nbsp; / &nbsp; " +
     w.rpm +
     " RPM &nbsp; / &nbsp; " +
@@ -244,6 +252,7 @@ function menu(smith = false) {
   show("sparks", !smith);
   $("deploy").classList.toggle("on", !smith);
   $("arm").classList.toggle("on", smith);
+  view.inspectOperator = false;
   if (smith) groups();
   else choose(map);
 }
@@ -270,7 +279,7 @@ const controls = [
   ["Crouch / sprint slide", "C"],
   ["Prone", "Z / Hold C"],
   ["Fire + auto ADS", "Left mouse"],
-  ["Manual ADS", "Right mouse"],
+  ["Toggle ADS", "Right mouse"],
   ["Reload / cycle gun", "R / Q"],
   ["Melee", "F or V"],
   ["Cook / release to throw", "G"],
@@ -305,7 +314,7 @@ click("help", () => {
             .join("") +
           "</div>"
         : table(controls)) +
-      "<p>Aim at the strike location before pressing 4 or 5. Earn these at 5 and 7 consecutive eliminations. Hold the three rounds at the upper left to fire from the hip. The right Fire button automatically aims down sights. Drag either to look around. Push the stick fully forward to sprint.</p>",
+      "<p>Aim at the strike location before pressing 4 or 5. Earn these at 5 and 7 consecutive eliminations. Hold the three rounds at the upper left to fire from the hip. Tap ADS once to aim and again to release. The right Fire button still aims automatically. A completed slide returns you to standing. Drag either to look around. Push the stick fully forward to sprint.</p><p><a style='color:var(--y)' href='https://github.com/Soham-Banerjee-web/tacticals/blob/main/CREDITS.md' target='_blank' rel='noopener'>Model credits</a></p>",
   );
   click("editHud", customize);
 });
@@ -342,6 +351,7 @@ function leave() {
   if (layout.editing) layout.close();
   closeRoom();
   mode = "lobby";
+  setAim(false);
   sim = null;
   paused = false;
   reset();
@@ -351,6 +361,7 @@ function leave() {
 }
 function begin(n, hostKit, guestKit, who = 0, names = []) {
   $("skipLoad").click();
+  setAim(false);
   id = who;
   sim = new Match(n, hostKit, guestKit, settings);
   sim.players.forEach((p, i) => {
@@ -572,6 +583,8 @@ const cleanKit = (a) => ({
   optic: [0, 1, 2].includes(a?.optic) ? a.optic : 0,
   skin: [0, 1, 2, 3, 4].includes(a?.skin) ? a.skin : 0,
   mods: [0, 1, 2, 3].map((i) => !!a?.mods?.[i]),
+  operator: [0, 1, 2].includes(a?.operator) ? a.operator : 0,
+  sak: +!!a?.sak,
   gren: +!!a?.gren,
 });
 // Room loadouts, names and IDs arrive once at launch. Only the equipped
@@ -874,7 +887,21 @@ const actions = {
   Digit4: "air",
   Digit5: "drone",
 };
+let aimLocked = false;
+function setAim(value) {
+  aimLocked = value;
+  $("taim").setAttribute("aria-pressed", String(value));
+  $("taim").classList.toggle("active", value);
+}
+function toggleAim() {
+  if (mode === "play" && !paused && sim?.players[id]?.hp > 0)
+    setAim(!aimLocked);
+}
 function key(code, down) {
+  if (code === "aim") {
+    if (down) toggleAim();
+    return;
+  }
   pressed[code] = down;
   if (code === "fire" && down) edge.tap = true;
   if (code === "hip" && down) edge.hipTap = true;
@@ -931,7 +958,10 @@ window.onblur = () => {
 function look(x, y) {
   if (!sim || paused || mode !== "play") return;
   const p = sim.players[id],
-    s = 0.00245 * (1 - p.ads * (p.k.optic === 2 ? 0.74 : 0.34));
+    s =
+      0.00245 *
+      layout.sensitivity(p.ads) *
+      (1 - p.ads * (p.k.optic === 2 ? 0.74 : 0.34));
   angleX += x * s;
   angleY -= y * s;
 }
@@ -997,7 +1027,7 @@ $("screen").onpointerdown = (e) => {
     mouse = true;
   }
   if (e.button === 0) pressed.fire = edge.tap = true;
-  if (e.button === 2) pressed.aim = true;
+  if (e.button === 2) toggleAim();
 };
 document.addEventListener("pointermove", (e) => {
   const a = touches.get(e.pointerId);
@@ -1031,7 +1061,6 @@ function up(e) {
   if (release(e) || e.pointerType !== "mouse") return;
   mouse = false;
   if (e.button === 0 && fireId === null) pressed.fire = false;
-  if (e.button === 2) pressed.aim = false;
 }
 document.addEventListener("pointerup", up);
 document.addEventListener("pointercancel", up);
@@ -1040,6 +1069,10 @@ for (const [label, code] of actionsList) {
   const b = document.createElement("button");
   b.id = "t" + code;
   buttonIcon(b, b.id, label);
+  if (code === "aim")
+    b.onclick = (e) => {
+      if (e.detail === 0 && !e.pointerType) toggleAim();
+    };
   b.onpointerdown = (e) => {
     if ([...touches.values()].some((a) => a.role === code) || !grab(e, code, b))
       return;
@@ -1063,7 +1096,7 @@ function input() {
     run: pressed.ShiftLeft || pressed.ShiftRight || stick.y > 0.87,
     fire: !!pressed.fire || !!edge.tap,
     hip: !!pressed.hip || !!edge.hipTap,
-    aim: !!pressed.aim,
+    aim: aimLocked && !paused,
     hold: !!pressed.KeyG,
     low: !!pressed.KeyC,
   };
@@ -1081,6 +1114,7 @@ function feedback(e) {
       sound("hit");
     }
   } else if (e.type === "death") {
+    if (e.victim === id) setAim(false);
     let q = sim.players[e.victim];
     feed.unshift({
       t: now + 4,
@@ -1173,7 +1207,7 @@ function hud(dt) {
     '%"></i></div>';
   $("ammo").innerHTML =
     "<small>" +
-    weapons[p.k.w].name +
+    weaponLabel(p.k) +
     "</small><br><strong>" +
     p.ammo +
     "</strong> / " +
@@ -1196,7 +1230,7 @@ function hud(dt) {
       p.k.gren ? "heat" : "tKeyG",
       p.k.gren ? "Thermite" : "Frag grenade",
     );
-    $("taim").classList.toggle("active", p.ads > 0.65);
+    $("taim").classList.toggle("active", aimLocked || p.ads > 0.65);
     $("tKeyR").classList.toggle("active", p.reload > 0);
     $("tKeyC").classList.toggle("active", p.pose === 1);
     $("tKeyZ").classList.toggle("active", p.pose === 2);

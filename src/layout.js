@@ -79,6 +79,26 @@ export function layoutController() {
     field = $("targets"),
     size = $("hudSize"),
     choice = $("hudTarget");
+  const axes = ["look", "ads"];
+  let speeds = { look: 100, ads: 100 };
+  try {
+    const saved = JSON.parse(localStorage.getItem(key))?.sensitivity;
+    for (const axis of axes)
+      if (Number.isFinite(saved?.[axis]))
+        speeds[axis] = clamp(saved[axis], 20, 250);
+  } catch {}
+  function sliders(values) {
+    for (const axis of axes) {
+      const input = $(axis + "Speed");
+      input.value = values[axis];
+      input.oninput = () => {
+        const label = input.value + "%";
+        $(axis + "Value").textContent = label;
+        input.setAttribute("aria-valuetext", label);
+      };
+      input.oninput();
+    }
+  }
   let draft,
     selected = "tfire",
     drag = null,
@@ -153,6 +173,7 @@ export function layoutController() {
   }
   function edit(done) {
     finish = done;
+    sliders(speeds);
     draft = read();
     editor.hidden = false;
     $("hudNotice").textContent = "Drag a control • select to resize";
@@ -171,6 +192,7 @@ export function layoutController() {
   };
   $("hudReset").onclick = () => {
     draft = defaults();
+    sliders({ look: 100, ads: 100 });
     draw();
   };
   $("hudCancel").onclick = close;
@@ -182,7 +204,12 @@ export function layoutController() {
         if (v?.landscape || v?.portrait) obj = v;
       } catch {}
       obj[orientation()] = draft;
+      obj.sensitivity = {
+        look: +$("lookSpeed").value,
+        ads: +$("adsSpeed").value,
+      };
       localStorage.setItem(key, JSON.stringify(obj));
+      speeds = obj.sensitivity;
     } catch {
       $("hudNotice").textContent = "Storage blocked • allow local site data";
       return;
@@ -207,6 +234,9 @@ export function layoutController() {
     apply,
     edit,
     close,
+    sensitivity(ads) {
+      return ((1 - ads) * speeds.look + ads * speeds.ads) / 100;
+    },
     get editing() {
       return !editor.hidden;
     },

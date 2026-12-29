@@ -1,5 +1,6 @@
 import { animateReload } from "./reload.js";
-import { Arsenal, Crowd, gunKeys, equipped } from "./assets.js";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
+import { Arsenal, Crowd, gunKey, operatorKey, equipped } from "./assets.js";
 import * as T from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import {
@@ -222,7 +223,8 @@ export class View {
     $("tags").replaceChildren();
   }
   gun(k, hands) {
-    let model = this.assets.models[gunKeys[k.w]];
+    if (this.display) this.display.root.visible = false;
+    let model = this.assets.models[gunKey(k)];
     let key = JSON.stringify(k) + hands + !!model;
     if (key !== this.stageKey) {
       this.stageKey = key;
@@ -264,16 +266,51 @@ export class View {
       -0.1,
       "YXZ",
     );
+    const box = this.assets.models[gunKey(k)]?.box;
+    const offset = box ? -(box.min.z + box.max.z) * 0.5 : 0.135;
     g.position.set(
-      0.135 * Math.sin(g.rotation.y),
-      0.024,
-      0.135 * Math.cos(g.rotation.y),
+      offset * Math.sin(g.rotation.y),
+      0.032,
+      offset * Math.cos(g.rotation.y),
     );
+    const asset = this.inspectOperator && this.assets.models[operatorKey(k)];
+    if (asset) {
+      if (this.display?.asset !== asset) {
+        if (this.display) {
+          this.display.root.removeFromParent();
+          this.display.root.traverse((o) => o.skeleton?.dispose());
+        }
+        const root = clone(asset.root),
+          mixer = new T.AnimationMixer(root);
+        if (asset.clips.idle) mixer.clipAction(asset.clips.idle).play();
+        s.add(root);
+        this.display = {
+          asset,
+          root,
+          mixer,
+          hand: root.getObjectByName("RightHand"),
+        };
+      }
+      const { root, mixer, hand } = this.display;
+      mixer.setTime(t);
+      root.visible = true;
+      root.rotation.y = PI + 0.42 + this.angle + 0.28 * Math.sin(t * 0.56);
+      const scale = portrait
+        ? 0.22 / c.aspect
+        : Math.min(0.32, 0.56 / c.aspect);
+      root.scale.setScalar(scale);
+      root.position.set(0, -0.79 * scale, 0);
+      root.updateMatrixWorld(true);
+      g.scale.setScalar(scale);
+      g.rotation.set(-0.06, root.rotation.y, 0, "YXZ");
+      if (hand) hand.getWorldPosition(g.position);
+      else g.position.copy(V(0.15, 1.25, -0.29).applyMatrix4(root.matrixWorld));
+    } else g.scale.setScalar(1);
     c.fov = 37;
     c.position.set(
       0,
       0,
-      Math.max(1.02, 1.6 / (c.aspect * (portrait ? 1 : 0.56))),
+      Math.max(1.02, 1.65 / (c.aspect * (portrait ? 1 : 0.525))),
     );
     c.setViewOffset(
       innerWidth,
@@ -284,7 +321,10 @@ export class View {
       innerHeight,
     );
     this.flame.visible = this.knife.visible = false;
+    const exposure = s.environmentIntensity;
+    s.environmentIntensity = exposure * 1.65;
     r.render(s, c);
+    s.environmentIntensity = exposure;
     c.clearViewOffset();
     c.position.set(0, 0, 0);
   }
@@ -572,8 +612,9 @@ export class View {
       return false;
     });
     this.crowd.start(c, sim.m);
-    const actor = this.assets.models.soldier;
-    let living = 0;
+
+    let living = 0,
+      fallbackCount = 0;
     for (let q of sim.players)
       if (q !== p) {
         let a = this.units[q.id];
@@ -586,7 +627,9 @@ export class View {
           a.sh = this.shadowPose;
         }
         const low = clamp((1.2 - q.h) / 0.58, 0, 1) * (q.pose === 2 ? 1 : 0);
-        const gun = this.assets.models[gunKeys[q.k.w]];
+        const actor =
+          this.assets.models[operatorKey(q.k)] || this.assets.models.soldier;
+        const gun = this.assets.models[gunKey(q.k)];
         if (actor)
           this.crowd.draw(q, actor, gun, dt, sim.t, low, this.shots[q.id], a);
         if (!q.hp) {
@@ -639,8 +682,9 @@ export class View {
         this.shadows.setMatrixAt(living, a.sh.matrix);
         if (!actor)
           this.instances.forEach((o, i) =>
-            o.setMatrixAt(living, a.joints[i].matrixWorld),
+            o.setMatrixAt(fallbackCount, a.joints[i].matrixWorld),
           );
+        if (!actor) fallbackCount++;
         living++;
         let u = v(q);
         u.y += q.h + 0.22;
@@ -663,7 +707,7 @@ export class View {
       }
     this.crowd.finish();
     for (let a of [...this.instances, this.shadows]) {
-      a.count = actor && a !== this.shadows ? 0 : living;
+      a.count = a === this.shadows ? living : fallbackCount;
       a.visible = a.count > 0;
       a.instanceMatrix.needsUpdate = true;
     }

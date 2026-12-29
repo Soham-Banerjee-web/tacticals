@@ -54,7 +54,7 @@ export function buttonIcon(b, key, label) {
 export const actionsList = [
   ["Hip fire", "hip"],
   ["Fire + ADS", "fire"],
-  ["Aim down sights", "aim"],
+  ["Toggle ADS", "aim"],
   ["Jump", "Space"],
   ["Crouch or slide", "KeyC"],
   ["Prone", "KeyZ"],
