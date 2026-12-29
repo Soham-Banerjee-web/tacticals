@@ -1,0 +1,1234 @@
+export const maps = ["Killhouse", "Highrise Rooftop", "Desert Canal Outpost"],
+  types = ["Close quarters", "Vertical", "Long range"];
+export const weapons = [
+  {
+    name: "AR-41",
+    type: "Assault Rifle",
+    mag: 30,
+    rpm: 700,
+    dmg: 32,
+    kick: 0.016,
+    ads: 6,
+  },
+  {
+    name: "VX-9",
+    type: "SMG",
+    mag: 32,
+    rpm: 960,
+    dmg: 24,
+    kick: 0.012,
+    ads: 8,
+  },
+  {
+    name: "R-80",
+    type: "Sniper Rifle",
+    mag: 6,
+    rpm: 55,
+    dmg: 90,
+    kick: 0.068,
+    ads: 3.7,
+  },
+  {
+    name: "MK-62",
+    type: "LMG",
+    mag: 65,
+    rpm: 560,
+    dmg: 38,
+    kick: 0.022,
+    ads: 4,
+  },
+];
+export const kit = () => ({
+  w: 0,
+  optic: 1,
+  mods: [true, false, false, false],
+  skin: 0,
+  gren: 0,
+});
+export const cap = (p) =>
+  Math.ceil(weapons[p.k.w].mag * (p.k.mods[2] ? 1.5 : 1));
+export const clamp = (x, l, h) => Math.max(l, Math.min(h, x)),
+  dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z),
+  vec = (x, y, z) => ({ x, y, z }),
+  add = (o, d, t) => vec(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t),
+  eye = (p) => vec(p.x, p.y + p.h - 0.14, p.z),
+  dir = (p) =>
+    vec(
+      Math.sin(p.yaw) * Math.cos(p.pitch),
+      Math.sin(p.pitch),
+      -Math.cos(p.yaw) * Math.cos(p.pitch),
+    );
+export function layout(id) {
+  const boxes = [],
+    X = [17, 21, 28][id],
+    Z = [21, 23, 41][id];
+  function block(x, z, w, d, h, kind = "wall", base = 0) {
+    boxes.push({ x, z, w, d, h, kind, base });
+  }
+  for (let s of [-1, 1]) {
+    block(s * (X + 0.25), 0, 0.5, Z * 2 + 1, id === 1 ? 1 : 3, "edge");
+    block(0, s * (Z + 0.25), X * 2, 0.5, id === 1 ? 1 : 3, "edge");
+    if (id === 0) {
+      block(10 * s, 6 * s, 4, 11, 3, "cargo");
+      block(5 * s, -8 * s, 7, 0.45, 3.6);
+      block(8 * s, -11 * s, 0.45, 6, 3.6);
+      block(-12 * s, -6 * s, 4, 2, 1.45, "crate");
+      block(s * 3.3, s * 3, 3, 0.5, 2.7);
+      block(s * 2, s * 1, 0.45, 4.5, 2.7);
+      block(0, 13 * s, 3.5, 2, 1.25, "crate");
+      block(-12 * s, 14 * s, 4, 3, 2.8, "cargo");
+      block(-5 * s, 5 * s, 2, 2, 1.65, "crate");
+      block(s * 13, -1 * s, 3, 0.5, 2.2);
+      block(s * 6, s * 15, 2, 2, 2, "crate");
+    } else if (id === 1) {
+      block(s * 12, 0, 9, 17, 3, "roof");
+      for (let j = 0; j < 12; j++)
+        for (let a of [-1, 1])
+          block(s * 12, a * (14.25 - j * 0.5), 4, 0.5, 0.25 * (j + 1), "step");
+      block(s * 14, s * 3, 3, 4, 2.3, "vent", 3);
+      block(s * 9, -s * 5, 2, 2, 1.35, "crate", 3);
+      block(s * 3, s * 8, 4, 4, 2.4, "vent");
+      block(-s * 16, s * 17, 5, 3, 2, "vent");
+      block(s * 5, -15 * s, 4, 0.6, 1.5);
+      block(-s * 4, s * 2, 2, 3, 1.2, "crate");
+    } else {
+      for (let j = 0; j < 4; j++) {
+        block(
+          s * (j % 2 ? 18 : 11),
+          s * (-26 + j * 16),
+          j % 2 ? 8 : 5,
+          6,
+          j % 2 ? 4.6 : 3,
+          "sand",
+        );
+        block(s * (j % 2 ? 9 : 21), s * (-24 + j * 16), 3, 2, 1.55, "crate");
+      }
+      block(s * 16, s * 32, 8, 3, 3, "cargo");
+      block(s * 6, -s * 14, 2, 4, 1.15, "sand");
+      block(s * 7, s * 14, 3, 2, 1.6, "crate");
+      block(s * 22, -s * 8, 4, 2, 1.3, "crate");
+    }
+  }
+  if (id === 1) block(0, 0, 15, 4, 0.35, "bridge", 2.65);
+  const spawns = [
+    [-X + 2, Z - 3],
+    [X - 2, -Z + 3],
+    [X - 2, Z - 3],
+    [-X + 2, -Z + 3],
+    [-4, Z - 2],
+    [4, -Z + 2],
+    [-X + 1, 3],
+    [X - 1, -3],
+    [4, Z - 2],
+    [-4, -Z + 2],
+    [-X * 0.59, Z - 1.55],
+    [X * 0.59, -Z + 1.55],
+    [X * 0.59, Z - 1.55],
+    [-X * 0.59, -Z + 1.55],
+  ];
+  return { id, boxes, X, Z, spawns };
+}
+export function floor(m, x, z) {
+  return m.id === 2 &&
+    Math.abs(x) < 4 &&
+    Math.min(...[-29, 0, 29].map((v) => Math.abs(v - z))) > 2.6
+    ? -0.31
+    : 0;
+}
+function overlap(b, x, z, r) {
+  return Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r;
+}
+export function ground(m, x, z, y = 100) {
+  let g = floor(m, x, z);
+  for (let b of m.boxes)
+    if (overlap(b, x, z, 0.001) && b.base + b.h <= y)
+      g = Math.max(g, b.base + b.h);
+  return g;
+}
+export function rayBox(o, d, b, r = 0) {
+  let lo = 0,
+    hi = 1e4,
+    axis = "y";
+  for (const a of ["x", "y", "z"]) {
+    let mid = a === "y" ? b.base + b.h * 0.5 : b[a],
+      delta = (a === "x" ? b.w : a === "y" ? b.h : b.d) * 0.5 + r;
+    if (Math.abs(d[a]) < 1e-7) {
+      if (Math.abs(o[a] - mid) > delta) return null;
+      continue;
+    }
+    let n = (mid - Math.sign(d[a]) * delta - o[a]) / d[a],
+      f = (mid + Math.sign(d[a]) * delta - o[a]) / d[a];
+    if (n > lo) {
+      lo = n;
+      axis = a;
+    }
+    hi = Math.min(hi, f);
+    if (hi < lo) return null;
+  }
+  return { t: lo, axis };
+}
+export function cast(m, o, d, t = 150, r = 0) {
+  let axis = "y",
+    box = null;
+  if (d.y < 0) {
+    let a = (r - o.y) / d.y,
+      v = add(o, d, a);
+    a += floor(m, v.x, v.z) / d.y;
+    if (a >= 0 && a < t) t = a;
+  }
+  for (let b of m.boxes) {
+    const h = rayBox(o, d, b, r);
+    if (h && h.t < t) {
+      t = h.t;
+      axis = h.axis;
+      box = b;
+    }
+  }
+  return { t, axis, box, point: add(o, d, t) };
+}
+export function region(p, o, d, t) {
+  let hit = null;
+  for (const [name, mul, low, top, w] of [
+    ["head", 2, 0.805, 1, 0.365],
+    ["torso", 1.15, 0.49, 0.805, 0.49],
+    ["limbs", 0.85, 0.45, 0.78, 0.74],
+    ["limbs", 0.85, 0, 0.49, 0.46],
+  ]) {
+    const h = rayBox(o, d, {
+      x: p.x,
+      z: p.z,
+      w,
+      d: name === "limbs" ? 0.31 : 0.4,
+      base: p.y + p.h * low,
+      h: p.h * (top - low),
+    });
+    if (h && h.t < t) {
+      t = h.t;
+      hit = { name, mul, t };
+    }
+  }
+  // A prone operator extends behind the camera even when a wall limits leg rotation.
+  if (p.pose === 2 && p.h < 1.2) {
+    const mix = clamp((1.2 - p.h) / 0.58, 0, 1);
+    for (const r of [0.35, 0.67, 0.96, 1.18]) {
+      const a = r * mix;
+      const h = rayBox(o, d, {
+        x: p.x - a * Math.sin(p.legYaw),
+        z: p.z + a * Math.cos(p.legYaw),
+        w: 0.42,
+        d: 0.42,
+        base: p.y + 0.04,
+        h: (r < 0.7 ? 0.42 : 0.32) * mix,
+      });
+      if (h && h.t < t) {
+        t = h.t;
+        hit =
+          r < 0.7
+            ? { name: "torso", mul: 1.15, t }
+            : { name: "limbs", mul: 0.85, t };
+      }
+    }
+  }
+  return hit;
+}
+export function clear(m, a, b) {
+  let l = dist(a, b);
+  return (
+    l < 0.01 ||
+    cast(m, a, vec((b.x - a.x) / l, (b.y - a.y) / l, (b.z - a.z) / l), l).t >=
+      l - 0.001
+  );
+}
+// Follow three points behind the shoulders. A wall may stop the legs
+// rotating while the viewpoint continues turning.
+export function proneSpace(m, p, x = p.x, z = p.z, yaw = p.yaw) {
+  for (const length of [0.38, 0.79, 1.18]) {
+    const u = x - Math.sin(yaw) * length,
+      v = z + Math.cos(yaw) * length;
+    if (Math.abs(u) > m.X - 0.24 || Math.abs(v) > m.Z - 0.24) return false;
+    if (
+      m.boxes.some(
+        (b) =>
+          overlap(b, u, v, 0.24) &&
+          b.base < p.y + 0.55 &&
+          b.base + b.h > p.y + 0.32,
+      )
+    )
+      return false;
+  }
+  return true;
+}
+function move(m, p, x, z, dy) {
+  if (
+    p.pose === 2 &&
+    dy === undefined &&
+    (x !== p.x || z !== p.z) &&
+    !proneSpace(m, p, x, z, p.legYaw)
+  )
+    return false;
+  if (Math.abs(x) > m.X - 0.36 || Math.abs(z) > m.Z - 0.36) return false;
+  let bottom = floor(m, x, z),
+    top = 100,
+    step = p.grounded ? 0.32 : 0.005;
+  for (let b of m.boxes)
+    if (overlap(b, x, z, 0.36)) {
+      if (b.base + b.h <= p.y + step) bottom = Math.max(bottom, b.base + b.h);
+      else if (b.base >= p.y + p.h - 0.001) top = Math.min(top, b.base);
+      else return false;
+    }
+  if (top - bottom < p.h) return false;
+  p.x = x;
+  p.z = z;
+  if (dy !== undefined) {
+    p.y = clamp(p.y + dy, bottom, top - p.h);
+    p.grounded = p.y <= bottom + 0.0001;
+    if (p.grounded || p.y + p.h >= top) p.vy = 0;
+  } else if (p.y < bottom) p.y = bottom;
+  return true;
+}
+const streaks = {
+  3: "Recon UAV",
+  5: "Precision Airstrike",
+  7: "Tactical Drone Strike",
+};
+export const levels = [
+  {
+    reaction: 0.91,
+    spread: 0.1,
+    pace: 3.5,
+    damage: 0.39,
+    hearing: 0.69,
+    grenade: 0.14,
+  },
+  {
+    reaction: 0.55,
+    spread: 0.054,
+    pace: 2.44,
+    damage: 0.53,
+    hearing: 1,
+    grenade: 0.32,
+  },
+  {
+    reaction: 0.29,
+    spread: 0.028,
+    pace: 1.76,
+    damage: 0.7,
+    hearing: 1.32,
+    grenade: 0.52,
+  },
+];
+const lmgX = [
+  0.18, 0.24, 0.38, 0.52, 0.36, 0.12, -0.14, -0.42, -0.55, -0.46, -0.26, -0.05,
+  0.11, 0.29, 0.46, 0.39, 0.24, 0.06, -0.15, -0.31,
+];
+const lmgY = [
+  1.16, 1.08, 1, 0.94, 0.89, 0.86, 0.84, 0.78, 0.75, 0.71, 0.69, 0.67, 0.69,
+  0.72, 0.69, 0.66, 0.65, 0.66, 0.67, 0.66,
+];
+export function recoil(p, shot) {
+  const w = weapons[p.k.w],
+    k =
+      w.kick *
+      (p.k.mods[0] ? 0.68 : 1) *
+      (p.pose === 2 ? 0.05 : p.pose === 1 && !p.slide ? 0.74 : 1);
+  const i = shot % 12,
+    j = shot < 20 ? shot : 8 + ((shot - 20) % 12);
+  const drift =
+    p.k.w === 3
+      ? lmgX[j]
+      : [0.14, 0.2, 0.44, 0.55, 0.18, -0.35, -0.67, -0.5, -0.1, 0.3, 0.56, 0.2][
+          i
+        ];
+  return {
+    x: k * drift * (p.k.mods[1] ? 0.52 : 1),
+    y: k * (p.k.w === 3 ? lmgY[j] : i < 4 ? 1 : 0.74),
+  };
+}
+export function spread(p, level = levels[1]) {
+  return (
+    (p.bot ? level.spread : (1 - p.ads) * 0.022 + 0.001) *
+    (p.k.mods[1] ? 0.66 : 1) *
+    (p.pose === 2 ? 0.27 : p.pose === 1 && !p.slide ? 0.65 : 1)
+  );
+}
+export class Match {
+  constructor(id, k, guest = null, settings = {}) {
+    this.teams = !guest && settings.mode === "tdm";
+    this.limit = this.teams ? 50 : 15;
+    this.level = levels[settings.difficulty] || levels[1];
+    this.score = [0, 0];
+    this.noises = [];
+    this.decisions = {
+      cover: 0,
+      flank: 0,
+      heard: 0,
+      grenades: 0,
+      crouch: 0,
+      strafe: 0,
+    };
+    const guests = Array.isArray(guest) ? guest : guest ? [guest] : [];
+    const count = guest ? guests.length + 1 : this.teams ? 12 : 6;
+    if (count > 12) throw new RangeError("Too many players");
+    this.m = layout(id);
+    this.t = 0;
+    this.events = [];
+    this.bombs = [];
+    this.strikes = [];
+    this.players = [];
+    this.over = false;
+    this.uid = 0;
+    for (let i = 0; i < count; i++) {
+      let p = {
+        id: i,
+        team: this.teams ? i % 2 : i,
+        name: (guest
+          ? ["HOST", ...guests.map((_, j) => "GUEST " + (j + 1))]
+          : [
+              "YOU",
+              "KITE",
+              "NOVA",
+              "HAVOC",
+              "VEX",
+              "ONYX",
+              "DUNE",
+              "ECHO",
+              "ASH",
+              "PIKE",
+              "RAVEN",
+              "LUX",
+            ])[i],
+        bot: !guest && i > 0,
+        k: structuredClone(
+          i ? guests[i - 1] || { ...kit(), w: i % 4, gren: +(i % 3 === 0) } : k,
+        ),
+        kills: 0,
+        deaths: 0,
+      };
+      this.players.push(p);
+      this.spawn(
+        p,
+        this.teams ? [0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13][i] : i,
+      );
+    }
+  }
+  allies(p, q) {
+    return this.teams && p !== q && p.team === q.team;
+  }
+  noise(p, radius) {
+    this.noises.push({ id: p.id, x: p.x, y: p.y, z: p.z, t: this.t, radius });
+  }
+  spawn(p, n) {
+    if (n === undefined) {
+      let best = -1;
+      this.m.spawns.forEach(([x, z], i) => {
+        if (this.teams && z * (p.team ? -1 : 1) < 0) return;
+        if (
+          this.players.some(
+            (a) => a !== p && a.hp > 0 && Math.hypot(a.x - x, a.z - z) < 1.3,
+          )
+        )
+          return;
+        let v =
+          Math.min(
+            150,
+            ...this.players
+              .filter((a) => a.hp > 0 && a !== p)
+              .map((a) => Math.hypot(a.x - x, a.z - z)),
+          ) +
+          Math.random() * 4;
+        if (v > best) {
+          best = v;
+          n = i;
+        }
+      });
+    }
+    const [x, z] = this.m.spawns[n ?? p.team];
+    Object.assign(p, {
+      x,
+      z,
+      y: ground(this.m, x, z),
+      yaw:
+        !this.teams && this.m.id === 0 && Math.abs(x) > 14 && Math.abs(z) > 14
+          ? Math.sign(-x) * (z > 0 ? 1.41 : Math.PI - 1.41)
+          : Math.atan2(-x, z),
+      pitch: 0,
+      h: 1.8,
+      hp: 100,
+      vy: 0,
+      grounded: true,
+      reserves: {},
+      ammo: cap(p),
+      stock: cap(p) * 4,
+      reload: 0,
+      cd: 0,
+      streak: 0,
+      uav: 0,
+      air: false,
+      drone: false,
+      slash: 0,
+      cook: 0,
+      grenades: 2,
+      ads: 0,
+      burst: 0,
+      slide: 0,
+      pose: 0,
+      lowTime: 0,
+      sprinting: false,
+      sprint: 0,
+      stamina: 100,
+      winded: false,
+      recover: 0,
+      dip: 0,
+      landing: 0,
+      roll: 0,
+      legYaw: 0,
+      blocked: 0,
+      fallOrigin: ground(this.m, x, z),
+      stride: 0,
+      motion: 0,
+      target: null,
+      memory: null,
+      expires: 0,
+      visible: false,
+      goal: null,
+      task: "",
+      until: 0,
+      think: 0,
+      throwAt: this.t + 2.2,
+      heard: null,
+      aim: 0,
+      last: -10,
+      respawn: 0,
+      action: 0,
+      inv: this.t ? 1.3 : 0,
+      path: null,
+      next: 0,
+      seq: 0,
+      rx: 0,
+      ry: 0,
+    });
+  }
+  event(type, p, data = {}) {
+    this.events.push({ type, id: p.id, ...data });
+  }
+  damage(p, q, amt, pos, why) {
+    if (this.allies(p, q) || q.hp <= 0 || (q.inv > 0 && p !== q) || this.over)
+      return;
+    q.hp = Math.max(0, q.hp - amt);
+    q.last = this.t;
+    if (why !== "thermite" || q.hp <= 0 || this.t >= (q.burnFx || 0)) {
+      this.event("hit", p, {
+        victim: q.id,
+        pos,
+        why,
+        amount: Math.round(why === "thermite" ? 4 : amt),
+      });
+      if (why === "thermite") q.burnFx = this.t + 0.1;
+    }
+    if (q.hp) return;
+    q.respawn = 2.6;
+    q.deaths++;
+    q.streak = 0;
+    q.cook = q.slash = q.ads = q.slide = 0;
+    if (p !== q) {
+      p.kills++;
+      if (p.hp > 0) {
+        p.streak++;
+        if (p.streak === 3) p.uav = 18;
+        if (p.streak === 5) p.air = true;
+        if (p.streak === 7) p.drone = true;
+        if (streaks[p.streak])
+          this.event("award", p, { text: streaks[p.streak] });
+      }
+    }
+    this.event("death", p, { victim: q.id, why });
+    if (p !== q) this.score[this.teams ? p.team : 0]++;
+    if (this.teams ? this.score[p.team] >= this.limit : p.kills >= this.limit)
+      this.over = true;
+  }
+  shoot(p) {
+    let w = weapons[p.k.w],
+      o = eye(p),
+      d = dir(p),
+      rnd = spread(p, this.level);
+    d.x += (Math.random() - 0.5) * rnd;
+    d.y += (Math.random() - 0.5) * rnd;
+    d.z += (Math.random() - 0.5) * rnd;
+    let h = cast(this.m, o, d),
+      victim,
+      part;
+    for (let q of this.players)
+      if (q !== p && !this.allies(p, q) && q.hp > 0) {
+        let a = region(q, o, d, h.t);
+        if (a) {
+          h.t = a.t;
+          part = a;
+          victim = q;
+        }
+      }
+    let pos = add(o, d, h.t);
+    p.ammo--;
+    p.cd = (60 / w.rpm) * (p.bot ? this.level.pace : 1);
+    p.action = 0.09;
+    this.noise(p, 43);
+    p.inv = 0;
+    this.event("shot", p, { o, pos, wall: !victim });
+    if (victim)
+      this.damage(
+        p,
+        victim,
+        w.dmg * part.mul * (p.bot ? this.level.damage : 1),
+        pos,
+        part.name,
+      );
+    if (!p.bot) {
+      const { x, y } = recoil(p, p.burst++);
+      p.yaw += x;
+      p.pitch = clamp(p.pitch + y, -1.48, 1.48);
+      p.rx += x;
+      p.ry += y;
+    }
+  }
+  knife(p) {
+    let a = eye(p),
+      d = dir(p),
+      v,
+      t = 2.2;
+    for (let q of this.players)
+      if (q !== p && !this.allies(p, q) && q.hp > 0) {
+        let b = eye(q),
+          l = dist(a, b);
+        if (
+          l <= t &&
+          (b.x - a.x) * d.x + (b.z - a.z) * d.z + (b.y - a.y) * d.y >
+            0.42 * l &&
+          clear(this.m, a, b)
+        ) {
+          t = l;
+          v = q;
+        }
+      }
+    if (v) {
+      let f = dir(v),
+        back = (p.x - v.x) * f.x + (p.z - v.z) * f.z < -0.15;
+      this.damage(p, v, back ? 999 : 100, eye(v), back ? "backstab" : "melee");
+      this.event("clang", p);
+    }
+  }
+  blast(p, o, r, amt, why) {
+    this.event("boom", p, { pos: o, r });
+    for (let q of this.players)
+      if (q.hp > 0) {
+        let b = vec(q.x, q.y + q.h * 0.53, q.z),
+          l = dist(o, b);
+        if (l < r && clear(this.m, o, b))
+          this.damage(p, q, amt * (1 - l / r), b, why);
+      }
+  }
+  grenade(p) {
+    const d = dir(p),
+      o = eye(p);
+    this.bombs.push({
+      ...o,
+      v: vec(d.x * 19, d.y * 19 + 2.3, d.z * 19),
+      id: p.id,
+      key: ++this.uid,
+      hot: p.k.gren,
+      life: 3.5 - p.cook,
+      age: 0,
+      stuck: false,
+    });
+    p.cook = 0;
+    p.cd = 0.35;
+    this.event("throw", p);
+  }
+  bomb(b, dt) {
+    let p = this.players[b.id];
+    b.age += dt;
+    if (!b.stuck) {
+      b.v.y -= 13 * dt;
+      let h = cast(this.m, b, b.v, dt, 0.085),
+        q;
+      for (let a of this.players)
+        if (a.hp > 0 && !this.allies(p, a) && (a !== p || b.age > 0.28)) {
+          let f = rayBox(
+            b,
+            b.v,
+            { x: a.x, z: a.z, w: 0.6, d: 0.55, base: a.y, h: a.h },
+            0.085,
+          );
+          if (f && f.t < h.t) {
+            q = a;
+            h = f;
+          }
+        }
+      Object.assign(b, add(b, b.v, Math.max(0, h.t - 0.00005)));
+      if (h.t < dt) {
+        if (b.hot) {
+          b.life = 5;
+          b.stuck = true;
+          if (q) {
+            b.follow = q.id;
+            b.off = vec(b.x - q.x, b.y - q.y, b.z - q.z);
+          }
+          this.event("ignite", p, { pos: vec(b.x, b.y, b.z) });
+          return true;
+        }
+        b.v[h.axis] *= -0.52;
+        b.v.x *= 0.77;
+        b.v.z *= 0.77;
+        if (h.axis === "y" && Math.abs(b.v.y) < 0.8) b.v.y = 0;
+      }
+    }
+    if (b.stuck) {
+      const a = this.players[b.follow];
+      if (a?.hp > 0) Object.assign(b, add(a, b.off, 1));
+      else b.follow = null;
+      for (let q of this.players)
+        if (q.hp > 0) {
+          let o = vec(q.x, q.y + q.h * 0.5, q.z);
+          if (dist(b, o) < 3.1 && clear(this.m, b, o))
+            this.damage(p, q, 38 * Math.min(b.life, dt), o, "thermite");
+        }
+    }
+    if (!b.hot && Math.floor((b.life - dt) * 3) !== Math.floor(b.life * 3))
+      this.event("tick", p, { pos: vec(b.x, b.y, b.z) });
+    if (!b.hot || b.stuck) b.life -= dt;
+    if (b.life <= 0) {
+      if (!b.hot) this.blast(p, b, 6, 175, "frag");
+      return false;
+    }
+    return b.age < 15;
+  }
+  strike(p, drone) {
+    let d = dir(p),
+      o = eye(p),
+      h = cast(this.m, o, d, 40),
+      v = h.point;
+    for (let q of this.players)
+      if (q !== p && !this.allies(p, q) && q.hp > 0) {
+        let part = region(q, o, d, h.t);
+        if (part) {
+          v = eye(q);
+          h.t = part.t;
+        }
+      }
+    if (drone) p.drone = false;
+    else p.air = false;
+    for (let i = 0; i < (drone ? 5 : 4); i++) {
+      let x = clamp(
+          v.x + (drone ? Math.sin(i * 2.51) * 2 : (i - 1.5) * 2.4),
+          -this.m.X,
+          this.m.X,
+        ),
+        z = clamp(
+          v.z + (drone ? Math.cos(i * 2.51) * 2 : 0),
+          -this.m.Z,
+          this.m.Z,
+        );
+      this.strikes.push({
+        x,
+        z,
+        y: ground(this.m, x, z) + 0.18,
+        id: p.id,
+        wait: 1.15 + i * 0.23,
+        drone,
+      });
+    }
+    this.event("inbound", p, {
+      drone,
+      pos: vec(v.x, ground(this.m, v.x, v.z), v.z),
+      yaw: p.yaw,
+    });
+  }
+  act(p, u, dt) {
+    if (p.offline) return;
+    if (p.hp <= 0) {
+      if ((p.respawn -= dt) <= 0) this.spawn(p);
+      return;
+    }
+    for (let f of [
+      "cd",
+      "inv",
+      "uav",
+      "action",
+      "slide",
+      "blocked",
+      "landing",
+      "recover",
+    ])
+      p[f] = Math.max(0, p[f] - dt);
+    if (this.t - p.last > 4) p.hp = Math.min(100, p.hp + dt * 16);
+    if (p.reload > 0 && (p.reload = Math.max(0, p.reload - dt)) === 0) {
+      let n = Math.min(p.stock, cap(p) - p.ammo);
+      p.ammo += n;
+      p.stock -= n;
+    }
+    if (p.slash > 0) {
+      let prev = p.slash;
+      p.slash = Math.max(0, p.slash - dt);
+      if (prev > 0.19 && p.slash <= 0.19) this.knife(p);
+    }
+    p.dip = 0.12 * Math.sin((Math.PI * p.landing) / 0.28);
+    let oldPose = p.pose,
+      holdProne = u.low && p.lowTime < 0.36 && p.lowTime + dt >= 0.36;
+    p.lowTime = u.low ? p.lowTime + dt : 0;
+    if (u.prone || holdProne) {
+      if (p.pose === 2 && !holdProne) {
+        p.pose = 0;
+        p.slide = 0;
+      } else if (p.grounded && proneSpace(this.m, p)) {
+        p.slide = 0;
+        p.pose = 2;
+        p.legYaw = p.yaw;
+      } else p.blocked = 0.75;
+    } else if (u.crouch) {
+      if (
+        u.run &&
+        u.f > 0 &&
+        p.grounded &&
+        p.pose === 0 &&
+        p.stamina > 8 &&
+        !p.winded
+      ) {
+        p.slide = 0.68;
+        p.heading = p.yaw + Math.atan2(u.r || 0, u.f);
+        p.pose = 1;
+        p.stamina -= 8;
+        p.recover = 0.85;
+      } else {
+        p.slide = 0;
+        p.pose = p.pose === 1 ? 0 : 1;
+      }
+    }
+    if (u.jump && p.grounded) {
+      if (p.pose) {
+        p.pose = 0;
+        p.slide = 0;
+      } else {
+        p.vy = 4.72;
+        p.grounded = false;
+        p.fallOrigin = p.y;
+      }
+    }
+    if (p.pose === 2 && proneSpace(this.m, p)) p.legYaw = p.yaw;
+    let target = p.slide ? 0.79 : [1.8, 1.22, 0.62][p.pose],
+      old = p.h;
+    // Check full intended height first, so blocked standing leaves the
+    // previous stance and hitboxes intact under a low roof.
+    if (
+      target > old &&
+      this.m.boxes.some(
+        (b) =>
+          overlap(b, p.x, p.z, 0.36) &&
+          b.base >= p.y + old - 0.001 &&
+          b.base < p.y + target,
+      )
+    ) {
+      p.pose = oldPose;
+      p.blocked = 0.75;
+      target = old;
+    }
+    p.h += clamp(target - p.h, -dt * 6, dt * 6);
+    if (!move(this.m, p, p.x, p.z)) {
+      p.h = old;
+      p.pose = oldPose;
+    }
+    p.roll +=
+      ((p.slide ? Math.sin((Math.PI * p.slide) / 0.68) * 0.118 : 0) - p.roll) *
+      Math.min(1, dt * 18);
+    const busy = p.slash > 0 || p.cook > 0;
+    if (u.swap && !busy) {
+      p.reserves[p.k.w] = [p.ammo, p.stock];
+      p.k.w = (p.k.w + 1) % 4;
+      p.reload = 0;
+      [p.ammo, p.stock] = p.reserves[p.k.w] || [cap(p), 4 * cap(p)];
+      p.cd = 0.32;
+      p.burst = 0;
+      this.event("swap", p);
+    }
+    if (!busy && !p.cd && u.melee) {
+      p.slash = 0.31;
+      p.cd = 0.51;
+      p.reload = 0;
+      p.inv = 0;
+      this.event("slash", p);
+    }
+    if (!p.slash && !p.cook && p.grenades > 0 && u.pin) {
+      p.cook = 0.001;
+      p.grenades--;
+      p.reload = 0;
+      p.inv = 0;
+      this.event("pin", p);
+    }
+    if (p.cook) {
+      let old = p.cook;
+      p.cook += dt;
+      if (!p.k.gren && Math.floor(old * 3) !== Math.floor(p.cook * 3))
+        this.event("tick", p);
+      if (!p.k.gren && p.cook >= 3.5) {
+        p.cook = 0;
+        this.blast(p, eye(p), 6, 175, "frag");
+        return;
+      }
+      if (!u.hold) this.grenade(p);
+    }
+    if (u.air && p.air) this.strike(p, false);
+    if (u.drone && p.drone) this.strike(p, true);
+    let ads = !p.slash && !p.reload && !p.cook && (u.fire || u.aim),
+      w = weapons[p.k.w];
+    p.ads = clamp(
+      p.ads + (ads ? 1 : -1) * w.ads * dt * (p.k.mods[3] ? 1.52 : 1),
+      0,
+      1,
+    );
+    if (!p.slash && !p.cook && !p.reload) {
+      if ((u.reload || !p.ammo) && p.stock && p.ammo < cap(p)) {
+        p.reload = [1.75, 1.32, 2.2, 3.3][p.k.w];
+        this.event("reload", p);
+      } else if (u.fire && !p.cd && p.ammo) this.shoot(p);
+    }
+    if (!u.fire) p.burst = 0;
+    const moving = (u.f || 0) > 0;
+    if (p.stamina >= 24) p.winded = false;
+    p.sprinting = !!(
+      moving &&
+      u.run &&
+      !ads &&
+      p.pose === 0 &&
+      !p.winded &&
+      p.grounded &&
+      p.stamina > 0 &&
+      !p.slash &&
+      !p.cook &&
+      !p.reload
+    );
+    if (p.sprinting) {
+      p.stamina = Math.max(0, p.stamina - dt * 20);
+      p.recover = 0.8;
+      if (!p.stamina) p.winded = true;
+    } else if (!p.recover) p.stamina = Math.min(100, p.stamina + dt * 17);
+    p.sprint +=
+      ((p.sprinting ? 1 : 0) - p.sprint) * Math.min(1, dt * (ads ? 22 : 10));
+    let x = u.r || 0,
+      z = u.f || 0,
+      len = Math.max(1, Math.hypot(x, z)),
+      speed =
+        ((p.pose === 2 ? 1.35 : p.pose ? 2.6 : p.sprinting ? 8.2 : 4.7) *
+          (1 - 0.48 * p.ads)) /
+        len,
+      yaw = p.yaw;
+    if (p.slide) {
+      x = 0;
+      z = 1;
+      yaw = p.heading;
+      speed = 10.7 * Math.exp(-1.95 * (0.68 - p.slide));
+    }
+    if (p.slash > 0.2) {
+      x = 0;
+      z = 1;
+      speed = 4.5;
+    }
+    const ox = p.x,
+      oz = p.z,
+      dx = (x * Math.cos(yaw) + z * Math.sin(yaw)) * speed * dt,
+      dz = (x * Math.sin(yaw) - z * Math.cos(yaw)) * speed * dt;
+    move(this.m, p, p.x + dx, p.z);
+    move(this.m, p, p.x, p.z + dz);
+    const wasGrounded = p.grounded;
+    if (wasGrounded || p.vy > 0) p.fallOrigin = p.y;
+    p.vy -= 9.81 * dt;
+    move(this.m, p, p.x, p.z, p.vy * dt);
+    if (!wasGrounded && p.grounded) {
+      const drop = p.fallOrigin - p.y;
+      if (drop > 0.4) {
+        p.landing = 0.28;
+        this.event("land", p, { pos: eye(p) });
+        this.noise(p, 13);
+      }
+      if (drop > 2.8)
+        this.damage(p, p, Math.round((drop - 2.8) * 23), eye(p), "fall");
+    }
+    const traveled = Math.hypot(p.x - ox, p.z - oz);
+    p.seq += traveled * 2;
+    p.stride += traveled;
+    p.motion += ((traveled > 0.001 ? 1 : 0) - p.motion) * Math.min(1, dt * 14);
+    if (p.stride > (p.sprinting ? 1.65 : 1.22) && p.grounded) {
+      p.stride = 0;
+      if (p.pose !== 2) {
+        this.noise(p, p.sprinting ? 22 : p.pose ? 5 : 12);
+        this.event("step", p, { pos: eye(p) });
+      }
+    }
+  }
+  bot(p, dt) {
+    if (!p.hp) return {};
+    let q = this.players[p.target],
+      o = eye(p);
+    const difficulty = this.level,
+      now = this.t;
+    if (now >= p.next || (q && q.hp <= 0)) {
+      p.next = now + 0.18 + Math.random() * 0.095;
+      let enemies = this.players.filter(
+        (v) => v !== p && !this.allies(v, p) && v.hp > 0 && !v.inv,
+      );
+      enemies.sort((a, b) => dist(a, p) - dist(b, p));
+      let seen = enemies.find((v) => clear(this.m, o, eye(v)));
+      if (!seen || p.target !== seen.id) p.aim = 0;
+      p.target = seen?.id ?? null;
+      q = seen;
+      p.visible = !!q;
+      if (q) {
+        p.memory = vec(q.x, q.y, q.z);
+        p.expires = now + 3.8;
+      } else {
+        for (let i = this.noises.length - 1; i >= 0; i--) {
+          const sound = this.noises[i],
+            source = this.players[sound.id];
+          if (
+            source === p ||
+            this.allies(p, source) ||
+            !source.hp ||
+            dist(p, sound) > sound.radius * difficulty.hearing
+          )
+            continue;
+          if (sound.t > (p.heard ?? -1)) {
+            p.heard = sound.t;
+            p.memory = vec(sound.x, sound.y, sound.z);
+            p.expires = now + 3;
+            this.decisions.heard++;
+          }
+          break;
+        }
+      }
+      const focus = now < p.expires ? p.memory : null;
+      if (p.goal && Math.hypot(p.x - p.goal.x, p.z - p.goal.z) < 1.1) {
+        p.goal = null;
+        p.until = now;
+      }
+      if (p.until <= now) {
+        p.goal = null;
+        p.task = "";
+        if (focus && (p.hp < 68 || p.reload || (q && Math.random() < 0.18))) {
+          p.goal = cover(this.m, p, focus);
+          if (p.goal) {
+            p.task = "cover";
+            p.until = now + 1.9;
+            this.decisions.cover++;
+          }
+        }
+        if (!p.goal && focus && dist(focus, p) > 5 && Math.random() < 0.45) {
+          let side = p.id % 2 ? 1 : -1,
+            theta = Math.atan2(focus.z - p.z, focus.x - p.x);
+          p.goal = vec(
+            clamp(
+              focus.x * 0.64 + p.x * 0.36 - side * 6 * Math.sin(theta),
+              1 - this.m.X,
+              this.m.X - 1,
+            ),
+            focus.y,
+            clamp(
+              focus.z * 0.64 + p.z * 0.36 + side * 6 * Math.cos(theta),
+              1 - this.m.Z,
+              this.m.Z - 1,
+            ),
+          );
+          p.task = "flank";
+          p.until = now + 2.2;
+          this.decisions.flank++;
+        }
+        if (!p.goal && !focus && !q) {
+          const patrol =
+            this.m.spawns[Math.floor(Math.random() * this.m.spawns.length)];
+          p.goal = vec(patrol[0] * 0.58, 0, patrol[1] * 0.57);
+          p.task = "patrol";
+          p.until = now + 4;
+        }
+        if (!p.goal) p.until = now + 0.78;
+      }
+      if (q && p.task === "patrol") {
+        p.goal = null;
+        p.until = 0;
+      }
+      const dest = p.goal || (!q && focus);
+      p.path = dest ? route(this.m, p, dest) : null;
+    }
+    let u = {};
+    if (!q) {
+      if (p.pose === 1) u.crouch = true;
+      if (p.path) {
+        p.yaw = Math.atan2(p.path.x - p.x, p.z - p.path.z);
+        u.f = 0.85;
+        u.run = p.task === "flank";
+      }
+      p.pitch = 0;
+      return u;
+    }
+    const target = eye(q),
+      l = Math.hypot(q.x - p.x, q.z - p.z);
+    p.yaw = Math.atan2(q.x - p.x, p.z - q.z);
+    p.pitch = Math.atan2(target.y - o.y - 0.17 * q.h, l);
+    p.aim += dt;
+    const crouching = !p.path && l > 4 && Math.sin(now * 1.88 + p.id) > 0.19;
+    if (crouching !== (p.pose === 1)) {
+      u.crouch = true;
+      if (crouching) this.decisions.crouch++;
+    }
+    if (p.path) {
+      const angle = Math.atan2(p.path.x - p.x, p.z - p.path.z) - p.yaw;
+      u.f = Math.cos(angle);
+      u.r = Math.sin(angle);
+    } else {
+      u.f = l > 14 ? 0.52 : l < 3 ? -0.6 : 0;
+      u.r = Math.sin(now * 2.25 + p.id) * 0.64;
+      if (Math.abs(u.r) > 0.4) this.decisions.strafe++;
+    }
+    if (p.aim > difficulty.reaction) {
+      if (now > p.throwAt && l > 6 && l < 24 && p.grenades && !p.cd) {
+        p.throwAt = now + 3;
+        if (Math.random() < difficulty.grenade) {
+          p.pitch += Math.atan2(l * 0.34 - 2.3, 19);
+          u.pin = true;
+          p.throwAt = now + 10;
+          this.decisions.grenades++;
+          return u;
+        }
+      }
+      u.fire = Math.sin(now * 3.15 + p.id) > -0.52;
+      if (p.air && l > 8) u.air = true;
+      else if (p.drone && l > 9) u.drone = true;
+    }
+    return u;
+  }
+  step(inputs, dt) {
+    if (this.over) return;
+    this.t += dt;
+    while (this.noises.length && this.noises[0].t < this.t - 1)
+      this.noises.shift();
+    this.players.forEach((p) =>
+      this.act(p, p.bot ? this.bot(p, dt) : inputs[p.id] || {}, dt),
+    );
+    this.bombs = this.bombs.filter((b) => this.bomb(b, dt));
+    this.strikes = this.strikes.filter((s) => {
+      if ((s.wait -= dt) > 0) return true;
+      this.blast(
+        this.players[s.id],
+        s,
+        s.drone ? 6 : 4.8,
+        s.drone ? 220 : 175,
+        s.drone ? "drone" : "airstrike",
+      );
+      return false;
+    });
+    if (this.t >= 300) this.over = true;
+  }
+}
+
+// Cache a navigable grid for the bots. Steps and cover share the movement collision model.
+function route(m, p, q) {
+  if (!m.grid) {
+    let g = (m.grid = new Map());
+    for (let x = -m.X + 1; x < m.X; x++)
+      for (let z = -m.Z + 1; z < m.Z; z++) {
+        let y = ground(m, x, z);
+        if (m.id === 1)
+          for (const b of m.boxes) {
+            if (b.kind === "step" && overlap(b, x, z, 0.36))
+              y = Math.max(y, b.h);
+          }
+        if (
+          !m.boxes.some(
+            (b) =>
+              overlap(b, x, z, 0.36) && b.base + b.h > y && b.base < y + 1.8,
+          )
+        )
+          g.set(x * 256 + z, { x, z, y, n: [] });
+      }
+    for (let [i, a] of g)
+      for (let j of [1, -1, 256, -256]) {
+        let b = g.get(i + j);
+        if (b && b.y - a.y <= (Math.abs(j) === 1 ? 0.52 : 0.32)) a.n.push(b);
+      }
+  }
+  let key = (v) => Math.round(v.x) * 256 + Math.round(v.z),
+    root = m.grid.get(key(p));
+  if (!root || root.y > p.y + 0.55) {
+    let best = Infinity,
+      candidate;
+    for (let a = -2; a <= 2; a++)
+      for (let b = -2; b <= 2; b++) {
+        const node = m.grid.get(key(p) + 256 * a + b);
+        if (node && node.y <= p.y + 0.32 && dist(p, node) < best) {
+          best = dist(p, node);
+          candidate = node;
+        }
+      }
+    if (candidate) return vec(candidate.x, candidate.y, candidate.z);
+  }
+  if (!root) return vec(q.x, q.y, q.z);
+  // Reuse the frontier and visit stamps. No per-cell allocations per bot.
+  const queue = (m.frontier ??= []);
+  queue.length = 0;
+  queue.push(root);
+  const stamp = (m.stamp = (m.stamp || 0) + 1);
+  root.step = null;
+  root.seen = stamp;
+  let best = root,
+    bestD = Infinity;
+  for (let i = 0; i < queue.length; i++) {
+    const v = queue[i],
+      d = (v.x - q.x) ** 2 + (v.y - q.y) ** 2 + (v.z - q.z) ** 2;
+    if (d < bestD) {
+      best = v;
+      bestD = d;
+    }
+    if (bestD < 0.74) break;
+    for (let b of v.n)
+      if (b.seen !== stamp) {
+        b.seen = stamp;
+        b.step = v.step || b;
+        queue.push(b);
+      }
+  }
+  let step = best.step || q;
+  return vec(step.x, step.y, step.z);
+}
+function cover(m, p, threat) {
+  let choice,
+    score = 10;
+  for (let b of m.boxes) {
+    if (
+      b.h < 1.15 ||
+      b.kind === "edge" ||
+      Math.hypot(p.x - b.x, p.z - b.z) > 12
+    )
+      continue;
+    const dx = b.x - threat.x,
+      dz = b.z - threat.z;
+    const side = Math.abs(dx) > Math.abs(dz);
+    let x =
+      b.x +
+      (side
+        ? Math.sign(dx) * (b.w * 0.5 + 0.7)
+        : clamp(p.x - b.x, -b.w * 0.45, b.w * 0.45));
+    let z =
+      b.z +
+      (!side
+        ? Math.sign(dz) * (b.d * 0.5 + 0.7)
+        : clamp(p.z - b.z, -b.d * 0.45, b.d * 0.45));
+    let y = ground(m, x, z),
+      d = Math.hypot(p.x - x, p.z - z);
+    if (
+      d >= score ||
+      Math.abs(y - p.y) > 0.7 ||
+      Math.abs(x) > m.X - 0.6 ||
+      Math.abs(z) > m.Z - 0.6
+    )
+      continue;
+    if (clear(m, vec(x, y + 1.05, z), vec(threat.x, threat.y + 1.48, threat.z)))
+      continue;
+    choice = vec(x, y, z);
+    score = d;
+  }
+  return choice;
+}

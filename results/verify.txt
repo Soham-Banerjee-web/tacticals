@@ -1,0 +1,84 @@
+PASS Hit zones and multipliers
+PASS Fire, ADS, recoil control, attachments and reload
+PASS Sliding into prone, then stand
+PASS Prone against a tight corner cannot leave the arena
+PASS Climb highrise steps and cross elevated bridge
+PASS Knife lunge rejects weapon switch mid-melee, then permits swap
+PASS Front strike 100 and melee range limit
+PASS Frag cooked in hand self-detonates once and resets on respawn
+PASS Frag bounces off wall, blast damage falls off
+PASS Thermite sticks to player, follows movement and burns for five seconds
+PASS Thermite sticks to floor
+PASS Thermite sticks to wall
+PASS Recon, airstrike and drone unlocks, impacts and charge consumption
+PASS Cycle weapons without replenishing magazines
+PASS Jumping against a low rooftop parapet stays in bounds
+   138.3 s, 570 shots, 59 eliminations
+PASS Full six-combatant match on Killhouse
+   118.9 s, 817 shots, 66 eliminations
+PASS Full six-combatant match on Highrise Rooftop
+   194.9 s, 1711 shots, 63 eliminations
+PASS Full six-combatant match on Desert Canal Outpost
+PASS Tactical sprint stamina, slide roll and friction, hold C, prone rear limb and recovery
+PASS Wall behind hips prevents prone, tap C reduces spread
+PASS Jump, landing camera dip and scaled fall damage
+PASS MK-62 continuous burst, looping horizontal pattern, prone and attachment control
+PASS Human seats 2 through 12 on every map, no bot fill and no 13th player
+   143.2s, 38–50 {"cover":909,"flank":301,"heard":577,"grenades":37,"crouch":237,"strafe":14088}
+PASS Full Canal 6v6 with controlled LMG opening, five eliminations, airstrike and bot finish
+   173.1s, 41–50 {"cover":1100,"flank":325,"heard":1571,"grenades":21,"crouch":222,"strafe":17294}
+PASS 6v6 Recruit on Killhouse
+   116.4s, 43–50 {"cover":783,"flank":244,"heard":1261,"grenades":36,"crouch":175,"strafe":8724}
+PASS 6v6 Regular on Highrise Rooftop
+   75.4s, 35–50 {"cover":571,"flank":151,"heard":466,"grenades":10,"crouch":115,"strafe":5171}
+PASS 6v6 Veteran on Desert Canal Outpost
+27 checks passed
+Tacticals • http://localhost:8090
+[
+  { i: 0, actors: 11, fps: '6.20', calls: [ 27, 27 ], jets: 2 },
+  { i: 1, actors: 11, fps: '10.40', calls: [ 19, 19 ], jets: 2 },
+  {
+    i: 2,
+    actors: 11,
+    fps: '5.32',
+    calls: [ 18, 32 ],
+    reflectionRange: 249,
+    changedPixels: 47302,
+    jets: 2
+  }
+]
+PASS Capacity 13 rejected, four-letter code, capacity 3 including host, solo start disabled
+PASS Three seats occupied via relay
+PASS Additional connection rejected without disturbing roster
+PASS Lobby departure and seat reuse
+PASS Guest 2 input synchronized to host and guest 1
+PASS Late join rejected after match launch
+PASS One disconnected player removed while others continue
+PASS Host disconnect returns remaining player to lobby
+connection closed
+Room ready
+Joining room
+gather gathering
+candidate candidate:626da4e5384a0ce2d0d93678a 1 udp 2130706431 127.0.0.1 59166 typ host generation 0 ufrag f36a
+candidate undefined
+gather complete
+gather gathering
+candidate candidate:626da4e5384a0ce2d0d93678a 1 udp 2130706431 127.0.0.1 57642 typ host generation 0 ufrag bb29
+candidate undefined
+gather complete
+connection connecting
+connection connecting
+connection connected
+connection connected
+Host connected
+Guest connected
+Received synchronized state on open data channel
+connection closed
+connection closed
+Connection timed out.
+PASS WebRTC room handshake, input, state sync and disconnect
+PASS Host + 11 guests via loopback WebRTC. All 11 inputs moved unique players and all 11 peers received the 12-player snapshot.
+PASS 13th player rejected at capacity
+Loaded standalone HTML
+Standalone loadout persisted through combat, prone, switch, grenade, pause and exit
+PASS Production build at /tacticals/ with no asset requests, capacity field, Canal and Veteran 6v6
