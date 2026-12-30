@@ -1,3 +1,4 @@
+import { restoreLegs, stride } from "./stride.js";
 import { arms, sockets, carry } from "./grips.js";
 import { gearFinish, anatomy, restore, animateBody } from "./motion.js";
 import { attachmentPack, mount } from "./fittings.js";
@@ -404,7 +405,7 @@ function fittings(g, k, a, parts) {
   g.userData.sight = V(x, y + [0.046, 0.052, 0.062, 0.062][k.optic], z);
   g.userData.muzzle = a.muzzle;
 }
-export function equipped(a, k, hands, parts) {
+export function equipped(a, k, hands, parts, crowd = false) {
   if (!a) return weapon(k, hands);
   const root = G(),
     gun = clone(a.root);
@@ -443,13 +444,15 @@ export function equipped(a, k, hands, parts) {
   const magazine = gun.getObjectByName("Magazine");
   if (k.mods[2] && magazine) magazine.scale.y *= 1.32;
   root.add(gun);
-  fittings(root, k, a, parts);
+  if (crowd) mount(root, k, a, parts);
+  else fittings(root, k, a, parts);
   const fit = sockets(root, gunKey(k), a, k);
   if (hands)
     addArms(
       root,
       fit.nodes.RightHandGrip.position,
       fit.nodes.LeftHandGrip.position.z,
+      k.operator,
     );
   return root;
 }
@@ -672,6 +675,7 @@ export class Crowd {
           (actor.reverse ? -1 : 1) *
           Math.max(0.42, Math.min(1.5, actor.speed / pace));
       }
+      restoreLegs(actor);
       restore(actor.rig);
       mixer.update(dt);
       animateBody(actor.rig, q, this.sim, t, dt, moving);
@@ -691,6 +695,7 @@ export class Crowd {
         body.position.set(0, 0.26 * low, 1.57 * low);
       }
       g.updateMatrixWorld(true);
+      if (actor.rig && this.sim?.m) stride(actor, q, this.sim.m, dt, dx, dz);
       for (const m of rigid) this.submit(m);
       if (!q.hp) return;
       this.count++;
@@ -700,6 +705,8 @@ export class Crowd {
         q.k.barrel,
         +q.k.mods[0],
         +q.k.mods[1],
+        +q.k.mods[2],
+        q.k.skin,
       ].join("/");
       if (
         !actor.held ||
@@ -710,10 +717,13 @@ export class Crowd {
         actor.signature = signature;
         actor.pack = this.pack;
         actor.held?.removeFromParent();
-        const held = (actor.held = clone(gun?.root || this.simple));
+        const held = (actor.held =
+          gun && this.pack
+            ? equipped(gun, q.k, false, this.pack, true)
+            : clone(gun?.root || this.simple));
         actor.gun = gun;
-        mount(held, q.k, gun, this.pack);
-        if (gun) sockets(held, gunKey(q.k), gun, q.k);
+        if (!held.grips) mount(held, q.k, gun, this.pack);
+        if (gun && !held.grips) sockets(held, gunKey(q.k), gun, q.k);
         actor.pieces = [];
         held.traverse((m) => {
           if (m.isMesh) {

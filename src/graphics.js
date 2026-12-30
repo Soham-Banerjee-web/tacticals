@@ -11,6 +11,11 @@ export function graphics(view) {
     auto: true,
     stats: false,
     blur: false,
+    fov: 76,
+    bob: 100,
+    assist: false,
+    shake: 100,
+    motion: 100,
   };
   try {
     Object.assign(cfg, JSON.parse(localStorage.fieldGraphics));
@@ -18,7 +23,7 @@ export function graphics(view) {
   const panel = document.createElement("dialog");
   panel.id = "qualityPanel";
   panel.innerHTML =
-    '<form method="dialog"><h2>Graphics</h2><label>Quality<select name="quality"><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Ultra</option></select></label><label>Render size<select name="res"><option value="0">Native</option><option value="720">720p</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">4K</option></select></label><label>Resolution scale <output></output><input type="range" min="40" max="125" step="5" name="scale"></label><label>Frame limit<select name="rate"><option>60</option><option>90</option><option>120</option></select></label><label>Dynamic resolution<input type="checkbox" name="auto"></label><label>Camera blur · High / Ultra<input type="checkbox" name="blur"></label><label>Performance monitor<input type="checkbox" name="stats"></label><small>High and Ultra enable ambient occlusion and bloom. Large buffers can exceed mobile memory.</small><button>Apply</button></form>';
+    '<form method="dialog"><h2>Graphics</h2><label>Quality<select name="quality"><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Ultra</option><option value="4">Cinematic</option></select></label><label>Render size<select name="res"><option value="0">Native</option><option value="720">720p</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">4K</option></select></label><label>Resolution scale <output></output><input type="range" min="40" max="125" step="5" name="scale"></label><label>Frame limit<select name="rate"><option>60</option><option>90</option><option>120</option></select></label><label>Dynamic resolution<input type="checkbox" name="auto"></label><label>Camera blur · High and above<input type="checkbox" name="blur"></label><label>Performance monitor<input type="checkbox" name="stats"></label><small>High and above enable ambient occlusion and bloom. Large buffers can exceed mobile memory.</small><h2>Camera</h2><label>Touch ADS slowdown<input type="checkbox" name="assist"></label><label>Vertical FOV<input type="range" name="fov" min="62" max="100"><output></output></label><label>Head bob<input type="range" name="bob" min="0" max="100"><output></output></label><label>Shake<input type="range" name="shake" min="0" max="100"><output></output></label><label>Motion<input type="range" name="motion" min="0" max="100"><output></output></label><button>Apply</button></form>';
   document.body.append(panel);
   const form = panel.firstChild;
   $("graphics").onclick = () => {
@@ -26,8 +31,11 @@ export function graphics(view) {
       const el = form.elements.namedItem(key);
       if (el) el[typeof val === "boolean" ? "checked" : "value"] = val;
     }
-    form.oninput = () =>
-      (panel.querySelector("output").value = form.elements.scale.value + "%");
+    form.oninput = () => {
+      for (const el of form.querySelectorAll("input[type=range]"))
+        el.parentElement.querySelector("output").value =
+          el.value + (el.name === "fov" ? "°" : "%");
+    };
     form.oninput();
     panel.showModal();
   };
@@ -62,7 +70,7 @@ export function graphics(view) {
           : T.UnsignedByteType,
         depthTexture: new T.DepthTexture(w, h),
         samples:
-          cfg.quality === 3 &&
+          cfg.quality >= 3 &&
           w * h <= 3900000 &&
           r.extensions.has("EXT_color_buffer_float")
             ? Math.min(4, r.capabilities.maxSamples)
@@ -89,14 +97,14 @@ export function graphics(view) {
  float z=depth(v),ao=0.;
  vec3 raw=texture2D(source,v).rgb,glow=vec3(0.);
  float radius=clamp(75./z,2.,18.);
- for(int i=0;i<${cfg.quality === 3 ? 12 : 6};i++){
+ for(int i=0;i<${cfg.quality === 4 ? 20 : cfg.quality === 3 ? 12 : 6};i++){
  float f=float(i)+1.;
  vec2 d=vec2(cos(f*2.4),sin(f*2.4))*unit;
  float delta=z-depth(v+d*radius*(.3+.7*fract(f*.47)));
  ao+=smoothstep(.025,.16,delta)*(1.-smoothstep(.18,.75,delta));
  glow+=max(texture2D(source,v+d*f*1.5).rgb-1.15,vec3(0.));
  }
- float n=${cfg.quality === 3 ? "12." : "6."};
+ float n=${cfg.quality === 4 ? "20." : cfg.quality === 3 ? "12." : "6."};
  vec3 rgb=mix(raw,.5*(texture2D(source,v+velocity).rgb+texture2D(source,v-velocity).rgb),.46);
  rgb=rgb*(1.-.64*ao/n)+.10*glow/n;
  rgb*=vec3(1.035,1.,.975)*(1.04-.29*dot(v-.5,v-.5));
@@ -126,6 +134,7 @@ export function graphics(view) {
   };
 }
 export function tune(s, r, q) {
+  q = Math.min(q, 3);
   const an = Math.min(r.capabilities.getMaxAnisotropy(), [1, 4, 8, 16][q]);
   s.traverse((o) => {
     if (o.isDirectionalLight && o.castShadow)

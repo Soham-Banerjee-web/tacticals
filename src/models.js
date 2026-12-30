@@ -718,7 +718,16 @@ export function glovedHand(b, x, y, z, s) {
     8,
   );
 }
-export function addArms(g, grip, reach) {
+const sleeveMaterials = [0xfff5de, 0xa0abb8, 0x788599].map(
+  (color) =>
+    new T.MeshStandardMaterial({
+      color,
+      map: textile,
+      roughness: 0.9,
+      vertexColors: true,
+    }),
+);
+export function addArms(g, grip, reach, operator = 0) {
   for (const side of [-1, 1]) {
     const b = new KitBatch();
     sleeves(b, grip, reach, side, g.grips?.nodes.LeftHandGrip.position);
@@ -727,7 +736,10 @@ export function addArms(g, grip, reach) {
     const merged = b.finish(g, false);
     merged.removeFromParent();
     const geo = merged.geometry,
-      hand = new T.SkinnedMesh(geo, merged.material);
+      hand = new T.SkinnedMesh(
+        geo,
+        sleeveMaterials[operator] || sleeveMaterials[0],
+      );
     const root = new T.Bone(),
       bones = [root],
       p = geo.attributes.position;
@@ -735,12 +747,17 @@ export function addArms(g, grip, reach) {
       weights = new Float32Array(p.count * 4);
     let start = 0;
     counts.forEach((n, i) => {
-      const finger = i >= 12 ? 5 : i >= 1 && i <= 8 ? Math.ceil(i / 2) : 0;
+      const finger =
+        i >= 12 ? 6 : i === 11 ? 5 : i >= 1 && i <= 8 ? Math.ceil(i / 2) : 0;
       if (finger > bones.length - 1) {
         const joint = new T.Bone(),
           knuckle = start + n;
-        joint.name = finger === 5 ? "Wrist" : "Finger" + finger;
+        joint.name =
+          finger === 6 ? "Wrist" : finger === 5 ? "Thumb" : "Finger" + finger;
         if (finger === 5) {
+          joint.position.copy(b.wrist);
+          joint.position.y += 0.044;
+        } else if (finger === 6) {
           joint.position.copy(b.wrist);
           hand.sleeve = {
             joint,

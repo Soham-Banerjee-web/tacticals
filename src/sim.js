@@ -567,7 +567,16 @@ export function activate(p, i) {
 }
 export class Match {
   constructor(id, k, guest = null, settings = {}) {
-    this.teams = guest ? settings.party === true : settings.mode === "tdm";
+    this.mode = ["domination", "hardpoint"].includes(settings.mode)
+      ? settings.mode
+      : null;
+    this.teams =
+      !!this.mode ||
+      (guest ? settings.party === true : settings.mode === "tdm");
+    this.regen = [0, 8, 16, 25].includes(settings.regen) ? settings.regen : 16;
+    this.delay = [2, 4, 6, 8].includes(settings.regenDelay)
+      ? settings.regenDelay
+      : 4;
     this.maxHP = [100, 125, 150].includes(settings.maxHP)
       ? settings.maxHP
       : 125;
@@ -603,6 +612,42 @@ export class Match {
     const teams = [0, 0];
     if (count > 12) throw new RangeError("Too many players");
     this.m = layout(id);
+    this.sites = [];
+    this.tick = 0;
+    if (this.mode) {
+      const m = this.m;
+      route(m, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
+      const points = Array.from(m.grid.values());
+      for (const [i, z] of [0.48, 0, -0.48].entries()) {
+        let best = Infinity,
+          chosen;
+        for (const a of points) {
+          if (a.n.length < 3 || Math.abs(a.y - floor(m, a.x, a.z)) > 0.1)
+            continue;
+          const cost =
+            Math.hypot(
+              a.x - (i === 1 ? 0 : (i === 0 ? -1 : 1) * m.X * 0.15),
+              a.z - m.Z * z,
+            ) +
+            2 * (4 - a.n.length);
+          if (cost < best) {
+            chosen = a;
+            best = cost;
+          }
+        }
+        const { x, y, z: depth } = chosen;
+        this.sites.push({
+          x,
+          y,
+          z: depth,
+          name: "ABC"[i],
+          owner: -1,
+          active: this.mode === "domination" || i === 1,
+          progress: 0,
+          contested: false,
+        });
+      }
+    }
     this.t = 0;
     this.events = [];
     this.bombs = [];
@@ -822,6 +867,7 @@ export class Match {
       }
     }
     this.event("death", p, { victim: q.id, why });
+    if (this.mode) return;
     if (p !== q) this.score[this.teams ? p.team : 0]++;
     if (this.teams ? this.score[p.team] >= this.limit : p.kills >= this.limit)
       this.over = true;
@@ -1048,7 +1094,8 @@ export class Match {
       "recover",
     ])
       p[f] = Math.max(0, p[f] - dt);
-    if (this.t - p.last > 4) p.hp = Math.min(this.maxHP, p.hp + dt * 16);
+    if (this.t - p.last > this.delay)
+      p.hp = Math.min(this.maxHP, p.hp + dt * this.regen);
     if (p.reload > 0 && (p.reload = Math.max(0, p.reload - dt)) === 0) {
       let n = Math.min(p.stock, cap(p) - p.ammo);
       p.ammo += n;
@@ -1350,7 +1397,22 @@ export class Match {
         p.goal = null;
         p.until = 0;
       }
-      const dest = p.goal || (!q && focus);
+      if (this.mode && (!q || p.hp > 42)) {
+        const active = this.sites.filter((a) => a.active);
+        const target =
+          active.length === 1
+            ? active[0]
+            : active[(Math.floor(p.id / 2) + 1) % 3];
+        if (dist(p, target) > 1.4) {
+          p.goal = target;
+          p.task = "objective";
+          p.until = now + 0.4;
+        } else {
+          p.goal = null;
+          p.task = "hold";
+        }
+      }
+      const dest = p.task === "hold" ? null : p.goal || (!q && focus);
       p.path = dest ? route(this.m, p, dest) : null;
     }
     let u = {};
@@ -1359,7 +1421,7 @@ export class Match {
       if (p.path) {
         p.yaw = Math.atan2(p.path.x - p.x, p.z - p.path.z);
         u.f = 0.85;
-        u.run = p.task === "flank";
+        u.run = p.task === "flank" || p.task === "objective";
       }
       p.pitch = 0;
       return u;
@@ -1400,6 +1462,42 @@ export class Match {
     }
     return u;
   }
+  objectives(dt) {
+    const hard = this.mode === "hardpoint";
+    this.tick += dt;
+    const award = this.tick >= 1 - 1e-8;
+    if (award) this.tick = Math.max(0, this.tick - 1);
+    for (const [index, s] of this.sites.entries()) {
+      s.active = !hard || index === (1 + Math.floor(this.t / 30)) % 3;
+      if (!s.active) {
+        s.owner = -1;
+        s.contested = false;
+        s.progress = 0;
+        continue;
+      }
+      let mask = 0;
+      for (const p of this.players)
+        if (p.hp && !p.offline && dist(p, s) <= 3.6) mask |= 1 << p.team;
+      s.contested = mask === 3;
+      const side = mask === 1 ? 0 : mask === 2 ? 1 : -1;
+      if (hard) s.owner = side;
+      else if (side >= 0) {
+        s.progress = clamp(
+          s.progress + ((side === 0 ? 1 : -1) * dt) / 2,
+          -1,
+          1,
+        );
+        if (Math.abs(s.progress) >= 0.99999) s.owner = side;
+        else if (
+          (s.owner === 0 && s.progress <= 0) ||
+          (s.owner === 1 && s.progress >= 0)
+        )
+          s.owner = -1;
+      }
+      if (award && s.owner >= 0 && !s.contested) this.score[s.owner]++;
+    }
+    this.over = Math.max(...this.score) >= this.limit;
+  }
   step(inputs, dt) {
     if (this.over) return;
     this.t += dt;
@@ -1424,6 +1522,7 @@ export class Match {
       );
       return false;
     });
+    if (this.mode) this.objectives(dt);
     if (this.t >= this.duration) this.over = true;
   }
 }

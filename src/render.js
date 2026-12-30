@@ -107,7 +107,7 @@ function flash(g, x, y, z, size) {
 import { graphics, tune } from "./graphics.js";
 import { align, alignmentError } from "./alignment.js";
 // A separate clock per operator prevents synchronised party gestures.
-function gesture(r, t) {
+function gesture(r, t, variant = 0) {
   if (!r) return 0;
   r.phase ??= Math.random() * 13;
   const u = (t + r.phase) % 13;
@@ -121,7 +121,8 @@ function gesture(r, t) {
   r.adjust = wave(8.3, 10.4) * (0.45 + 0.55 * r.detail);
   const inspect = wave(4, 7) * (0.68 + 0.32 * r.detail),
     look = wave(0.2, 3.8) - wave(8, 11);
-  r.head.rotateY(0.66 * look + 0.18 * inspect);
+  r.spine.rotateX(0.035 * variant * r.adjust);
+  r.head.rotateY((0.66 - 0.09 * variant) * look + 0.18 * inspect);
   r.head.rotateX(-0.37 * inspect - 0.21 * r.adjust);
   r.spine.rotateY(0.18 * look - 0.24 * inspect);
   r.spine.rotateZ(0.07 * Math.sin(t * 1.1 + r.phase));
@@ -225,6 +226,13 @@ export class View {
   load(id, reset = false) {
     if (!reset && this.current === id) return;
     for (const body of this.collapses || []) body.dispose();
+    for (const marker of this.objectives || []) {
+      if (!marker) continue;
+      marker.removeFromParent();
+      marker.geometry.dispose();
+      marker.material.dispose();
+    }
+    this.objectives = [];
     this.crowd?.dispose();
     this.world?.s.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
@@ -363,7 +371,7 @@ export class View {
       restore(rig);
       mixer.setTime(t + i * 0.4);
       animateBody(rig, null, null, t + i, 0.016, false);
-      const check = gesture(rig, t);
+      const check = gesture(rig, t, this.partyKits[i]?.operator);
       if (rig) rig.enter ??= t;
       const entrance = rig ? Math.max(0, 1 - (t - rig.enter) / 0.65) ** 2 : 0;
       root.scale.setScalar(scale);
@@ -435,7 +443,7 @@ export class View {
       restore(this.display.rig);
       mixer.setTime(t);
       animateBody(this.display.rig, null, null, t, 0.016, false);
-      const check = gesture(this.display.rig, t);
+      const check = gesture(this.display.rig, t, k.operator);
       root.visible = true;
       root.rotation.y =
         PI +
@@ -807,19 +815,31 @@ export class View {
     const stroke = Math.sin(Math.PI * travel) ** 2;
     c.position.copy(eye(p));
     c.position.y +=
-      Math.sin(p.seq * 2) *
+      this.config.bob *
+        0.01 *
+        Math.sin(p.seq * 2) *
         (p.pose === 2 ? 0.0008 : 0.015) *
         (1 - p.ads) *
         p.motion -
-      p.dip;
+      p.dip * this.config.motion * 0.01;
     if (!p.hp) c.position.y = p.y + 0.36;
     c.rotation.set(
-      p.pitch + this.shake * (R() - 0.5) * 0.06,
+      p.pitch +
+        (1 - p.ads) *
+          this.config.shake *
+          0.01 *
+          this.shake *
+          (R() - 0.5) *
+          0.06,
       -p.yaw,
-      p.hp ? p.roll : -0.28,
+      p.hp ? p.roll * this.config.motion * 0.01 : -0.28,
       "YXZ",
     );
-    c.fov = 76 + p.sprint * 9 - [16, 24, 54, 42][p.k.optic] * p.ads;
+    const base = this.config.fov;
+    c.fov =
+      base +
+      p.sprint * 9 * this.config.motion * 0.01 -
+      (base - [60, 52, 22, 34][p.k.optic]) * p.ads;
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
     if (this.crowd.actors[id]) this.crowd.actors[id].g.visible = false;
@@ -919,6 +939,36 @@ export class View {
           a.tag.lastChild.style.width = (100 * q.hp) / sim.maxHP + "%";
         }
       }
+    for (const marker of this.objectives) if (marker) marker.visible = false;
+    for (const [index, site] of (sim.sites || []).entries()) {
+      if (!site.active) continue;
+      let ring = this.objectives[index];
+      if (!ring) {
+        const geo = new T.CylinderGeometry(3.6, 3.6, 0.19, 56, 1, true);
+        ring = this.objectives[index] = new T.Mesh(
+          geo,
+          new T.MeshBasicMaterial({
+            transparent: true,
+            opacity: 0.55,
+            side: T.DoubleSide,
+            depthWrite: false,
+          }),
+        );
+        w.s.add(ring);
+      }
+      ring.visible = true;
+      ring.position.set(site.x, site.y + 0.1, site.z);
+      ring.material.color.setHex(
+        site.contested
+          ? 0xffbb22
+          : site.owner === -1
+            ? 0xeeeeee
+            : site.owner === p.team
+              ? 0x47ffee
+              : 0xff4433,
+      );
+      ring.material.opacity = 0.47 + 0.15 * Math.sin(5 * t);
+    }
     this.crowd.finish();
     for (let a of [...this.instances, this.shadows]) {
       a.count = a === this.shadows ? living : fallbackCount;
@@ -936,6 +986,8 @@ export class View {
     let g = this.gun(p.k, true),
       ads = p.ads,
       bob =
+        this.config.bob *
+        0.01 *
         Math.sin(p.seq) *
         (p.pose === 2 ? 0.00035 : 0.009) *
         (1 - ads) *
@@ -944,7 +996,8 @@ export class View {
       slash = p.slash ? Math.sin((p.slash / 0.31) * PI) : 0;
     // Camera input stays immediate. The receiver follows it with a short damped lag.
     const m = (this.handMotion ??= { yaw: p.yaw, pitch: p.pitch, x: 0, y: 0 });
-    const drift = (1 - ads) * (p.pose === 2 ? 0.14 : 1);
+    const drift =
+      this.config.motion * 0.01 * (1 - ads) * (p.pose === 2 ? 0.14 : 1);
     const sx = clamp(
         Math.atan2(Math.sin(p.yaw - m.yaw), Math.cos(p.yaw - m.yaw)),
         -0.12,
@@ -953,7 +1006,8 @@ export class View {
       sy = clamp(p.pitch - m.pitch, -0.095, 0.095);
     m.yaw = p.yaw;
     m.pitch = p.pitch;
-    const inertia = [17, 21, 12, 10][p.k.w];
+    const weight = g.grips?.weight || 1;
+    const inertia = 17 / weight;
     for (const [axis, impulse] of [
       ["x", sx],
       ["y", sy],
@@ -983,6 +1037,11 @@ export class View {
     for (const arm of g.children) {
       if (!arm.isSkinnedMesh) continue;
       const support = arm.name === "SupportArm";
+      const thumb = arm.skeleton.getBoneByName("Thumb");
+      if (thumb)
+        thumb.rotation.z = support
+          ? 0.19 - 0.4 * (g.reloadPose?.grab || 0)
+          : -(g.grips?.rake || 0.1);
       for (let i = 1; i <= 4; i++) {
         const release =
           Math.exp(-(((phase - 0.135 - i * 0.009) / 0.067) ** 2)) +
@@ -1025,7 +1084,7 @@ export class View {
     );
     g.rotation.set(
       0.048 * (1 - ads) +
-        0.042 * this.kick +
+        (0.042 / weight) * this.kick +
         0.265 * reload +
         0.105 * magazine +
         0.047 * seat -
@@ -1041,16 +1100,19 @@ export class View {
         sway * 0.4,
     );
     let run = p.sprint * (1 - ads);
-    g.rotation.x += (0.93 + 0.059 * Math.sin(2 * p.seq)) * run;
+    g.rotation.x += (1.12 - 0.19 * weight + 0.059 * Math.sin(2 * p.seq)) * run;
     g.rotation.y += 0.19 * run;
     g.rotation.z -= 0.32 * run;
     g.position.x += (0.057 + 0.017 * Math.sin(p.seq)) * run;
     g.position.y += 0.035 * run - p.dip * 0.33;
     g.position.z += 0.083 * run;
-    if (m.weapon !== undefined && (m.weapon !== p.k.w || m.slot !== p.slot))
+    if (
+      m.weapon !== undefined &&
+      (m.weapon !== gunKey(p.k) || m.slot !== p.slot)
+    )
       m.draw = 0.29;
     m.slot = p.slot;
-    m.weapon = p.k.w;
+    m.weapon = gunKey(p.k);
     m.draw = Math.max(0, (m.draw || 0) - dt);
     if (ads || p.reload || p.sprint || p.slash || this.kick > 0.08)
       this.inspect = 0;
@@ -1060,7 +1122,7 @@ export class View {
     g.position.y += 0.115 * inspect - 0.31 * draw;
     g.position.x -= 0.105 * inspect;
     g.position.z -= 0.17 * inspect;
-    g.rotation.y += 0.91 * inspect - 0.33 * draw;
+    g.rotation.y += (1.04 - 0.13 * weight) * inspect - 0.33 * draw;
     g.rotation.z += inspect * Math.cos(this.inspect * 3) * 0.52 + 0.68 * draw;
     g.rotation.x += 0.22 * inspect - 0.48 * draw;
     align(g, gunKey(p.k), p.k.optic, ads, this.kick);

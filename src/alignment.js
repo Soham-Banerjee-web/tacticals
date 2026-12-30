@@ -9,7 +9,7 @@ const relief = {
   minimi: [0.53, 0.5, 0.425, 0.445],
 };
 export function align(g, key, optic, ads, kick = 0) {
-  const s = g.userData.sight;
+  const s = g.grips?.nodes.SightAlignment.position || g.userData.sight;
   if (!s || ads <= 0) return;
   const a = ads * ads * (3 - 2 * ads);
   const z = -(relief[key] || relief.ar)[optic] - s.z + 0.019 * kick;
@@ -21,7 +21,7 @@ export function align(g, key, optic, ads, kick = 0) {
   g.position.z += (z - g.position.z) * a;
 }
 export function alignmentError(g, camera) {
-  const s = g.userData.sight;
+  const s = g.grips?.nodes.SightAlignment.position || g.userData.sight;
   if (!s) return Infinity;
   g.updateMatrixWorld(true);
   camera.updateMatrixWorld();

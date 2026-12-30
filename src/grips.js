@@ -65,7 +65,17 @@ export function sockets(root, key, asset, k) {
   const afg = root.getObjectByName("Norko");
   const guard = V(...left);
   guard.z += k.barrel === 2 ? 0.025 : k.barrel === 1 ? -0.012 : 0;
-  const fore = afg ? afg.position.clone().add(V(0, -0.016, 0.018)) : guard;
+  const fore = afg
+    ? afg.position
+        .clone()
+        .add(
+          V(
+            0,
+            -0.016,
+            0.018 + (k.barrel === 2 ? 0.012 : k.barrel === 1 ? -0.009 : 0),
+          ),
+        )
+    : guard;
   const magazine = root.getObjectByName("Magazine");
   const magPoint = V(...mag);
   if (magazine?.geometry) {
@@ -157,7 +167,7 @@ export function hinge(base, goal, pole, a, b) {
     .addScaledVector(axis, x)
     .addScaledVector(bend.normalize(), Math.sqrt(Math.max(0, a * a - x * x)));
 }
-function solve(limb, wrist, pole, orientation) {
+export function solve(limb, wrist, pole, orientation) {
   const { upper, elbow, hand } = limb,
     base = at(upper),
     mid = at(elbow);

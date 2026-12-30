@@ -16,6 +16,8 @@ import {
   Match,
   clamp,
   cap,
+  clear,
+  eye,
   dist,
 } from "./sim.js";
 import { Room, code4, cleanName, capacity } from "./network.js";
@@ -199,13 +201,15 @@ if (requested && +requested >= 3 && maps[+requested]) map = +requested;
 function setup() {
   settings.mode = $("match").value;
   settings.difficulty = +$("difficulty").value;
-  const team = settings.mode === "tdm",
+  const team = ["tdm", "domination", "hardpoint"].includes(settings.mode),
     size = settings.size || 6;
   $("rules").innerHTML =
     settings.mode === "range"
       ? "5 stationary targets · no XP"
       : (settings.limit || (team ? 50 : 15)) +
-        " kills <i></i> " +
+        (team && settings.mode !== "tdm"
+          ? " points <i></i> "
+          : " kills <i></i> ") +
         (settings.duration || 300) / 60 +
         " min <i></i> " +
         (team ? size + " vs " + size : (settings.bots || 5) + 1 + " players");
@@ -613,6 +617,8 @@ $("rotate").onlostpointercapture = () => (drag = null);
 click("rulesBtn", () => {
   const fields = [
     ["maxHP", "Health per life", [100, 125, 150]],
+    ["regen", "Recovery · HP per second", [0, 8, 16, 25]],
+    ["regenDelay", "Recovery delay · seconds", [2, 4, 6, 8]],
     ["duration", "Duration · seconds", [60, 180, 300, 600]],
     ["limit", "Score limit · 0 = default", [0, 10, 20, 30, 60]],
     ["size", "Team size", [1, 2, 3, 4, 5, 6]],
@@ -635,7 +641,8 @@ click("rulesBtn", () => {
   );
   fields.forEach(
     ([key], i) =>
-      ($("setting" + key).value = settings[key] ?? [125, 300, 0, 6, 5][i]),
+      ($("setting" + key).value =
+        settings[key] ?? [125, 16, 4, 300, 0, 6, 5][i]),
   );
   click("useRules", () => {
     for (const [key] of fields) settings[key] = +$("setting" + key).value;
@@ -880,7 +887,11 @@ function deploy() {
   const intro = $("intro7");
   intro.replaceChildren();
   for (const label of [
-    sim.teams ? "TEAM DEATHMATCH" : "FREE-FOR-ALL",
+    sim.mode
+      ? sim.mode.toUpperCase()
+      : sim.teams
+        ? "TEAM DEATHMATCH"
+        : "FREE-FOR-ALL",
     maps[map],
     weaponLabel(k) + "   /   " + weaponLabel(k.second),
     ...[0, 1].slice(0, sim.teams ? 2 : 1).map((side) =>
@@ -1194,7 +1205,7 @@ function connect(host, code, name, limit = 4) {
     '<p id="wait">Connecting to room service…</p><div id="code"></div><div class="row" id="occupancy"></div><div id="roster"></div>' +
       '<div class="options"><button id="copyCode">Copy code</button><button id="copyLink">Invite link</button><button id="ready7">Unready</button></div><input id="link7" readonly hidden aria-label="Room invite">' +
       (host
-        ? '<label class="rule">Rules<select id="partyMode"><option value="ffa">Free-for-all</option><option value="team">Team deathmatch</option></select></label><label class="rule">Fill seats with bots<input id="botFill" type="checkbox"></label>'
+        ? '<label class="rule">Rules<select id="partyMode"><option value="ffa">Free-for-all</option><option value="team">Team deathmatch</option><option value="hardpoint">Hardpoint</option><option value="domination">Domination</option></select></label><label class="rule">Fill seats with bots<input id="botFill" type="checkbox"></label>'
         : "") +
       (host
         ? '<button id="launch" class="gold" disabled>Start match</button>'
@@ -1234,7 +1245,7 @@ function connect(host, code, name, limit = 4) {
   });
   if (host) {
     $("partyMode").onchange = () => {
-      teamMode = $("partyMode").value === "team";
+      teamMode = $("partyMode").value !== "ffa";
       sync();
     };
     $("botFill").onchange = () => {
@@ -1242,7 +1253,15 @@ function connect(host, code, name, limit = 4) {
       sync();
     };
   }
-  function showList(list, cap, n, seats = [], party = false, fill = false) {
+  function showList(
+    list,
+    cap,
+    n,
+    seats = [],
+    party = false,
+    fill = false,
+    rule = "",
+  ) {
     view.setParty(seats.map((v) => cleanKit(v.k)));
 
     txt("code", code);
@@ -1253,7 +1272,11 @@ function connect(host, code, name, limit = 4) {
         cap +
         " PLAYERS   ·   " +
         maps[n] +
-        (party ? " · Teams" : " · FFA") +
+        (["hardpoint", "domination"].includes(rule)
+          ? " · " + rule.toUpperCase()
+          : party
+            ? " · Teams"
+            : " · FFA") +
         (fill ? " + bots" : ""),
     );
     txt(
@@ -1324,9 +1347,10 @@ function connect(host, code, name, limit = 4) {
         transport: a.transport,
       })),
     ];
-    showList(names, limit, map, seats, teamMode, botFill);
+    showList(names, limit, map, seats, teamMode, botFill, $("partyMode").value);
     room.send({
       type: "seats",
+      rule: $("partyMode").value,
       names,
       limit,
       map,
@@ -1339,6 +1363,9 @@ function connect(host, code, name, limit = 4) {
     const peers = room.members;
     if (!peers.length || room.started || $("launch").disabled) return;
     const rules = {
+      mode: $("partyMode").value,
+      regen: settings.regen,
+      regenDelay: settings.regenDelay,
       party: teamMode,
       fill: botFill ? limit : 0,
       sides: [0, ...peers.map((a, i) => a.team ?? (i + 1) % 2)],
@@ -1443,6 +1470,7 @@ function connect(host, code, name, limit = 4) {
         Array.isArray(msg.seats) ? msg.seats.slice(0, 12) : [],
         !!msg.party,
         !!msg.fill,
+        msg.rule,
       );
     } else if (
       msg.type === "start" &&
@@ -1464,6 +1492,9 @@ function connect(host, code, name, limit = 4) {
         msg.slot,
         msg.names.map((n) => cleanName(n, "GUEST")),
         {
+          mode: msg.rules?.mode,
+          regen: msg.rules?.regen,
+          regenDelay: msg.rules?.regenDelay,
           party: msg.rules?.party === true,
           fill: capacity(msg.rules?.fill) ? +msg.rules.fill : 0,
           sides: msg.rules?.sides,
@@ -1504,6 +1535,7 @@ function connect(host, code, name, limit = 4) {
       });
       Object.assign(sim, {
         score: msg.score || sim.score,
+        sites: Array.isArray(msg.sites) ? msg.sites.slice(0, 3) : sim.sites,
         t: msg.t,
         bombs: msg.bombs,
         strikes: msg.strikes,
@@ -1710,8 +1742,26 @@ function look(x, y) {
       0.00245 *
       layout.sensitivity(p.ads, p.k.optic) *
       (1 - p.ads * (p.k.optic === 2 ? 0.74 : p.k.optic === 3 ? 0.57 : 0.34));
-  angleX += x * s;
-  angleY -= y * s;
+  let factor = 1;
+  if (touch && p.ads > 0 && view.config.assist) {
+    const origin = eye(p);
+    for (const q of sim.players) {
+      if (q === p || q.hp <= 0 || sim.allies(p, q)) continue;
+      const dx = q.x - p.x,
+        dz = q.z - p.z,
+        d = Math.hypot(dx, dz);
+      const yaw = Math.atan2(dx, -dz) - p.yaw;
+      const angle = Math.hypot(
+        Math.atan2(Math.sin(yaw), Math.cos(yaw)),
+        Math.atan2(q.y + 0.72 * q.h - origin.y, d) - p.pitch,
+      );
+      const cone = Math.min(0.14, 0.029 + 0.27 / Math.max(d, 1));
+      if (angle < cone && clear(sim.m, origin, eye(q)))
+        factor = Math.min(factor, 1 - 0.37 * p.ads * (1 - angle / cone));
+    }
+  }
+  angleX += x * s * factor;
+  angleY -= y * s * factor;
 }
 // Pointer capture keeps Fire active outside its circle. Each finger owns one
 // role. A Fire drag takes priority over background look without stealing Move.
@@ -1971,7 +2021,36 @@ function compass(p, m) {
             ? "Fuel Station"
             : "Motel"
         : null;
-  txt("zone", maps[m.id] + (zone ? "  /  " + zone : ""));
+  if (sim.mode) {
+    const sites = sim.sites.filter((a) => a.active);
+    txt(
+      "zone",
+      sim.mode.toUpperCase() +
+        (sim.mode === "hardpoint"
+          ? " " + Math.ceil(30 - (sim.t % 30)) + "s"
+          : "") +
+        " · " +
+        sites
+          .map(
+            (a) =>
+              a.name +
+              " " +
+              (a.contested
+                ? "CONTESTED"
+                : a.owner === p.team
+                  ? "HELD"
+                  : a.owner === -1
+                    ? Math.abs(a.progress) > 0.01
+                      ? Math.floor(100 * Math.abs(a.progress)) + "%"
+                      : "OPEN"
+                    : "ENEMY") +
+              " " +
+              Math.round(dist(a, p)) +
+              "m",
+          )
+          .join("   "),
+    );
+  } else txt("zone", maps[m.id] + (zone ? "  /  " + zone : ""));
 }
 function hud(dt) {
   const p = sim.players[id],
@@ -2114,6 +2193,26 @@ function hud(dt) {
       a.w * scale,
       a.d * scale,
     );
+  for (const a of sim.sites || [])
+    if (a.active) {
+      c.save();
+      c.translate(a.x * scale, a.z * scale);
+      c.fillStyle = a.contested
+        ? "#ffbe31"
+        : a.owner === p.team
+          ? "#59ffec"
+          : a.owner === -1
+            ? "#fff"
+            : "#ff604c";
+      c.beginPath();
+      c.arc(0, 0, 12, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = "#111820";
+      c.textAlign = "center";
+      c.font = "bold 17px sans-serif";
+      c.fillText(a.name, 0, 6);
+      c.restore();
+    }
   for (let q of sim.players)
     if (q !== p && q.hp && (p.uav || q.action || sim.allies(p, q))) {
       c.fillStyle = sim.allies(p, q) ? "#59ffec" : "#ff4c31";
@@ -2164,6 +2263,7 @@ function advance(dt) {
       room.send({
         type: "state",
         score: sim.score,
+        sites: sim.sites,
         players: sim.players.map(packPlayer),
         bombs: sim.bombs,
         strikes: sim.strikes,

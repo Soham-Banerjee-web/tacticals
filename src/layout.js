@@ -200,6 +200,10 @@ export function layoutController() {
     draft[selected].size = +size.value;
     draw();
   };
+  $("mirrorControls").onclick = () => {
+    for (const widget of Object.values(draft)) widget.x = 100 - widget.x;
+    draw();
+  };
   $("hudReset").onclick = () => {
     draft = defaults();
     sliders(Object.fromEntries(axes.map((k) => [k, 100])));

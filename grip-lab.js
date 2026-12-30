@@ -1,3 +1,5 @@
+import { stride, restoreLegs } from "./src/stride.js";
+import { anatomy, restore, animateBody } from "./src/motion.js";
 import * as T from "three";
 import { loadAndNormalizeModel, equipped, gunKey } from "./src/assets.js";
 import { carry, arms } from "./src/grips.js";
@@ -94,6 +96,14 @@ window.run = async function (capture = false) {
   canvas.width = n * 4;
   canvas.height = n * 6;
   r.setSize(n, n);
+  let directions = 0,
+    maxSoleError = 0,
+    maxGripError = 0,
+    thumbChecks = 0;
+  const sheet = document.createElement("canvas"),
+    out = sheet.getContext("2d");
+  sheet.width = n * 6;
+  sheet.height = n * 3;
   const poseList = [
     "idle",
     "walk",
@@ -210,6 +220,60 @@ window.run = async function (capture = false) {
           }
           action.stop();
         }
+        if (mod) {
+          const actor = { g: root, body: root, rig: anatomy(root) };
+          for (let dir = 0; dir < 8; dir++) {
+            const sprint = dir % 2;
+            const angle = (dir * Math.PI) / 4,
+              dx = (Math.sin(angle) * (sprint ? 8 : 4.5)) / 60,
+              dz = (-Math.cos(angle) * (sprint ? 8 : 4.5)) / 60;
+            const action = mix
+              .clipAction(sprint ? clips.sprint : clips.walk)
+              .reset()
+              .play();
+            actor.gait = null;
+            const p = {
+              k,
+              y: 0,
+              grounded: true,
+              pose: 0,
+              sprint,
+              ads: sprint ? 0 : 0.35,
+            };
+            for (let j = 0; j < 60; j++) {
+              restoreLegs(actor);
+              restore(actor.rig);
+              mix.update(1 / 60);
+              animateBody(actor.rig, null, null, j / 60, 1 / 60, true);
+              root.position.set(j * dx, 0, j * dz);
+              stride(actor, p, { id: 4, boxes: [] }, 1 / 60, dx, dz);
+              carry(root, gun, p);
+              maxGripError = Math.max(maxGripError, gun.fitError);
+              for (const leg of actor.gait.legs) {
+                maxSoleError = Math.max(maxSoleError, leg.error);
+                if (!Number.isFinite(maxSoleError + maxGripError))
+                  throw Error(
+                    "Foot " +
+                      [actor.gait.skip, leg.error, gun.fitError, i, j, o, dir],
+                  );
+              }
+              if (dir === (i + o * 2) % 8 && j === 37) {
+                const a = root.position;
+                cam.fov = 41;
+                cam.position.set(a.x - 1.15, 1.07, a.z - 2.65);
+                cam.lookAt(a.x, 0.9, a.z);
+                cam.updateProjectionMatrix();
+                r.render(scene, cam);
+                out.drawImage(r.domElement, i * n, o * n);
+              }
+            }
+            restoreLegs(actor);
+            restore(actor.rig);
+            action.stop();
+            root.position.set(0, 0, 0);
+            directions++;
+          }
+        }
         gun.removeFromParent();
       }
       root.visible = false;
@@ -217,6 +281,15 @@ window.run = async function (capture = false) {
         k.optic = optic;
         const view = equipped(asset, k, true, parts);
         scene.add(view);
+        for (const arm of ["TriggerArm", "SupportArm"]) {
+          const skeleton = view.getObjectByName(arm).skeleton;
+          if (
+            !skeleton.getBoneByName("Thumb") ||
+            !skeleton.getBoneByName("Wrist")
+          )
+            throw Error("Missing hand joints");
+          thumbChecks++;
+        }
         cam.position.set(0, 0, 0);
         cam.rotation.set(0, 0, 0);
         cam.fov = 58;
@@ -237,7 +310,22 @@ window.run = async function (capture = false) {
     scene.remove(root);
   }
   pictures.push(poses.toDataURL("image/jpeg", 0.92).split(",")[1]);
+  pictures.push(sheet.toDataURL("image/jpeg", 0.92).split(",")[1]);
+  if (
+    !Number.isFinite(maxSoleError) ||
+    !Number.isFinite(maxGripError) ||
+    directions !== 144 ||
+    thumbChecks !== 144
+  )
+    throw Error(
+      "Locomotion checks " +
+        [maxSoleError, maxGripError, directions, thumbChecks],
+    );
   return {
+    directions,
+    thumbChecks,
+    maxGripError,
+    maxSoleError,
     seating,
     swing,
     count,

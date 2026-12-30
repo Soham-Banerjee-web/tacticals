@@ -1,0 +1,46 @@
+{"directions":144,"thumbChecks":144,"maxGripError":0.0008324864624702824,"maxSoleError":2.3237700767011815e-8,"seating":0.04009613979853099,"swing":0,"count":3888,"report":{"idle":0,"walk":0,"run":0,"sprint":0,"jump":0,"slide":0,"crawl":0,"crouch":0,"shoot":0,"reload":0,"aim":0,"inspect":0},"aim":0,"failures":0,"worst":[]}
+hardpoint Pine Ridge Airfield 22.00 [ 0, 10 ]
+hardpoint Mill Creek 18.00 [ 0, 10 ]
+hardpoint Arctic Station 21.00 [ 0, 10 ]
+hardpoint Lakewatch 35.00 [ 3, 10 ]
+hardpoint Neon Exchange 30.00 [ 5, 10 ]
+hardpoint Ash Quarter 28.00 [ 1, 10 ]
+domination Pine Ridge Airfield 16.00 [ 4, 11 ]
+domination Mill Creek 14.00 [ 5, 11 ]
+domination Arctic Station 15.00 [ 4, 11 ]
+domination Lakewatch 19.00 [ 7, 10 ]
+domination Neon Exchange 17.00 [ 9, 10 ]
+domination Ash Quarter 17.00 [ 9, 10 ]
+45 checks passed
+asset:0
+replay:0
+touch:0
+command:0
+room:0
+PASS Capacity 13 rejected, four-letter code, capacity 3 including host, solo start disabled
+PASS Three seats occupied via relay
+PASS Additional connection rejected without disturbing roster
+PASS Lobby departure and seat reuse
+PASS host capture propagated to both guests
+PASS Guest 2 input synchronized to host and guest 1
+PASS human elimination replay snapshots and private health
+PASS denied mic, simulated Chrome mic, remote audio and scoreboard mute / unmute
+PASS Late join rejected after match launch
+PASS leave stopped microphone, closed senders and removed two receivers
+PASS One disconnected player removed while others continue
+PASS Host disconnect returns remaining player to lobby
+captured command
+captured workbench
+captured operator
+{
+  fps: 0.6137793463249962,
+  width: 960,
+  height: 540,
+  heap: 39600000,
+  geometries: 51,
+  textures: 33
+}
+captured reserve
+PASS action cycle and saved build after reload
+PASS live preview, configured barrel, reserve slot
+[ 'DOMINATION · A OPEN 19M B OPEN 39M C OPEN 59M', 6 ] 15 []

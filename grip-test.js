@@ -37,6 +37,8 @@ try {
   );
   if (
     report.failures ||
+    report.maxGripError > 0.001 ||
+    report.maxSoleError > 0.005 ||
     report.swing > 1e-5 ||
     report.seating > 0.055 ||
     report.aim > 1e-5

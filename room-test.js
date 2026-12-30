@@ -98,11 +98,11 @@ try {
     await wait(a, () => document.querySelector("#launch").disabled);
     await button(g, "ready7");
     await wait(a, () => !document.querySelector("#launch").disabled);
-    await a.evaluate(() => {
+    await a.evaluate((rule) => {
       const m = document.querySelector("#partyMode");
-      m.value = "team";
+      m.value = rule;
       m.onchange();
-    });
+    }, process.env.OBJECTIVE || "team");
   }
   await button(a, "launch");
   for (const p of [a, g, j])
@@ -116,6 +116,30 @@ try {
         await p.evaluate(() => testGame.sim.players.map((q) => q.team)),
         [0, 1, 0],
       );
+  if (process.env.OBJECTIVE) {
+    const hostSites = await a.evaluate(() => testGame.sim.sites);
+    assert.equal(hostSites.length, 3);
+    for (const page of [g, j])
+      assert.deepEqual(
+        await page.evaluate(() => testGame.sim.sites),
+        hostSites,
+      );
+    await a.evaluate(() => {
+      const sim = testGame.sim,
+        point = sim.sites.find((s) => s.active);
+      Object.assign(sim.players[0], {
+        x: point.x,
+        z: point.z,
+        y: point.y,
+        inv: 0,
+      });
+      sim.objectives(2.1);
+      testGame.advance(0.08);
+    });
+    for (const page of [g, j])
+      await wait(page, () => testGame.sim.sites.some((s) => s.owner === 0));
+    console.log("PASS host capture propagated to both guests");
+  }
   const index = await a.evaluate(
     () => testGame.sim.players.find((p) => p.name === "SHADE").id,
   );
