@@ -46,11 +46,11 @@
     inset 0 0 0 1px #ffffffa8,
     inset 0 0 0 4px #ffffff16;
 }
-#hud #touch button:is(.active, :active),
+#hud #touch button:is(.active, .held, :active),
 #hud :is(#comms, #listen)[aria-pressed="true"] {
   color: var(--amber);
 }
-#hud #touch button:is(.active, :active):before {
+#hud #touch button:is(.active, .held, :active):before {
   box-shadow:
     inset 0 0 0 2px #ffcb44,
     0 0 13px #ffb9247a;
@@ -86,8 +86,19 @@
   width: 16%;
   aspect-ratio: 1;
   transform: rotate(45deg);
-  border-left: 3px solid #ffce55;
-  border-top: 3px solid #ffce55;
+  border-left: 3px solid #ffffff9e;
+  border-top: 3px solid #ffffff9e;
+}
+#hud #touch #stick.sprinting:after {
+  border-color: var(--amber);
+  filter: drop-shadow(0 0 3px #ffa722);
+}
+#hud #touch #stick.sprinting i {
+  background: var(--amber);
+}
+#layoutEditor.placing #hudTools {
+  opacity: 0.16;
+  pointer-events: none;
 }
 #hud #pause {
   width: 34px;
@@ -456,7 +467,7 @@
 }
 @media (max-aspect-ratio: 1/1) {
   #hud {
-    --rh: min(9.3vw, 50px);
+    --rh: min(9.3vw, 50px, 8vh);
   }
   #hud #status {
     width: 84%;

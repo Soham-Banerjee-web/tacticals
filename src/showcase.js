@@ -68,6 +68,7 @@ function makePass(hdr) {
 }
 
 export function backdrop(view, t, bench = false) {
+  if (view.film?.background(view.r)) return;
   const { world, cam, r } = view;
   const { Z, id } = world.m;
   const fx = (view.backdrop ??= makePass(

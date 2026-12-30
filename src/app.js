@@ -1,3 +1,5 @@
+import { sceneryFilm } from "./scenes.js";
+import { previewControls } from "./preview-controls.js";
 import { backdrop } from "./showcase.js";
 import avatar0 from "./op0.webp";
 import avatar1 from "./op1.webp";
@@ -147,6 +149,8 @@ const images = [
 ];
 const requested = new URLSearchParams(location.search).get("map");
 if (requested && +requested >= 3 && maps[+requested]) map = +requested;
+const film = sceneryFilm($("fieldFilm"));
+film.select(map);
 try {
   const boot = $("boot");
   boot.style.setProperty(
@@ -172,6 +176,7 @@ try {
   };
   $("skipLoad").onclick = done;
   view = new View();
+  view.film = film;
   view.assets.progress = (n, total, key) => {
     $("bootBar").style.width = (100 * n) / total + "%";
     $("bootCount").textContent = n + " / " + total;
@@ -258,6 +263,7 @@ for (const id of ["closeField", "fieldReady"])
 function choose(n) {
   if (!Number.isInteger(n) || n < 3 || !maps[n]) n = 4;
   map = n;
+  if (mode === "lobby") film.select(n);
   view.load(n);
   refreshBoardChoice();
   save();
@@ -790,6 +796,7 @@ function openBench(which) {
   page = which;
   menu(true);
   view.inspectOperator = page === "ops";
+  film.select(view.inspectOperator ? map : 7, !view.inspectOperator);
   view.angle = 0;
   view.zoom = 1;
   for (const key of ["ops", "kits", "arm", "arsenal"])
@@ -817,26 +824,7 @@ click("save", () => {
 click("test7", () =>
   begin(map, dual(draft), null, 0, [], { mode: "range", duration: 300 }),
 );
-function zoom7(n) {
-  view.zoom = clamp((view.zoom || 1) + n, 0.6, 1.65);
-}
-click("out7", () => zoom7(-0.1));
-click("in7", () => zoom7(0.1));
-for (const el of [$("smith"), $("rotate")])
-  el.onwheel = (e) => {
-    if (!e.target.closest("#bench,#stats")) zoom7(Math.sign(-e.deltaY) * 0.08);
-  };
-$("rotate").onpointerdown = (e) => {
-  $("rotate").setPointerCapture(e.pointerId);
-  drag = e.clientX;
-};
-$("rotate").onpointermove = (e) => {
-  if (drag !== null) {
-    view.angle += (e.clientX - drag) * 0.012;
-    drag = e.clientX;
-  }
-};
-$("rotate").onlostpointercapture = () => (drag = null);
+const preview = previewControls(view, $, click);
 click("rulesBtn", () => {
   $("battle").close();
   const fields = [
@@ -875,6 +863,7 @@ click("rulesBtn", () => {
   });
 });
 function menu(smith = false) {
+  preview.cancel();
   $("home").classList.toggle("workshop", smith);
   $("deploy").querySelector("strong").textContent = smith
     ? "‹ Lobby"
@@ -904,19 +893,6 @@ function menu(smith = false) {
 click("kitTag", () => openBench("kits"));
 click("deploy", () => menu());
 
-let drag = null;
-$("smith").onpointerdown = (e) => {
-  if (e.target.closest("#bench,#stats,#zoom,#slots")) return;
-  drag = e.clientX;
-  $("smith").setPointerCapture(e.pointerId);
-};
-$("smith").onpointermove = (e) => {
-  if (drag !== null) {
-    view.angle += (e.clientX - drag) * 0.015;
-    drag = e.clientX;
-  }
-};
-$("smith").onlostpointercapture = () => (drag = null);
 const controls = [
   ["Move / tactical sprint", "WASD / Shift"],
   ["Jump / stand", "Space"],
@@ -959,7 +935,7 @@ click("help", () => {
             .join("") +
           "</div>"
         : table(controls)) +
-      "<p>Aim at the strike location before pressing 4 or 5. Earn these at 5 and 7 consecutive eliminations. Hold the three rounds at the upper left to fire from the hip. Tap ADS once to aim and again to release. The right Fire button still aims automatically. A completed slide returns you to standing. Drag either to look around. Push the stick fully forward to sprint.</p><p><a style='color:var(--y)' href='https://github.com/Soham-Banerjee-web/tacticals/blob/main/CREDITS.md' target='_blank' rel='noopener'>Model credits</a></p>",
+      "<p>Aim at the strike location before pressing 4 or 5. Earn these at 5 and 7 consecutive eliminations. Hold the three rounds at the upper left to fire from the hip. Tap ADS once to aim and again to release. The right Fire button still aims automatically. A completed slide returns you to standing. Drag Fire, ADS or the open screen to aim. Push the stick fully forward to sprint.</p><p>Drag the lobby or equipment preview to rotate. Pinch or scroll to zoom. Double-tap to reset the view.</p><p><a style='color:var(--y)' href='https://github.com/Soham-Banerjee-web/tacticals/blob/main/CREDITS.md' target='_blank' rel='noopener'>Model credits</a></p>",
   );
   click("editHud", customize);
 });
@@ -1063,6 +1039,8 @@ let deployment = 0,
   rangeBuild;
 function begin(n, hostKit, guestKit, who = 0, names = [], rules = settings) {
   $("skipLoad").click();
+  preview.cancel();
+  film.select(null);
   clearParty();
   setAim(false);
   skipReplay();
@@ -2088,7 +2066,33 @@ function look(x, y) {
 const touches = new Map();
 let stickId = null,
   fireId = null,
-  aimId = null;
+  aimId = null,
+  steeringId = null,
+  sprinting = false;
+const dragPriority = { hip: 1, look: 2, aim: 3, fire: 4 };
+// A stationary fire finger must not block a separate look swipe. Keep
+// the losing pointer's baseline current so a handoff never jumps.
+function aimDrag(e, a) {
+  const dx = e.clientX - a.x,
+    dy = e.clientY - a.y;
+  if (!dx && !dy) return;
+  if (!a.dragging && a.role !== "look" && Math.hypot(dx, dy) < 2) return;
+  a.dragging = true;
+  a.x = e.clientX;
+  a.y = e.clientY;
+  const owner = touches.get(steeringId),
+    now = performance.now();
+  if (
+    owner &&
+    owner !== a &&
+    now - owner.lastSwipe < 85 &&
+    dragPriority[owner.role] > dragPriority[a.role]
+  )
+    return;
+  steeringId = e.pointerId;
+  a.lastSwipe = now;
+  look(dx * 2.15, dy * 2.15);
+}
 function grab(e, role, el) {
   if (paused || mode !== "play" || layout.editing || touches.has(e.pointerId))
     return false;
@@ -2099,6 +2103,7 @@ function grab(e, role, el) {
   }
   e.preventDefault();
   el.setPointerCapture(e.pointerId);
+  if (el.tagName === "BUTTON") el.classList.add("held");
   touches.set(e.pointerId, { role, x: e.clientX, y: e.clientY, el });
   return true;
 }
@@ -2107,11 +2112,18 @@ function release(e) {
     a = touches.get(n);
   if (!a) return false;
   touches.delete(n);
+  a.el.classList.remove("held");
+  if (steeringId === n) steeringId = null;
+  if (e.type === "pointercancel") {
+    if (a.role === "fire") edge.tap = false;
+    if (a.role === "hip") edge.hipTap = false;
+  }
   if (stickId === n) {
     stickId = null;
     stick = { x: 0, y: 0 };
     const stickEl = $("stick");
-    stickEl.classList.remove("moving");
+    sprinting = false;
+    stickEl.classList.remove("moving", "sprinting");
     stickEl.firstChild.style.transform = "";
     if (a.origin) [stickEl.style.left, stickEl.style.top] = a.origin;
   }
@@ -2132,8 +2144,18 @@ function steer(e) {
     r = el.getBoundingClientRect();
   const x = e.clientX - (r.left + r.width / 2),
     y = e.clientY - (r.top + r.height / 2);
-  const d = Math.max(r.width * 0.35, Math.hypot(x, y));
-  stick = { x: x / d, y: -y / d };
+  const distance = Math.hypot(x, y),
+    radius = r.width * 0.35;
+  const deadZone = radius * 0.065;
+  const magnitude = Math.min(
+    1,
+    Math.max(0, (distance - deadZone) / (radius - deadZone)),
+  );
+  const gain = distance > 0 ? magnitude / distance : 0;
+  stick = { x: x * gain, y: -y * gain };
+  // Hysteresis prevents the sprint pose from flickering at the threshold.
+  sprinting = stick.y > (sprinting ? 0.77 : 0.87);
+  el.classList.toggle("sprinting", sprinting);
   el.firstChild.style.transform =
     "translate(" + stick.x * 30 + "px," + -stick.y * 30 + "px)";
 }
@@ -2171,14 +2193,7 @@ document.addEventListener("pointermove", (e) => {
   const a = touches.get(e.pointerId);
   if (a) {
     if (e.pointerId === stickId) steer(e);
-    else if (
-      e.pointerId === fireId ||
-      (e.pointerId === aimId && fireId === null) ||
-      (a.role === "hip" && fireId === null && aimId === null)
-    )
-      look((e.clientX - a.x) * 2.15, (e.clientY - a.y) * 2.15);
-    a.x = e.clientX;
-    a.y = e.clientY;
+    else if (dragPriority[a.role]) aimDrag(e, a);
     return;
   }
   if (
@@ -2227,6 +2242,16 @@ $("stick").onpointerdown = (e) => {
   }
 };
 const layout = layoutController();
+// The address bar can resize the viewport mid-gesture. Keep all held
+// inputs alive and restore the newly laid-out joystick after release.
+addEventListener("resize", () => {
+  const move = touches.get(stickId);
+  if (!move?.origin) return;
+  const style = $("stick").style;
+  move.origin = [style.left, style.top];
+  style.left = clamp(move.x, 0, innerWidth) + "px";
+  style.top = clamp(move.y, 0, innerHeight) + "px";
+});
 view.controls = { ...layout, open: customize };
 for (const group of [$("ammo"), $("bars")]) {
   group.onpointerdown = (e) => {
@@ -2276,7 +2301,7 @@ function input() {
     ...edge,
     r: stick.x + !!pressed.KeyD - !!pressed.KeyA,
     f: stick.y + !!pressed.KeyW - !!pressed.KeyS,
-    run: pressed.ShiftLeft || pressed.ShiftRight || stick.y > 0.87,
+    run: pressed.ShiftLeft || pressed.ShiftRight || sprinting,
     fire: !!pressed.fire || !!edge.tap,
     hip: !!pressed.hip || !!edge.hipTap,
     aim: aimLocked && !paused,
@@ -2555,6 +2580,7 @@ function embers(t) {
     c.canvas.height = innerHeight;
   }
   c.clearRect(0, 0, innerWidth, innerHeight);
+  if (document.body.dataset.film) return;
   c.shadowColor = "#ff8e1c";
   c.shadowBlur = 6;
   c.fillStyle = "#ffac34";
@@ -2580,7 +2606,10 @@ function frame(ms) {
     dt = clamp(raw, 0, 0.12);
   last = now;
   if (mode === "lobby") {
-    if ($("boot").hidden && now - prevFly > (view.lite ? 0.1 : 0.04)) {
+    if (
+      $("boot").hidden &&
+      now - prevFly > (preview.moving ? 0.014 : view.lite ? 0.065 : 0.031)
+    ) {
       backdrop(view, now);
       if (view.party?.length) view.partyFrame(now);
       else if (view.assets.models[["soldier", "nikto", "velikan"][k.operator]])

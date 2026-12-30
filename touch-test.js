@@ -22,10 +22,19 @@ try {
       console.error(e);
       errors.push(e);
     });
-    await p.addInitScript(
-      () => (window.requestAnimationFrame = (f) => (window.raf = f)),
-    );
-    await p.goto("http://localhost:8090/", { timeout: 90000 });
+    p.setDefaultTimeout(180000);
+    await p.addInitScript(() => {
+      window.requestAnimationFrame = (f) => (window.raf = f);
+      localStorage.fieldGraphics ??= JSON.stringify({
+        quality: 0,
+        scale: 60,
+        auto: false,
+      });
+    });
+    await p.goto("http://localhost:8090/", {
+      waitUntil: "domcontentloaded",
+      timeout: 240000,
+    });
     return p;
   };
   let p = await page();
@@ -262,20 +271,63 @@ try {
   console.log(
     "PASS sensitivity save, reset and cancel, measured look and ADS swipes, tap ADS stays active through firing, second tap releases",
   );
+  // A resize event may be delivered after the new viewport has been
+  // reported, particularly under load in the software WebGL renderer.
   await p.setViewportSize({ width: 420, height: 860 });
-  await p.waitForTimeout(330);
+  await p.waitForFunction(
+    () => document.getElementById("tfire").getBoundingClientRect().top > 420,
+    null,
+    { polling: 25 },
+  );
   const portrait = await pt("#tfire", 2);
   const portraitHip = await pt("#thip", 3);
   assert.ok(portraitHip.x < 140 && portraitHip.y < 280);
   assert.ok(portrait.x < 420 && portrait.y < 860);
   await p.setViewportSize({ width: 860, height: 420 });
-  await p.waitForTimeout(330);
+  await p.waitForFunction(
+    () => document.getElementById("tfire").getBoundingClientRect().left > 420,
+    null,
+    { polling: 25 },
+  );
   assert.deepEqual(await pt("#tfire", 2), f);
   await send("Start", { x: 205, y: 222, id: 41 });
   await send("Move", { x: 205, y: 172, id: 41 });
   assert.ok((await read()).walk > 0.87);
   await send("End");
   assert.equal((await read()).walk, 0);
+  await send("Start", j);
+  await send("Move", { ...j, y: j.y - 1 });
+  assert.equal((await read()).walk, 0);
+  await send("Move", move);
+  assert.equal(await p.evaluate(() => testGame.input().run), true);
+  await send("Move", { ...j, y: j.y - 29 });
+  assert.equal(await p.evaluate(() => testGame.input().run), true);
+  await send("Move", { ...j, y: j.y - 23 });
+  assert.equal(await p.evaluate(() => testGame.input().run), false);
+  await send("End");
+  await send("Start", f);
+  await send("Start", f, look);
+  const fixedFire = await read();
+  await send("Move", f, { ...look, x: 540 });
+  const aimed = await read();
+  assert.ok(aimed.yaw - fixedFire.yaw > 0.1 && aimed.fire);
+  await send("Cancel");
+  const a = adsBtn;
+  await send("Start", a);
+  await send("Move", { ...a, x: a.x + 90 });
+  await send("End");
+  const ads = await read();
+  assert.ok(
+    ads.yaw - aimed.yaw > 0.1 && (await p.evaluate(() => testGame.input().aim)),
+  );
+  await send("Start", a);
+  await send("End");
+  await send("Start", f);
+  await send("Cancel");
+  assert.equal(await p.evaluate(() => testGame.input().fire), false);
+  console.log(
+    "PASS dead zone, sprint hysteresis, stationary fire + aim, ADS drag + latch, cancelled tap",
+  );
   await p.evaluate(() => {
     testGame.sim.players[0].cd = 0;
     testGame.sim.players[0].reload = 0;
@@ -288,6 +340,29 @@ try {
     await p.evaluate(() => testGame.sim.players[0].k.w),
     initialW,
   );
+  const grenade = await pt("#tKeyG", 44);
+  await send("Start", grenade);
+  assert.equal(await p.evaluate(() => testGame.input().hold), true);
+  await p.evaluate(() => window.dispatchEvent(new Event("resize")));
+  assert.equal(await p.evaluate(() => testGame.input().hold), true);
+  await send("End");
+  assert.equal(await p.evaluate(() => testGame.input().hold), false);
+  console.log("PASS resize preserves a held grenade until release");
+  await p.evaluate(() => testGame.layout.edit());
+  await p.locator("#hudSize").fill("130");
+  await p.setViewportSize({ width: 420, height: 860 });
+  await p.waitForFunction(() => hudSize.value === "100", null, { polling: 25 });
+  await p.locator("#hudSize").fill("85");
+  await p.setViewportSize({ width: 860, height: 420 });
+  await p.waitForFunction(() => hudSize.value === "130", null, { polling: 25 });
+  assert.equal(await p.locator("#hudSize").inputValue(), "130");
+  await tap("#hudSave");
+  const profiles = await p.evaluate(() =>
+    JSON.parse(localStorage.getItem("tacticals.hud.3")),
+  );
+  assert.equal(profiles.portrait.tfire.size, 85);
+  assert.equal(profiles.landscape.tfire.size, 130);
+  console.log("PASS edit both orientations in one session");
   await p.evaluate(() => testGame.layout.edit());
   for (const preset of [2, 3, 4]) {
     const centres = await p.evaluate((n) => {

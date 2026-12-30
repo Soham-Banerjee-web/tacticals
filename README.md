@@ -1,5 +1,7 @@
 # Tacticals
 
+[Animated backgrounds, weapon profiles, touch controls and verification](Scenes.md)
+
 [Weapon motion, lobby, deployment and grenade tests](Actions.md)
 
 [Operator motion capture, lighting, footage and verification](Motion.md)
@@ -109,7 +111,7 @@ Open the **keyboard icon** in the lobby for the field manual and HUD editor. Tou
 
 ## Swap a model without rebuilding
 
-Replace one or more files in **docs/assets/** on the main branch. Keep the lowercase names and commit. After the Pages deployment finishes, reload the game. For other static hosts copy the **assets** and **surfaces** directories next to **index.html**. The game includes fallback surfaces and runs without the optional high-resolution tiles and their decoder.
+Replace one or more files in **docs/assets/** on the main branch. Keep the lowercase names and commit. After the Pages deployment finishes, reload the game. For other static hosts copy the **assets**, **surfaces** and **scenes** directories next to **index.html**. The game includes fallback surfaces and runs without the optional high-resolution tiles and their decoder.
 
 | File | Purpose | Normalization |
 | --- | --- | --- |

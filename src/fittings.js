@@ -90,6 +90,80 @@ const seats = {
     cut: -0.386,
   },
 };
+// Cross-section multipliers measured along the width and height of each
+// supplied receiver. Keep length and the grip-to-trigger depth unchanged.
+const sections = {
+  ar: [1.34, 1.17],
+  sak: [1.28, 1.14],
+  smg: [1.32, 1.14],
+  sniper: [1.26, 1.21],
+  lmg: [1.16, 1.12],
+  minimi: [1.23, 1.17],
+};
+
+// Bake once before the source geometry is shared. The six exports have
+// untranslated frame vertices and translation-only moving subassemblies.
+// Keep their hinge pivots rigid, so opening a cover never shears its optic.
+export function shapeReceiver(model, key, scale) {
+  if (!Object.hasOwn(sections, key)) return;
+  const [width, rise] = sections[key];
+  const seat = seats[key];
+  const { smoothstep, lerp } = T.MathUtils;
+  const normal = V();
+  model.traverse((node) => {
+    if (!node.isMesh) {
+      if (node.name === "Rail" || node.name === "Muzzle")
+        node.position.y *= rise;
+      return;
+    }
+    const geo = node.geometry;
+    if (!/^(Frame|Hardware|Finish)$/.test(node.name)) {
+      // Keep the magazine close to the original grip size. Belts,
+      // bolts and feed covers follow the receiver, including their pivots.
+      const mag = node.name === "Magazine";
+      node.position.y *= rise;
+      geo.scale(mag ? 1.08 : width, mag ? 1.04 : rise, 1);
+      return;
+    }
+    const { position: p, normal: n } = geo.attributes;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i),
+        y = p.getY(i),
+        z = p.getZ(i) * scale;
+      // Match both diameters on the exposed barrel. Taper back to the
+      // original handle below the trigger and the pad at the shoulder.
+      const receiver = smoothstep(z, seat.cut, seat.cut + 0.07);
+      const stock = smoothstep(z, 0.065, 0.165);
+      const palm = smoothstep(y * scale, -0.005, 0.032);
+      const sx = lerp(
+        lerp(1.04, lerp(rise, width, receiver), palm),
+        1.08,
+        stock,
+      );
+      const sy = y < 0 ? 1.04 : lerp(rise, 1.06, stock);
+      p.setXYZ(i, x * sx, y * sy, p.getZ(i));
+      if (n) {
+        normal.set(n.getX(i) / sx, n.getY(i) / sy, n.getZ(i)).normalize();
+        n.setXYZ(i, normal.x, normal.y, normal.z);
+      }
+    }
+    p.needsUpdate = true;
+    if (n) n.needsUpdate = true;
+    geo.computeBoundingBox();
+    geo.computeBoundingSphere();
+  });
+  // Move the seating faces with the metal. Optics, rails and grips keep
+  // their authored dimensions, independent of receiver thickness.
+  const raised = ([y, ...rest]) => [y * rise, ...rest];
+  return {
+    ...seat,
+    rise,
+    stock: seat.stock * 1.06,
+    top: raised(seat.top),
+    bottom: raised(seat.bottom),
+    iron: raised(seat.iron),
+  };
+}
 const accessoryMat = new T.MeshStandardMaterial({
   vertexColors: true,
   roughness: 0.38,
@@ -282,7 +356,7 @@ function cradle(group, k, asset, seat) {
 }
 export function mount(group, k, a, parts) {
   if (!parts || !a) return null;
-  const seat = a.bundled ? seats[gunKey(k)] : null;
+  const seat = a.seat ?? (a.bundled ? seats[gunKey(k)] : null);
   const mountPoint = seat ? cradle(group, k, a, seat) : null;
   const { x, y, z } = a.rail;
   const add = (name, p) => {

@@ -75,6 +75,20 @@ try {
   await poll(() => boot.hidden && bootCount.textContent === "15 / 15");
   assert.equal(await p.evaluate(() => typeof window.testGame), "undefined");
   assert.equal(assets.size, 15);
+  if (!live || new URL(live).searchParams.get("map") === "4") {
+    await poll(
+      () =>
+        document.body.dataset.film === "mill-creek" &&
+        document.querySelector("#fieldFilm video")?.currentTime > 0.05,
+    );
+    const movie = await p.locator("#fieldFilm video").evaluate((v) => ({
+      src: new URL(v.currentSrc).pathname,
+      silent: v.muted && v.loop && v.playsInline,
+    }));
+    assert.ok(movie.silent);
+    assert.match(movie.src, /^\/tacticals\/scenes\/mill-creek\.(mp4|webm)$/);
+    console.log("PASS map scene", movie.src);
+  }
   await click("#fieldSelect");
   assert.equal(await p.locator("#maps button").count(), 6);
   await p.locator("#match").selectOption("tdm");
@@ -125,6 +139,7 @@ try {
     const t = performance.now() + 4050;
     for (let i = 0; i < 3; i++) tick(t + 60 * i);
   });
+  assert.equal(await p.locator("#fieldFilm video").count(), 0);
   assert.match(await p.innerText("#score"), /50 KILLS/);
   assert.ok(await p.locator("#tfire").isVisible());
   await p.screenshot({

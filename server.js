@@ -52,6 +52,7 @@ relay.on("connection", (ws, req) => {
   pair(mate, ws);
 });
 app.get("/", (req, res) => res.redirect("/Tacticals.html?local=1"));
+app.use("/scenes", express.static("docs/scenes"));
 app.use("/assets", express.static("docs/assets"));
 app.use("/surfaces", express.static("docs/surfaces"));
 app.use(express.static("dist"));

@@ -4,22 +4,22 @@ const key = "tacticals.hud.3";
 const clamp = (x, l, h) => Math.max(l, Math.min(x, h));
 // Positions in percent of the viewport. Each orientation has a separate profile.
 const spec = [
-  ["comms", "Mic", 71, 9, 10, 17, 38],
-  ["listen", "Speaker", 71, 19, 23, 17, 38],
-  ["inspectGun", "Inspect", 78, 29, 49, 43, 38],
+  ["comms", "Mic", 70, 7, 10, 17, 38],
+  ["listen", "Speaker", 78, 17, 23, 17, 38],
+  ["inspectGun", "Inspect", 70, 21, 40, 17, 38],
   ["stick", "Move", 14, 64, 16, 68, 96],
   ["thip", "Hip fire", 24, 20, 14, 27, 60],
   ["tfire", "Fire", 92, 56, 86, 61, 70],
   ["taim", "ADS", 82, 72, 68, 70, 52],
   ["tSpace", "Jump", 92, 78, 87, 74, 50],
-  ["tKeyC", "Slide", 81, 85, 70, 83, 50],
-  ["tKeyZ", "Prone", 72, 76, 52, 83, 50],
+  ["tKeyC", "Slide", 81, 86, 70, 81, 50],
+  ["tKeyZ", "Prone", 72, 76, 52, 81, 50],
   ["tKeyG", "Lethal", 94, 35, 87, 49, 48],
   ["tKeyF", "Melee", 80, 49, 68, 57, 48],
-  ["tKeyQ", "Switch gun", 71, 33, 65, 44, 46],
+  ["tKeyQ", "Switch gun", 71, 36, 65, 44, 46],
   ["tKeyR", "Reload", 86, 34, 85, 38, 46],
-  ["tDigit4", "Strike", 29, 73, 33, 40, 46],
-  ["tDigit5", "Drone", 22, 75, 14, 40, 46],
+  ["tDigit4", "Strike", 19, 41, 33, 40, 46],
+  ["tDigit5", "Drone", 9, 41, 14, 40, 46],
   ["radar", "Radar", 92, 13, 91, 9, 94],
   ["status", "HP", 50, 97, 50, 96, 302, 16],
   ["ammo", "Ammo", 56, 91, 61, 91, 185, 34],
@@ -29,8 +29,8 @@ const spec = [
 const orientation = () => (innerWidth < innerHeight ? "portrait" : "landscape");
 const factor = () =>
   clamp(Math.min(innerWidth / 810, innerHeight / 405), 0.78, 1.25);
-function defaults() {
-  const portrait = orientation() === "portrait";
+function defaults(profile = orientation()) {
+  const portrait = profile === "portrait";
   return Object.fromEntries(
     spec.map(([id, label, x, y, u, v]) => [
       id,
@@ -109,7 +109,8 @@ export function layoutController() {
       input.oninput();
     }
   }
-  let draft,
+  let profiles,
+    draft,
     selected = "tfire",
     drag = null,
     finish;
@@ -135,6 +136,7 @@ export function layoutController() {
     };
     b.onpointermove = (e) => {
       if (!drag || drag.p !== e.pointerId || drag.id !== id) return;
+      editor.classList.add("placing");
       const data = draft[id];
       data.x = clamp(((e.clientX - drag.x) / innerWidth) * 100, 0, 100);
       data.y = clamp(((e.clientY - drag.y) / innerHeight) * 100, 0, 100);
@@ -144,7 +146,10 @@ export function layoutController() {
       b.onpointerup =
       b.onpointercancel =
         (e) => {
-          if (drag?.p === e.pointerId) drag = null;
+          if (drag?.p === e.pointerId) {
+            drag = null;
+            editor.classList.remove("placing");
+          }
         };
     field.append(b);
   }
@@ -164,25 +169,24 @@ export function layoutController() {
     select(selected);
   }
   function apply() {
-    const data = read();
+    const data = read(),
+      original = defaults();
     for (const item of spec) {
       const id = item[0];
-      if (["status", "ammo", "score", "bars", "radar"].includes(id)) {
-        let customized = false;
-        try {
-          customized = !!JSON.parse(localStorage.getItem(key))?.[
-            orientation()
-          ]?.[id];
-        } catch {}
-        if (!customized) {
-          $(id).removeAttribute("style");
-          continue;
-        }
+      // Keep untouched widgets on their responsive CSS tracks. Earlier
+      // editors serialized every widget even for a sensitivity-only edit.
+      if (
+        ["status", "ammo", "score", "bars", "radar"].includes(id) &&
+        Object.keys(original[id]).every((k) => original[id][k] === data[id][k])
+      ) {
+        $(id).removeAttribute("style");
+        continue;
       }
       place($(id), item, data[id], false);
     }
   }
   function edit(done) {
+    profiles = {};
     finish = done;
     sliders(speeds);
     draft = read();
@@ -192,6 +196,7 @@ export function layoutController() {
   }
   function close() {
     drag = null;
+    editor.classList.remove("placing");
     editor.hidden = true;
     apply();
     finish?.();
@@ -243,7 +248,8 @@ export function layoutController() {
         const v = JSON.parse(localStorage.getItem(key));
         if (v?.landscape || v?.portrait) obj = v;
       } catch {}
-      obj[orientation()] = draft;
+      profiles[orientation()] = draft;
+      Object.assign(obj, profiles);
       obj.sensitivity = {
         ...Object.fromEntries(axes.map((k) => [k, +$(k + "Speed").value])),
         ads: +$("adsSpeed").value,
@@ -262,7 +268,9 @@ export function layoutController() {
     if (!editor.hidden) {
       if (lastOrientation !== orientation()) {
         drag = null;
-        draft = read();
+        editor.classList.remove("placing");
+        profiles[lastOrientation] = draft;
+        draft = profiles[orientation()] ?? read();
       }
       draw();
     }

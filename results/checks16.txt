@@ -1,0 +1,126 @@
+Simulation checks
+PASS Hit zones and multipliers
+PASS Fire, ADS, recoil control, attachments and reload
+PASS Hip fire stays unzoomed, interrupts sprint and preserves explicit ADS
+PASS Completed slide rises smoothly and stays standing
+PASS Auto-stand waits for slide clearance and respects manual crouch
+PASS Sliding into prone, then stand
+PASS Prone against a tight corner cannot leave the arena
+PASS Climb highrise steps and cross elevated bridge
+PASS Knife lunge rejects weapon switch mid-melee, then permits swap
+PASS Front strike 100 and melee range limit
+PASS Frag cooked in hand self-detonates once and resets on respawn
+PASS Frag bounces off wall, blast damage falls off
+PASS Thermite sticks to player, follows movement and burns for five seconds
+PASS Thermite sticks to floor
+PASS Thermite sticks to wall
+PASS Recon, airstrike and drone unlocks, impacts and charge consumption
+PASS Cycle weapons without replenishing magazines
+PASS Jumping against a low rooftop parapet stays in bounds
+   114.7 s, 597 shots, 52 eliminations
+PASS Full six-combatant match on Killhouse
+   108.3 s, 885 shots, 54 eliminations
+PASS Full six-combatant match on Highrise Rooftop
+   209.8 s, 1863 shots, 64 eliminations
+PASS Full six-combatant match on Desert Canal Outpost
+   194.5 s, 1462 shots, 45 eliminations
+PASS Full six-combatant match on Pine Ridge Airfield
+   221.2 s, 1156 shots, 68 eliminations
+PASS Full six-combatant match on Mill Creek
+   117.6 s, 1184 shots, 52 eliminations
+PASS Full six-combatant match on Arctic Station
+   127.9 s, 1440 shots, 53 eliminations
+PASS Full six-combatant match on Lakewatch
+   138.4 s, 876 shots, 45 eliminations
+PASS Full six-combatant match on Neon Exchange
+   177.9 s, 1529 shots, 63 eliminations
+PASS Full six-combatant match on Ash Quarter
+PASS Tactical sprint stamina, slide roll and friction, hold C, prone rear limb and recovery
+PASS Wall behind hips prevents prone, tap C reduces spread
+PASS Jump, landing camera dip and scaled fall damage
+PASS MK-62 continuous burst, looping horizontal pattern, prone and attachment control
+PASS Human seats 2 through 12 on every map, no bot fill and no 13th player
+   188.9s, 50–43 {"cover":527,"flank":342,"heard":1156,"grenades":36,"crouch":709,"strafe":19406}
+PASS Full Canal 6v6 with controlled LMG opening, five eliminations, airstrike and bot finish
+   171.5s, 44–50 {"cover":421,"flank":347,"heard":1802,"grenades":35,"crouch":529,"strafe":18020}
+PASS 6v6 Recruit on Killhouse
+   123.3s, 50–45 {"cover":266,"flank":274,"heard":1434,"grenades":40,"crouch":377,"strafe":12026}
+PASS 6v6 Regular on Highrise Rooftop
+   89.1s, 48–50 {"cover":222,"flank":152,"heard":723,"grenades":3,"crouch":265,"strafe":7635}
+PASS 6v6 Veteran on Desert Canal Outpost
+   300.0s, 39–46 {"cover":765,"flank":575,"heard":757,"grenades":52,"crouch":1018,"strafe":37876}
+PASS 6v6 Recruit on Pine Ridge Airfield
+   148.2s, 44–50 {"cover":387,"flank":291,"heard":2048,"grenades":50,"crouch":409,"strafe":8193}
+PASS 6v6 Regular on Mill Creek
+   64.5s, 50–39 {"cover":142,"flank":123,"heard":683,"grenades":7,"crouch":159,"strafe":4123}
+PASS 6v6 Veteran on Arctic Station
+   265.5s, 50–49 {"cover":632,"flank":552,"heard":528,"grenades":53,"crouch":790,"strafe":38280}
+PASS 6v6 Recruit on Lakewatch
+   126.8s, 39–50 {"cover":299,"flank":275,"heard":1673,"grenades":39,"crouch":310,"strafe":8741}
+PASS 6v6 Regular on Neon Exchange
+   83.3s, 50–46 {"cover":210,"flank":167,"heard":1227,"grenades":12,"crouch":220,"strafe":4492}
+PASS 6v6 Veteran on Ash Quarter
+PASS Identical snapped cover and clear routes from every spawn on all nine maps
+PASS Independent weapon slots, interrupted reload, attachments and re-equip
+PASS Co-op bot fill and opposed team damage
+45 checks passed
+
+Grip validation
+{"directions":144,"thumbChecks":144,"maxGripError":4.848566752424808e-8,"maxSoleError":2.128498861654094e-8,"seating":0.03927335130426834,"swing":0,"count":3888,"report":{"idle":0,"walk":0,"run":0,"sprint":0,"jump":0,"slide":0,"crawl":0,"crouch":0,"shoot":0,"reload":0,"aim":0,"inspect":0},"aim":0,"failures":0,"worst":[]}
+
+Sleeve validation
+{"frames":7680,"arms":15360,"endLeaks":0,"maxReach":0.9098573667409843,"minReach":0.37376160964996474,"adsError":0,"worst":0}
+
+Paired first and third person checks
+{"pairs":18,"frames":2658,"worstFit":6.667054801970063e-8,"worstAim":0,"changes":18,"captured":3705,"poses":{"ar":[0.98,0.317,-0.35],"sak":[0.76,0.417,-0.48],"smg":[0.436,0.627,-0.567],"sniper":[-0.135,0.687,0.225],"lmg":[-0.013,0.607,0.145],"minimi":[0.032,0.557,0.055]},"worst":"minimi/2/141"}
+
+Lobby layout (width height [issues])
+320 560 []
+390 844 []
+740 700 []
+780 390 []
+1280 720 []
+1366 768 []
+720 960 []
+896 414 []
+390 700 []
+926 428 []
+
+Browser scene checks
+Decoded http://localhost:8160/scenes/mill-creek.mp4
+Saved loader16
+Saved home16
+Drag, pinch, cancel, double-tap passed
+Saved portrait16
+Decoded http://localhost:8160/scenes/arctic-station.mp4
+Saved arctic16
+Decoded http://localhost:8160/scenes/neon-exchange.mp4
+Saved neon16
+Saved operator16
+Saved smith16
+Drag, pinch, cancel, double-tap passed
+Saved fallback16
+Decoded http://localhost:8160/scenes/mill-creek.mp4
+PASS loader, lobby, operator, workshop, map switches, reduced motion, combat cleanup
+PASS WebM fallback mill-creek.webm
+PASS WebM fallback arctic-station.webm
+PASS WebM fallback neon-exchange.webm
+PASS rapid selection, leaving, autoplay denial
+
+Emulated touch
+PASS Fire layout after page restart
+PASS upper-left hip-fire, joystick, independent aim drag, tap and cancellation
+PASS simultaneous joystick and six Fire drag steps, ADS, shots, finger release, cancel, no pointer lock. Yaw increments [ 0.0516, 0.0441, 0.0417, 0.0351, 0.031, 0.0271 ]
+PASS sensitivity save, reset and cancel, measured look and ADS swipes, tap ADS stays active through firing, second tap releases
+PASS dead zone, sprint hysteresis, stationary fire + aim, ADS drag + latch, cancelled tap
+PASS resize preserves a held grenade until release
+PASS edit both orientations in one session
+PASS floating movement, reserve tile, 2/3/4 finger layouts
+PASS orientation restore
+
+Local production build under /tacticals/
+PASS standalone sniper, PSO-1, gold, thermite
+PASS map scene /tacticals/scenes/mill-creek.mp4
+PASS hosted build, 15 assets, six maps, room setup and public opt-in
+PASS settings and HUD sensitivity sync, operator, barrel and foregrip saved
+PASS bot Veteran 6v6, combat HUD, pause and leave

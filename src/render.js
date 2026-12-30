@@ -202,8 +202,9 @@ export class View {
       canvas: $("screen"),
       powerPreference: "high-performance",
       antialias: true,
-      alpha: false,
+      alpha: true,
     }));
+    r.setClearAlpha(1);
     r.autoClear = false;
     r.info.autoReset = false;
     r.shadowMap.enabled = true;
@@ -215,6 +216,12 @@ export class View {
     this.stage = new T.Scene();
     this.pad = new T.Mesh(circle, shadowM);
     this.pad.visible = false;
+    this.footPads = [0, 1].map(() => {
+      const contact = new T.Mesh(circle, shadowM);
+      contact.scale.set(0.32, 0.36, 1);
+      this.pad.add(contact);
+      return contact;
+    });
     this.stage.add(this.pad);
     this.stage.environment = pm.fromScene(room, 0.04).texture;
     room.dispose();
@@ -533,6 +540,9 @@ export class View {
           root,
           mixer,
           rig: anatomy(root),
+          feet: ["LeftBoot", "RightBoot"].map((name) =>
+            root.getObjectByName(name),
+          ),
           hand: root.getObjectByName("RightHand"),
         };
       }
@@ -553,12 +563,12 @@ export class View {
         (portrait
           ? lobby
             ? Math.min(
-                k.operator === 0 ? 0.185 : 0.207,
-                c.aspect * (k.operator === 0 ? 0.437 : 0.472),
+                k.operator === 0 ? 0.174 : 0.202,
+                c.aspect * (k.operator === 0 ? 0.421 : 0.472),
               )
             : 0.16
           : lobby
-            ? Math.min(k.operator === 0 ? 0.266 : 0.277, c.aspect * 0.25)
+            ? Math.min(k.operator === 0 ? 0.258 : 0.277, c.aspect * 0.25)
             : Math.min(k.operator === 0 ? 0.226 : 0.245, c.aspect * 0.216)) *
         (this.zoom || 1);
       root.scale.setScalar(scale);
@@ -570,7 +580,18 @@ export class View {
       root.updateMatrixWorld(true);
       this.pad.visible = true;
       this.pad.position.set(0, root.position.y, -0.085 * scale);
-      this.pad.scale.set(1.2 * scale, 0.2 * scale, 1);
+      this.pad.scale.set(1.42 * scale, 0.25 * scale, 1);
+      // Fade a broad contact patch into two denser shadows. Track each
+      // boot in pad space even as the user turns or magnifies the model.
+      this.pad.updateMatrixWorld();
+      this.footPads.forEach((spot, i) => {
+        const boot = this.display.feet[i];
+        spot.visible = !!boot;
+        if (!boot) return;
+        this.pad.worldToLocal(boot.getWorldPosition(spot.position));
+        spot.position.y = 0.018;
+        spot.position.z -= 0.018 * scale;
+      });
       const { posture, check } = readyPose(
         root,
         this.display.rig,
@@ -614,11 +635,11 @@ export class View {
         ? innerWidth * (lobby ? 0.04 : 0)
         : innerWidth * (lobby ? 0.061 : -0.012),
       portrait
-        ? innerHeight * (lobby ? (k.operator === 0 ? 0.073 : 0.105) : 0.272)
+        ? innerHeight * (lobby ? (k.operator === 0 ? 0.052 : 0.099) : 0.272)
         : innerHeight *
             (lobby
               ? k.operator === 0
-                ? 0.046
+                ? 0.039
                 : 0.063
               : this.inspectOperator
                 ? 0.104

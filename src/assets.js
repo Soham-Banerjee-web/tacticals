@@ -4,7 +4,7 @@ import { restoreLegs, stride } from "./stride.js";
 import { locomotion, upperMotion } from "./layers.js";
 import { arms, sockets, carry } from "./grips.js";
 import { gearFinish, anatomy, restore, animateBody } from "./motion.js";
-import { attachmentPack, mount, fitBarrel } from "./fittings.js";
+import { attachmentPack, mount, fitBarrel, shapeReceiver } from "./fittings.js";
 import { rayBox } from "./sim.js";
 import { animateReload } from "./reload.js";
 import * as T from "three";
@@ -204,7 +204,20 @@ export async function loadAndNormalizeModel(
     gun = kind === "weapon";
   if (!size.toArray().every((n) => n > 1e-7 && Number.isFinite(n)))
     throw Error("Empty model");
+  const bundled =
+    gun &&
+    (json.asset.generator === "Tacticals game adaptation" ||
+      (json.asset.generator === "THREE.GLTFExporter r180" &&
+        !!root.getObjectByName("Finish")));
   rotator.scale.setScalar(targetHeight / (gun ? size.z : size.y));
+  const seat =
+    bundled && axis === "-Z"
+      ? shapeReceiver(
+          model,
+          url.split("/").pop().split(".")[0],
+          rotator.scale.z,
+        )
+      : undefined;
   root.updateMatrixWorld(true);
   box = bounds(root);
   size = box.getSize(V());
@@ -250,11 +263,8 @@ export async function loadAndNormalizeModel(
   return {
     root,
     skin,
-    bundled:
-      gun &&
-      (json.asset.generator === "Tacticals game adaptation" ||
-        (json.asset.generator === "THREE.GLTFExporter r180" &&
-          !!root.getObjectByName("Finish"))),
+    bundled,
+    seat,
     axis,
     size,
     box,

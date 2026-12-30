@@ -289,13 +289,14 @@ dialog button:focus-visible {
   height: var(--cell);
   width: min(59vw, 960px);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   z-index: 2;
   align-items: stretch;
   overflow: visible;
 }
 #home nav button {
+  min-width: 0;
   padding: 0 1vw;
   letter-spacing: 0.05em;
   background: var(--glass);
@@ -1715,5 +1716,151 @@ dialog button:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   #hud #intro7 strong {
     animation: none;
+  }
+}
+
+/* The operator is rendered on the foreground canvas at the configured
+   pixel ratio, so only the scenery is softened in the workshop. */
+#fieldFilm {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
+body[data-film] #fieldFilm {
+  opacity: 1;
+}
+#fieldFilm video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 53%;
+}
+#fieldFilm::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 45% 46%, transparent 26%, #03102168 96%),
+    linear-gradient(#09142133, transparent 36%, #0814224a);
+}
+/* Stop foreground road barriers and parked vehicles intersecting the
+   operator's feet when the cinematic is cropped to a tall screen. */
+body[data-film="mill-creek"]:not([aria-busy]) #fieldFilm:not(.studio)::after {
+  background:
+    radial-gradient(ellipse at 45% 46%, transparent 28%, #03102165 96%),
+    linear-gradient(
+      0deg,
+      #071019 3%,
+      #17202aeb 19%,
+      #27303b77 28%,
+      transparent 44%
+    );
+}
+@media (max-aspect-ratio: 4/5) {
+  body[data-film]:not([aria-busy]) #fieldFilm:not(.studio)::after {
+    background:
+      radial-gradient(ellipse at 44% 43%, transparent 30%, #03102168 96%),
+      linear-gradient(
+        0deg,
+        #071019 9%,
+        #152330f2 28%,
+        #1c3042a0 37%,
+        transparent 53%
+      );
+  }
+}
+#fieldFilm.studio video {
+  transform: scale(1.05);
+  filter: blur(5px) brightness(0.64) saturate(0.7);
+}
+#fieldFilm.studio::after {
+  background: radial-gradient(ellipse at 50% 45%, #9baec631, #08121bba 78%);
+}
+body[data-film] #boot {
+  background: transparent;
+}
+body[aria-busy][data-film] :is(#home, #screen) {
+  visibility: hidden;
+}
+body[data-film] #boot .dropScene {
+  animation: none;
+  background: linear-gradient(
+    80deg,
+    #03131bd9 1%,
+    #07172265 40%,
+    transparent 73%
+  );
+}
+body[data-film] :is(#sparks, #dropDust) {
+  display: none;
+}
+#studioTurn {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: none;
+}
+#home :is(#studioTurn, #rotate):active {
+  cursor: grabbing;
+}
+#home :is(#studioTurn, #rotate):focus-visible {
+  outline: 2px solid var(--ice);
+  outline-offset: -3px;
+}
+#home .right button {
+  width: clamp(37px, 6.2vh, 56px);
+  height: clamp(37px, 6.2vh, 56px);
+  background-color: #05111d9e;
+}
+#home #kitTag #active {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#home #zoom :is(#out7, #in7) {
+  min-width: clamp(35px, 5.6vh, 50px);
+  padding-inline: 0;
+}
+#home #zoom button {
+  min-height: clamp(30px, 5.6vh, 50px);
+}
+#home :is(#fieldSelect, nav button, .playTypes button) {
+  text-shadow: 0 1px 4px #07111f;
+}
+#home
+  :is(
+    #fieldSelect,
+    nav button,
+    .playTypes button,
+    .right button,
+    #zoom button
+  ):active {
+  background-color: #364b5c;
+  border-color: var(--y);
+}
+@media (max-aspect-ratio: 4/5) {
+  #home .right button {
+    width: clamp(36px, 10.7vw, 44px);
+    height: clamp(36px, 10.7vw, 44px);
+    font-size: 16px;
+  }
+  #home .right {
+    gap: 1vw;
+  }
+  #home #profile,
+  #home #kitTag {
+    top: 9.4%;
+    --h: clamp(42px, 5.5vh, 52px);
+    height: var(--h);
+  }
+  #home #zoom button {
+    min-height: clamp(29px, 4.4vh, 42px);
+  }
+  #fieldFilm video {
+    object-position: 48% center;
   }
 }

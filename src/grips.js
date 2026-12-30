@@ -72,6 +72,8 @@ export function sockets(root, key, asset, k) {
   const [right, left, h, mag, weight, rake, trigger] = fits[key];
   const afg = root.getObjectByName("Norko");
   const guard = V(...left);
+  const rise = asset.seat?.rise ?? 1;
+  guard.y *= rise;
   guard.z += k.barrel === 2 ? 0.025 : k.barrel === 1 ? -0.012 : 0;
   const fore = afg
     ? afg.position
@@ -94,10 +96,14 @@ export function sockets(root, key, asset, k) {
     root.worldToLocal(magazine.localToWorld(magPoint));
   }
   const points = {
-    RightHandGrip: V(...right),
+    RightHandGrip: V(...right).multiply(V(1, right[1] > 0 ? rise : 1, 1)),
     LeftHandGrip: fore.clone(),
-    ShoulderStock: V(0, h, asset.box.max.z - 0.012 + (k.stockType ? 0.009 : 0)),
-    TriggerPoint: V(...trigger),
+    ShoulderStock: V(
+      0,
+      asset.seat ? h * 1.06 : h,
+      asset.box.max.z - 0.012 + (k.stockType ? 0.009 : 0),
+    ),
+    TriggerPoint: V(...trigger).multiply(V(1, rise, 1)),
     SightAlignment: root.userData.sight?.clone() || asset.rail.clone(),
     MagazineSocket: magPoint,
     MuzzleSocket: root.userData.muzzle?.clone() || asset.muzzle.clone(),

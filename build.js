@@ -38,6 +38,8 @@ for (let i = 0; i < 9; i++)
       fs.readFileSync("src/" + i + ".jpg").toString("base64"),
     );
 fs.mkdirSync("dist", { recursive: true });
+if (fs.existsSync("docs/scenes"))
+  fs.cpSync("docs/scenes", "dist/scenes", { recursive: true });
 fs.writeFileSync("dist/Tacticals.html", html);
 const libs = [
   "three",
