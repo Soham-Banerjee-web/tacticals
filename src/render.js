@@ -1,8 +1,9 @@
+import { daylight } from "./daylight.js";
 import { carry, hinge } from "./grips.js";
 import { collapse } from "./collapse.js";
 import { Traces } from "./debris.js";
 import { impact, anatomy, restore, animateBody } from "./motion.js";
-import { animateReload } from "./reload.js";
+import { animateReload, animateHands } from "./reload.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { Arsenal, Crowd, gunKey, operatorKey, equipped } from "./assets.js";
 import * as T from "three";
@@ -237,6 +238,7 @@ export class View {
     this.world?.s.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
     });
+    this.daylight?.dispose();
     this.world?.dispose();
     this.inspect = 0;
     this.handMotion = null;
@@ -244,6 +246,7 @@ export class View {
     this.world = scenery(id, this.r, this.lite);
     const s = this.world.s;
     tune(s, this.r, this.config.quality);
+    this.daylight = daylight(this);
     this.rig = soldier();
     this.shots = [];
     this.collapses = [];
@@ -593,41 +596,7 @@ export class View {
       o.lookAt(b);
       this.fxAdd(o, 0.047);
       this.traces.puff(a, 0.19);
-      if (e.wall) {
-        const hit = sim.m.boxes.find(
-          (o) =>
-            Math.abs(o.x - b.x) < o.w * 0.5 + 0.012 &&
-            Math.abs(o.z - b.z) < o.d * 0.5 + 0.012 &&
-            b.y >= o.base - 0.01 &&
-            b.y < o.base + o.h + 0.01,
-        );
-        const wood =
-          ["pine", "logpile", "hut", "boat"].includes(hit?.kind) ||
-          hit?.key === "crate";
-        const metal =
-          ["prop", "truck", "wreck", "power", "cargo"].includes(hit?.kind) &&
-          !wood;
-        const water = sim.m.id === 2 && b.y <= 0.02 && Math.abs(b.x) < 4;
-        const glass =
-          hit?.kind === "lab" && hit.d > hit.w && b.y > 1.23 && b.y < 2.4;
-        this.particle(
-          b,
-          water
-            ? 0x8bddfa
-            : glass
-              ? 0xc1efff
-              : metal
-                ? 0xffb432
-                : wood
-                  ? 0xb18859
-                  : 0xad9d89,
-          metal ? 12 : 8,
-          metal ? 6 : 3,
-          0.022,
-          water ? 2.2 : 1,
-        );
-        if (!metal && !glass) this.traces.puff(b, water ? 0.64 : 0.42);
-      }
+      if (e.wall) this.traces.surface(e);
     } else if (e.type === "hit") {
       const hit = impact(p, q, e, sim.t),
         a = this.crowd.actors[q.id];
@@ -1125,6 +1094,9 @@ export class View {
     g.rotation.y += (1.04 - 0.13 * weight) * inspect - 0.33 * draw;
     g.rotation.z += inspect * Math.cos(this.inspect * 3) * 0.52 + 0.68 * draw;
     g.rotation.x += 0.22 * inspect - 0.48 * draw;
+    g.position.y -= 0.16 * (p.vault || 0);
+    g.rotation.x -= 0.32 * (p.vault || 0);
+    animateHands(g, p, t, dt, this.kick, inspect, draw, drift);
     align(g, gunKey(p.k), p.k.optic, ads, this.kick);
     if (scoped) return;
     for (const arm of g.children) {

@@ -1,4 +1,6 @@
-# Tacticals 8.0
+# Tacticals
+
+[Play Mill Creek](https://soham-banerjee-web.github.io/tacticals/?map=4) · [Mill Creek release notes and measurements](Mill-Creek.md) · [Before and after](results/mill-comparison.jpg)
 
 [Movement and objectives development build](Field-update.md)
 
@@ -8,7 +10,7 @@
 
 ## Field update
 
-Six maps are available. Pine Ridge Airfield, Mill Creek, Arctic Station, Lakewatch, Neon Exchange and Ash Quarter retain their existing IDs 3–8. A retired selection opens Pine Ridge. Legacy layouts remain in the source for regression tests and historical match records.
+Six maps are available. Pine Ridge Airfield, Mill Creek, Arctic Station, Lakewatch, Neon Exchange and Ash Quarter retain their existing IDs 3–8. New profiles and retired selections open Mill Creek. Legacy layouts remain in the source for regression tests and historical match records.
 
 - Select **Gunsmith → LMG → M249** or keep the MK-62. The M249 carries 80 rounds and uses a separately animated belt, magazine, bolt and cover.
 - Enable **Muzzle** and scroll to **Muzzle device** for Ported, Compact or Suppressor. The suppressor lowers sound and bot hearing distance, with a shorter effective range and slower ADS. Rubber and stippled rear grips trade movement or recoil for stability or faster aim. Rear grips use the existing grip mesh.
@@ -34,7 +36,7 @@ Six maps are available. Pine Ridge Airfield, Mill Creek, Arctic Station, Lakewat
 2. **Gunsmith** compares the selected build with the base weapon. Hover a part to compare with the equipped build, or tap to change the draft. Scroll through the options. Each weapon can take five upgrades. Speed, recoil, spread, handling, damage falloff and reload timing use the simulation formulas. Accuracy is a spread index, not a predicted hit rate. The stock, barrel, laser and weapon perk choices tune gameplay without separate replacement meshes.
 3. **Arsenal** changes finishes. Dark Matter responds to shots and streaks. **Operators** previews the three existing characters. **Test in range** starts an unranked trial on the selected map. **Equip loadout** saves your changes in this browser.
 4. **Rules** sets the score, clock, bot count or team size. **Instant Play** opens a solo flyover countdown. Press **Q** or the swap icon to switch. Switching cancels a reload. Each slot keeps its ammunition until respawn. Select your level to review recent completed matches and weapon eliminations. XP and builds are local to this origin and browser profile.
-5. **Friends** opens private play. Refresh every client to version 8 before joining. The invite URL contains the room code, so only share it with invited players.
+5. **Friends** opens private play. Refresh every client to the current build before joining. The invite URL contains the room code, so only share it with invited players.
 
 [Operator preview](results/operator.jpg) · [7.0 test log](results/command-tests.txt)
 

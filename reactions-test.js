@@ -97,7 +97,7 @@ try {
         "mist and splatter",
       );
       const head = rig.head.getWorldPosition(rig.head.position.clone());
-      harm("head", 55, 0.04, 1.59);
+      harm("head", r.hp, 0.04, 1.59);
       const body = v.collapses[0];
       check(
         body.points[2].bone === rig.head &&

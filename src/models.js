@@ -1,3 +1,4 @@
+import { celestial } from "./finish.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -158,14 +159,15 @@ export function coating(i) {
     }
     grit(c, n);
   });
-  return (paint[i] = new T.MeshStandardMaterial({
+  const surface = new T.MeshStandardMaterial({
     map,
     vertexColors: true,
     roughness: i === 3 ? 0.22 : i === 0 ? 0.57 : 0.48,
     metalness: i === 3 ? 0.81 : 0.38,
     emissiveMap: i === 4 ? map : null,
     emissive: i === 4 ? 0x9944cc : 0,
-  }));
+  });
+  return (paint[i] = i === 4 ? celestial(surface) : surface);
 }
 export function buildWeaponModel(k, hands = false) {
   let g = G(),
@@ -718,20 +720,180 @@ export function glovedHand(b, x, y, z, s) {
     8,
   );
 }
+const twill = tex(256, (ctx, n) => {
+  ctx.fillStyle = "#8080ff";
+  ctx.fillRect(0, 0, n, n);
+  for (let i = 0; i < n; i += 4)
+    for (let j = 0; j < n; j += 4) {
+      const even = (i + j) % 8 === 0;
+      ctx.fillStyle = even ? "#9766f8" : "#668ff8";
+      ctx.fillRect(i, j, even ? 4 : 2, even ? 2 : 4);
+    }
+});
+twill.colorSpace = T.NoColorSpace;
+twill.repeat.set(5, 8);
 const sleeveMaterials = [0xfff5de, 0xa0abb8, 0x788599].map(
   (color) =>
     new T.MeshStandardMaterial({
       color,
       map: textile,
+      normalMap: twill,
+      normalScale: new T.Vector2(0.34, 0.34),
       roughness: 0.9,
       vertexColors: true,
     }),
 );
+// A hand has a palm, four three-link fingers, two thumb links and a wrist.
+// Positions here are in the local weapon frame, with muzzle down -Z.
+function articulatedGlove(b, x, y, z, side, upright) {
+  const support = side < 0;
+  const root = new T.Bone();
+  root.name = "Palm";
+  const bones = [root],
+    locations = [V()],
+    owners = [];
+  function bone(name, p, parent = 0) {
+    const joint = new T.Bone();
+    joint.name = name;
+    joint.position.subVectors(p, locations[parent]);
+    bones[parent].add(joint);
+    bones.push(joint);
+    locations.push(p);
+    return bones.length - 1;
+  }
+  function own(index) {
+    while (owners.length < b.a.length) owners.push(index);
+  }
+  const dir = V(0, 1, 0);
+  function link(a, c, r, col) {
+    const q = new T.Quaternion().setFromUnitVectors(
+      dir,
+      c.clone().sub(a).normalize(),
+    );
+    const center = a.clone().lerp(c, 0.5);
+    b.put(
+      new T.CapsuleGeometry(r, a.distanceTo(c), 3, 9).applyQuaternion(q),
+      col,
+      center.x,
+      center.y,
+      center.z,
+    );
+  }
+  const wrist = V(x, y - 0.018, z + 0.046);
+  const rail = support && !upright;
+  const rear = V(x, y - 0.01, z + 0.022),
+    front = V(x, y - 0.008, z - 0.023);
+  b.ball(carbon, x, y - 0.009, z, 0.025, 0.046, 0.067);
+  link(rear, front, 0.032, carbon);
+  b.box(
+    blackout,
+    x + 0.026 * side,
+    y - 0.008,
+    z,
+    0.012,
+    0.063,
+    0.079,
+    0,
+    0,
+    0,
+    0.006,
+  );
+  for (let i = 0; i < 3; i++)
+    b.box(
+      i === 0 ? web : carbon,
+      x + 0.033 * side,
+      y - 0.008,
+      z - 0.022 + i * 0.021,
+      0.005,
+      0.049,
+      0.017,
+      0,
+      0,
+      0,
+      0.002,
+    );
+  own(0);
+
+  const paths = [];
+  for (let j = 0; j < 4; j++) {
+    const small = j === 3 ? 0.84 : 1;
+    const h = y + 0.025 - j * 0.02;
+    const d = z - 0.032 + 0.021 * j;
+    const points = rail
+      ? [
+          V(x + 0.002, y - 0.024, d),
+          V(-0.03, y - 0.044, d),
+          V(0.004, y - 0.044, d),
+          V(0.024 * small, y - 0.025, d),
+        ]
+      : [
+          V(x, h, z - 0.021),
+          V(side * 0.031, h, z - 0.042),
+          V(side * 0.007, h, z - 0.047),
+          V(-side * 0.014 * small, h, z - 0.026),
+        ];
+    if (!support && j === 0) {
+      points[1].x = 0.023;
+      points[1].z = z - 0.049;
+      points[2].z = z - 0.054;
+      points[3].x = -0.002;
+      points[3].z = z - 0.043;
+    }
+    paths.push(points);
+    bone("Finger" + (j + 1), points[0]);
+  }
+  const thumbRoot = V(x, y + 0.012, z + 0.024);
+  const thumbMid = rail
+    ? V(x + 0.008, y + 0.028, z - 0.019)
+    : V(0.005 * side, y + 0.012, z + 0.036);
+  const thumbEnd = rail
+    ? V(x + 0.018, y + 0.027, z - 0.049)
+    : V(-0.019 * side, y + 0.012, z + 0.008);
+  const thumb = bone("Thumb", thumbRoot);
+  const sleeve = bone("Wrist", wrist);
+  for (let j = 0; j < 4; j++) {
+    const a = paths[j];
+    let parent = j + 1;
+    for (let i = 0; i < 3; i++) {
+      if (i > 0)
+        parent = bone(
+          "Finger" + (j + 1) + (i === 1 ? "Middle" : "Tip"),
+          a[i],
+          parent,
+        );
+      const r = (j === 3 ? 0.009 : 0.0105) - 0.0007 * i;
+      link(a[i], a[i + 1], r, i === 1 ? carbon : blackout);
+      if (!i)
+        b.ball(
+          0x494c49,
+          a[0].x + side * 0.006,
+          a[0].y,
+          a[0].z,
+          r * 1.19,
+          r * 1.04,
+          r * 1.2,
+        );
+      own(parent);
+    }
+  }
+  link(thumbRoot, thumbMid, 0.014, carbon);
+  own(thumb);
+  link(thumbMid, thumbEnd, 0.012, blackout);
+  own(bone("ThumbTip", thumbMid, thumb));
+  b.hand = { bones, owners, sleeve, rail };
+}
 export function addArms(g, grip, reach, operator = 0) {
   for (const side of [-1, 1]) {
     const b = new KitBatch();
-    sleeves(b, grip, reach, side, g.grips?.nodes.LeftHandGrip.position);
-    // The four digit pairs are authored immediately after the palm in glovedHand.
+    sleeves(
+      b,
+      grip,
+      reach,
+      side,
+      g.grips?.nodes.LeftHandGrip.position,
+      g.grips?.afg,
+    );
+    const { bones, owners, sleeve, rail } = b.hand;
     const counts = b.a.map((part) => part.attributes.position.count);
     const merged = b.finish(g, false);
     merged.removeFromParent();
@@ -740,50 +902,33 @@ export function addArms(g, grip, reach, operator = 0) {
         geo,
         sleeveMaterials[operator] || sleeveMaterials[0],
       );
-    const root = new T.Bone(),
-      bones = [root],
-      p = geo.attributes.position;
+    const p = geo.attributes.position;
     const indices = new Uint16Array(p.count * 4),
       weights = new Float32Array(p.count * 4);
     let start = 0;
     counts.forEach((n, i) => {
-      const finger =
-        i >= 12 ? 6 : i === 11 ? 5 : i >= 1 && i <= 8 ? Math.ceil(i / 2) : 0;
-      if (finger > bones.length - 1) {
-        const joint = new T.Bone(),
-          knuckle = start + n;
-        joint.name =
-          finger === 6 ? "Wrist" : finger === 5 ? "Thumb" : "Finger" + finger;
-        if (finger === 5) {
-          joint.position.copy(b.wrist);
-          joint.position.y += 0.044;
-        } else if (finger === 6) {
-          joint.position.copy(b.wrist);
-          hand.sleeve = {
-            joint,
-            side,
-            axis: b.elbow.clone().sub(b.wrist).normalize(),
-          };
-        } else joint.position.fromBufferAttribute(p, knuckle);
-        root.add(joint);
-        bones.push(joint);
-      }
       for (let j = start; j < start + n; j++) {
-        indices[j * 4] = finger;
+        indices[j * 4] = owners[i] ?? sleeve;
         weights[j * 4] = 1;
       }
       start += n;
     });
     geo.setAttribute("skinIndex", new T.Uint16BufferAttribute(indices, 4));
     geo.setAttribute("skinWeight", new T.Float32BufferAttribute(weights, 4));
-    hand.add(root);
+    hand.sleeve = {
+      joint: bones[sleeve],
+      side,
+      axis: b.elbow.clone().sub(b.wrist).normalize(),
+      rail,
+    };
+    hand.add(bones[0], bones[sleeve]);
     hand.bind(new T.Skeleton(bones));
     hand.frustumCulled = false;
     hand.name = side < 0 ? "SupportArm" : "TriggerArm";
     g.add(hand);
   }
 }
-function sleeves(b, grip, reach, side, support) {
+function sleeves(b, grip, reach, side, support, upright) {
   for (const s of side ? [side] : [-1, 1]) {
     const left = s < 0,
       z = left ? (reach ?? -0.247) : (grip?.z ?? 0.098),
@@ -791,7 +936,8 @@ function sleeves(b, grip, reach, side, support) {
       y = left
         ? (support?.y ?? (grip?.y === 0 ? 0.02 : -0.055))
         : (grip?.y ?? -0.144);
-    glovedHand(b, x, y, z, -s);
+    if (side) articulatedGlove(b, x, y, z, s, upright);
+    else glovedHand(b, x, y, z, -s);
     const start = V(x, y - 0.018, z + 0.046),
       end = V(s * (left ? 0.228 : 0.218), left ? -0.255 : -0.307, z + 0.43);
     b.wrist = start;

@@ -20,9 +20,10 @@ try {
     const errors = [],
       status = [];
     p.on("pageerror", (e) => errors.push(String(e)));
-    await p.addInitScript(
-      () => (window.requestAnimationFrame = (f) => (window.raf = f)),
-    );
+    await p.addInitScript(() => {
+      window.requestAnimationFrame = (f) => (window.raf = f);
+      localStorage.fieldGraphics = JSON.stringify({ scale: 40, quality: 0 });
+    });
     if (mode !== "local")
       await p.route("**/assets/*.{hdr,glb}", (r) =>
         r.fulfill({ status: 200, body: "corrupt optional file" }),
@@ -218,20 +219,40 @@ try {
         }
         const part = (name) => v.held.getObjectByName(name);
         me.ads = 0;
-        for (const [index, time] of [1.75, 1.32, 2.2, 3.3, 1.75].entries()) {
-          const w = index % 4;
+        for (const [index, time] of [
+          1.75, 1.32, 2.2, 3.3, 1.75, 3.85,
+        ].entries()) {
+          const w = index === 5 ? 3 : index % 4;
+          me.k.minimi = +(index === 5);
           me.k.sak = +(index === 4);
           me.k.w = w;
           draw();
-          const y = part("Magazine").position.y,
+          const magY = () => {
+            const obj = part("Magazine");
+            obj.updateMatrix();
+            if (!obj.geometry) return obj.position.y;
+            obj.geometry.computeBoundingBox();
+            return obj.geometry.boundingBox
+              .getCenter(obj.position.clone())
+              .applyMatrix4(obj.matrix).y;
+          };
+          const y = magY(),
             z = part("Bolt").position.z;
           me.ammo = 0;
           me.reload = time * 0.56;
           draw();
           check(
-            part("Magazine").position.y < y - 0.2 &&
-              part("SupportArm").position.y < -0.2,
-            "magazine draw",
+            Math.abs(
+              y - magY() - [0.236, 0.223, 0.185, 0.218, 0.211, 0.203][index],
+            ) < 0.004 &&
+              part("SupportArm").position.y < -0.14 &&
+              v.held.reloadPose.grab > 0.95,
+            "magazine draw " +
+              index +
+              " " +
+              (y - magY()) +
+              " " +
+              part("SupportArm").position.y,
           );
           if (w === 3)
             check(
@@ -240,7 +261,14 @@ try {
             );
           me.reload = time * 0.2;
           draw();
-          check(part("Bolt").position.z > z + 0.05, "bolt cycle");
+          check(
+            Math.abs(
+              part("Bolt").position.z -
+                z -
+                [0.061, 0.03, 0.071, 0.056, 0.056, 0.052][index],
+            ) < 0.002,
+            "bolt cycle " + index,
+          );
           if (w < 2) {
             me.ammo = 3;
             draw();
@@ -252,7 +280,7 @@ try {
           me.reload = 0;
           draw();
           check(
-            Math.abs(part("Magazine").position.y - y) < 0.001 &&
+            Math.abs(magY() - y) < 0.001 &&
               Math.abs(part("Bolt").position.z - z) < 0.001,
             "reload reset",
           );

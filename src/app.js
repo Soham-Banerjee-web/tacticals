@@ -1,3 +1,13 @@
+import { radio } from "./announcer.js";
+import { combatAudio } from "./audio.js";
+import {
+  alertHit,
+  damageArc,
+  showMedal,
+  instruments,
+  radar,
+  clearEffects,
+} from "./combat-hud.js";
 import { align, alignmentError } from "./alignment.js";
 import { buttonIcon, actionsList, glyph } from "./controls.js";
 import { loadAndNormalizeModel, mapAnimations } from "./assets.js";
@@ -74,7 +84,7 @@ click("fullscreen", async () => {
 });
 let settings = { mode: "ffa", difficulty: 1 };
 let k = kit(),
-  map = 3;
+  map = 4;
 try {
   let saved = JSON.parse(localStorage.tacticals);
   if (saved) {
@@ -817,6 +827,7 @@ function playFrame(dt) {
   $("cross").classList.toggle("aim", actor.ads > 0.6);
 }
 function leave() {
+  radio.stop();
   skipReplay();
   if (layout.editing) layout.close();
   closeRoom();
@@ -847,6 +858,7 @@ function begin(n, hostKit, guestKit, who = 0, names = [], rules = settings) {
   reset();
   events = [];
   feed = [];
+  clearEffects();
   net = acc = flash = hurt = msgTime = hudTime = 0;
   view.load(n, true);
   view.kickVelocity = view.kick = view.shake = 0;
@@ -997,6 +1009,7 @@ function board() {
     return;
   }
   paused = true;
+  radio.stop();
   reset();
   const v = room?.voice;
   dialog(
@@ -1037,6 +1050,7 @@ click("score", board);
 function pause() {
   if (!sim || mode !== "play" || paused) return;
   paused = true;
+  radio.stop();
   reset();
   dialog(
     room ? "Match live" : "Paused",
@@ -1051,6 +1065,7 @@ function pause() {
 }
 click("pause", pause);
 function end() {
+  radio.end(sim, id);
   skipReplay();
   if (layout.editing) layout.close();
   room?.voice?.close();
@@ -1522,6 +1537,7 @@ function connect(host, code, name, limit = 4) {
         const p = sim.players[i];
         if (!p.slots) p.k.w = [0, 1, 2, 3].includes(row[0]) ? row[0] : 0;
         snapshotFields.forEach((f, j) => (p[f] = Number(row[j + 1]) || 0));
+        p.vault = clamp(Number(msg.vaults?.[i]) || 0, 0, 255) / 255;
         if (msg.over) {
           p.byWeapon = {};
           for (const gun of [...weapons.map((w) => w.name), "M249", "SAK-21"]) {
@@ -1790,7 +1806,10 @@ function release(e) {
   if (stickId === n) {
     stickId = null;
     stick = { x: 0, y: 0 };
-    $("stick").firstChild.style.transform = "";
+    const stickEl = $("stick");
+    stickEl.classList.remove("moving");
+    stickEl.firstChild.style.transform = "";
+    if (a.origin) [stickEl.style.left, stickEl.style.top] = a.origin;
   }
   if (fireId === n) fireId = null;
   if (aimId === n) aimId = null;
@@ -1817,6 +1836,23 @@ function steer(e) {
 $("screen").onpointerdown = (e) => {
   if (mode !== "play" || paused) return;
   if (e.pointerType !== "mouse") {
+    const el = $("stick"),
+      box = el.getBoundingClientRect();
+    const center = box.left + box.width / 2;
+    if (
+      stickId === null &&
+      e.clientY > innerHeight * 0.36 &&
+      Math.abs(center - e.clientX) < innerWidth * 0.175 &&
+      grab(e, "move", el)
+    ) {
+      stickId = e.pointerId;
+      touches.get(stickId).origin = [el.style.left, el.style.top];
+      el.style.left = e.clientX + "px";
+      el.style.top = e.clientY + "px";
+      el.classList.add("moving");
+      steer(e);
+      return;
+    }
     if (aimId === null && grab(e, "look", $("screen"))) aimId = e.pointerId;
     return;
   }
@@ -1882,10 +1918,27 @@ for (const [label, code] of actionsList) {
 $("stick").onpointerdown = (e) => {
   if (stickId === null && grab(e, "move", $("stick"))) {
     stickId = e.pointerId;
+    $("stick").classList.add("moving");
     steer(e);
   }
 };
 const layout = layoutController();
+for (const group of [$("ammo"), $("bars")]) {
+  group.onpointerdown = (e) => {
+    const b = e.target.closest("button[data-action]");
+    if (
+      !b ||
+      b.disabled ||
+      mode !== "play" ||
+      paused ||
+      layout.editing ||
+      replay.clip
+    )
+      return;
+    e.preventDefault();
+    edge[b.dataset.action] = true;
+  };
+}
 let gyro = false;
 $("gyroBtn").onclick = async () => {
   const b = $("gyroBtn");
@@ -1927,13 +1980,18 @@ function input() {
   };
 }
 function feedback(e) {
+  radio.event(e, sim, id);
   let p = sim.players[e.id],
     self = e.id === id;
   if (!replay.clip) view.event(e, sim, id);
   if (e.type === "hit") {
-    if (e.victim === id) hurt = 0.82;
+    if (e.victim === id) {
+      hurt = 0.82;
+      alertHit(sim.players[id], p);
+    }
     if (self && e.victim !== id) {
       flash = 0.16;
+      alertHit(null, null, e.why === "head");
       msgTime = 0.58;
       txt("message", e.why + "   +" + e.amount);
       sound("hit");
@@ -1947,6 +2005,7 @@ function feedback(e) {
     });
     if (self && q !== p) {
       msgTime = 1.4;
+      showMedal(e, sim, p);
       txt("message", "+100   " + q.name + " eliminated");
       sound("award", 0.72);
     }
@@ -1957,26 +2016,7 @@ function feedback(e) {
     void b.offsetWidth;
     b.style.animation = "award 2.2s both";
     sound(e.type);
-  } else if (
-    self ||
-    ["shot", "boom", "ignite", "step", "land"].includes(e.type)
-  ) {
-    const ear = sim.players[id],
-      at = e.o || e.pos || p,
-      dx = at.x - ear.x,
-      dz = at.z - ear.z;
-    const pan = self
-      ? 0
-      : (dx * Math.cos(ear.yaw) + dz * Math.sin(ear.yaw)) /
-        Math.max(0.5, Math.hypot(dx, dz));
-    sound(
-      e.type === "step" && sim.m.id === 3 ? "litter" : e.type,
-      (e.type === "shot" && p.k.mods[0] && p.k.brake === 2 ? 0.4 : 1) *
-        (self ? 1 : Math.min(0.7, 4 / Math.max(1, dist(at, ear)))),
-      pan * 0.92,
-      p.k.w === 3 && p.k.minimi ? 4 : p.k.w,
-    );
-  }
+  } else combatAudio(e, sim, id);
 }
 function compass(p, m) {
   const ctx = $("heading").getContext("2d"),
@@ -2051,21 +2091,24 @@ function compass(p, m) {
           .join("   "),
     );
   } else txt("zone", maps[m.id] + (zone ? "  /  " + zone : ""));
+  return zone || maps[m.id];
 }
 function hud(dt) {
   const p = sim.players[id],
     m = sim.m;
-  compass(p, m);
+  const district = compass(p, m);
   flash = Math.max(0, flash - dt);
   hurt = Math.max(0, hurt - dt * 1.7);
   msgTime -= dt;
   $("mark").style.opacity = flash * 9;
   $("hurt").style.opacity = hurt;
+  damageArc(p.yaw, hurt);
   $("cross").classList.toggle("aim", p.ads > 0.6);
   if (msgTime <= 0) txt("message", "");
   if ((hudTime -= dt) > 0) return;
   hudTime = 0.065;
   acoustics(sim.m, p);
+  radio.update(sim, id, view.config.announcer && !paused);
   if (room && paused) refreshBoard();
   if (sim.teams && !touch) {
     const squad = $("squad");
@@ -2087,24 +2130,7 @@ function hud(dt) {
       }
   } else if ($("squad").childElementCount) $("squad").replaceChildren();
   const s = Math.max(0, Math.ceil(sim.duration - sim.t));
-  txt(
-    "score",
-    (sim.teams
-      ? "Blue " +
-        sim.score[0] +
-        " — " +
-        sim.score[1] +
-        " Red / " +
-        sim.limit +
-        " • "
-      : p.kills + " / " + sim.limit + " • ") +
-      Math.floor(s / 60) +
-      ":" +
-      String(s % 60).padStart(2, "0") +
-      "     •     " +
-      p.deaths +
-      " D",
-  );
+  instruments(sim, p, s);
   txt("dead", p.hp ? "" : "Redeploying in " + Math.ceil(p.respawn));
   $("progress").classList.toggle("loading", !!p.reload);
   $("progress").style.setProperty(
@@ -2125,39 +2151,15 @@ function hud(dt) {
             ? "Q   Switch weapon"
             : "",
   );
-  $("status").innerHTML =
-    "+ " +
-    Math.ceil(p.hp) +
-    " HP &nbsp; / &nbsp; " +
-    (p.slide
-      ? "Slide"
-      : p.sprinting
-        ? "Sprint"
-        : ["Stand", "Crouch", "Prone"][p.pose]) +
-    '<i style="width:' +
-    (100 * p.hp) / sim.maxHP +
-    '%"></i><small>Stamina ' +
-    Math.ceil(p.stamina) +
-    '%</small><div class="stam"><i style="width:' +
-    p.stamina +
-    '%"></i></div>';
-  $("ammo").innerHTML =
-    "<small>" +
-    weaponLabel(p.k) +
-    "</small><br><strong>" +
-    p.ammo +
-    "</strong> / " +
-    p.stock +
-    "<br>G &nbsp; " +
-    (p.k.gren ? "Thermite" : "Frag") +
-    " × " +
-    p.grenades;
-  $("bars").innerHTML =
-    (p.uav ? "UAV " + Math.ceil(p.uav) + "s<br>" : "") +
-    (p.air ? "[4] Precision airstrike<br>" : "") +
-    (p.drone ? "[5] Drone strike<br>" : "") +
-    "Streak  " +
-    p.streak;
+  $("tKeyR").style.setProperty(
+    "--arc",
+    100 * (1 - p.reload / tuneWeapon(p.k).reload) + "%",
+  );
+  $("tKeyG").classList.toggle("active", p.cook > 0);
+  $("tKeyG").style.setProperty(
+    "--arc",
+    Math.min(100, (100 * p.cook) / 3.5) + "%",
+  );
   if (touch) {
     show("tDigit4", p.air);
     show("tDigit5", p.drone);
@@ -2172,64 +2174,9 @@ function hud(dt) {
     $("tKeyZ").classList.toggle("active", p.pose === 2);
   }
   feed = feed.filter((f) => f.t > now).slice(0, 4);
-  $("feed").innerText = feed.map((f) => f.line).join("\n");
-  const c = $("radar").getContext("2d"),
-    scale = 102 / Math.hypot(m.X, m.Z);
-  c.fillStyle = "#0d171cdf";
-  c.clearRect(0, 0, 220, 220);
-  c.fillRect(0, 0, 220, 220);
-  c.save();
-  c.translate(110, 110);
-  c.fillStyle = "#91a09b7a";
-  if (m.id === 2) {
-    c.fillStyle = "#1c6375";
-    c.fillRect(-4 * scale, -110, 8 * scale, 220);
-    c.fillStyle = "#91a09b7a";
-  }
-  for (let a of m.boxes)
-    c.fillRect(
-      (a.x - a.w / 2) * scale,
-      (a.z - a.d / 2) * scale,
-      a.w * scale,
-      a.d * scale,
-    );
-  for (const a of sim.sites || [])
-    if (a.active) {
-      c.save();
-      c.translate(a.x * scale, a.z * scale);
-      c.fillStyle = a.contested
-        ? "#ffbe31"
-        : a.owner === p.team
-          ? "#59ffec"
-          : a.owner === -1
-            ? "#fff"
-            : "#ff604c";
-      c.beginPath();
-      c.arc(0, 0, 12, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = "#111820";
-      c.textAlign = "center";
-      c.font = "bold 17px sans-serif";
-      c.fillText(a.name, 0, 6);
-      c.restore();
-    }
-  for (let q of sim.players)
-    if (q !== p && q.hp && (p.uav || q.action || sim.allies(p, q))) {
-      c.fillStyle = sim.allies(p, q) ? "#59ffec" : "#ff4c31";
-      c.beginPath();
-      c.arc(q.x * scale, q.z * scale, 5, 0, 7);
-      c.fill();
-    }
-  c.translate(p.x * scale, p.z * scale);
-  c.rotate(p.yaw);
-  c.fillStyle = "#ffbe31";
-  c.beginPath();
-  c.moveTo(0, -10);
-  c.lineTo(7, 7);
-  c.lineTo(0, 4);
-  c.lineTo(-7, 7);
-  c.fill();
-  c.restore();
+  const recent = feed.map((f) => f.line).join("\n");
+  if ($("feed").textContent !== recent) $("feed").textContent = recent;
+  radar(sim, p, district);
 }
 function advance(dt) {
   let p = sim.players[id];
@@ -2265,6 +2212,7 @@ function advance(dt) {
         score: sim.score,
         sites: sim.sites,
         players: sim.players.map(packPlayer),
+        vaults: sim.players.map((p) => Math.round(255 * (p.vault || 0))),
         bombs: sim.bombs,
         strikes: sim.strikes,
         t: sim.t,

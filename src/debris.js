@@ -1,6 +1,6 @@
 import * as T from "three";
 import { V, tex } from "./models.js";
-import { cast, ground } from "./sim.js";
+import { cast, ground, floor } from "./sim.js";
 const R = Math.random;
 export function scatter(scene, map, rand) {
   const style = [0x827969, 0x837c77, 0xb69c79, 0x645e4d, 0x585453][map.id];
@@ -72,42 +72,77 @@ export function scatter(scene, map, rand) {
     scene.add(m);
   }
 }
-// Fixed storage and one draw per effect, even during a full-auto burst.
-function bucket(scene, name, geo, material, max) {
+// The pool allocates transforms lazily. Expired entries become free slots
+// and active transforms remain densely packed for one draw per effect.
+function bucket(scene, name, geo, material, max, colored = false) {
   const m = new T.InstancedMesh(geo, material, max);
   m.name = name;
   m.count = 0;
+  m.visible = false;
   m.frustumCulled = false;
   m.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  if (colored) {
+    m.setColorAt(0, new T.Color());
+    m.instanceColor.setUsage(T.DynamicDrawUsage);
+  }
   scene.add(m);
-  const entries = [];
+  const entries = [],
+    free = [];
   return {
     m,
     entries,
-    push(item) {
-      if (entries.length === max) entries.shift();
-      entries.push(item);
+    take(pos, life) {
+      const a =
+        entries.length === max
+          ? entries.shift()
+          : free.pop() || {
+              o: new T.Object3D(),
+              v: V(),
+              color: new T.Color(),
+            };
+      a.life = life;
+      a.o.position.copy(pos);
+      a.o.quaternion.identity();
+      a.o.scale.setScalar(1);
+      a.v.setScalar(0);
+      entries.push(a);
+      return a;
     },
     tick(dt, update) {
       let n = 0;
       for (const a of entries) {
-        if ((a.life -= dt) <= 0) continue;
+        if ((a.life -= dt) <= 0) {
+          free.push(a);
+          continue;
+        }
         update(a, dt);
         a.o.updateMatrix();
         m.setMatrixAt(n, a.o.matrix);
+        if (colored) m.setColorAt(n, a.color);
         entries[n++] = a;
       }
       entries.length = n;
       m.count = n;
       m.visible = n > 0;
-      if (n) {
-        m.instanceMatrix.clearUpdateRanges();
-        m.instanceMatrix.addUpdateRange(0, n * 16);
-        m.instanceMatrix.needsUpdate = true;
-      }
+      if (n)
+        for (const attr of [m.instanceMatrix, m.instanceColor])
+          if (attr) {
+            attr.clearUpdateRanges();
+            attr.addUpdateRange(0, n * attr.itemSize);
+            attr.needsUpdate = true;
+          }
     },
   };
 }
+const surfaceFX = {
+  concrete: [0xa99780, 0.032, 0.55, 7],
+  glass: [0xb2e6ff, 0.049, 1.4, 11],
+  metal: [0xffb34a, 0.078, 1.35, 12],
+  wood: [0xb6814c, 0.061, 1.3, 9],
+  water: [0x8bd4ff, 0.048, 0.65, 13],
+  snow: [0xe2f1ff, 0.035, 0.52, 8],
+  grass: [0x79683e, 0.042, 0.54, 7],
+};
 export class Traces {
   constructor(scene, map, stain) {
     this.map = map;
@@ -167,32 +202,106 @@ export class Traces {
       }),
       64,
     );
+    const mark = tex(64, (c) => {
+      // Deterministic bevel and granular edge. Rotation is per instance.
+      const g = c.createRadialGradient(31, 33, 0, 32, 32, 28);
+      for (const [u, v] of [
+        [0, "#121110"],
+        [0.31, "#201e1b"],
+        [0.36, "#bfb9a7"],
+        [0.57, "#66574880"],
+        [1, "#a6988a00"],
+      ])
+        g.addColorStop(u, v);
+      c.fillStyle = g;
+      c.beginPath();
+      for (let i = 0; i < 48; i++) {
+        const r = 20 + 6 * Math.sin(64 * i),
+          t = (i * Math.PI) / 24;
+        c.lineTo(32 + r * Math.cos(t), 32 + r * Math.sin(t));
+      }
+      c.fill();
+    });
+    this.marks = bucket(
+      scene,
+      "ImpactMarks",
+      new T.PlaneGeometry(1, 1),
+      new T.MeshBasicMaterial({
+        map: mark,
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      }),
+      110,
+    );
+    this.fragments = bucket(
+      scene,
+      "Fragments",
+      new T.OctahedronGeometry(1),
+      new T.MeshBasicMaterial({ toneMapped: false }),
+      160,
+      true,
+    );
+    this.normal = V();
+    this.axis = V(0, 0, 1);
+    this.velocity = V();
+  }
+  surface(e) {
+    const mat = e.material || "concrete",
+      pos = e.pos;
+    const [color, length, ratio, count] = surfaceFX[mat] || surfaceFX.concrete;
+    const n = this.normal.setScalar(0);
+    n[e.axis || "y"] = e.sign || 1;
+    const spark = mat === "metal";
+    if (mat === "grass" && this.map.id === 3) {
+      const x = pos.x,
+        z = pos.z;
+      n.set(
+        floor(this.map, x - 0.1, z) - floor(this.map, x + 0.1, z),
+        0.2,
+        floor(this.map, x, z - 0.1) - floor(this.map, x, z + 0.1),
+      ).normalize();
+    }
+    if (mat !== "water" && mat !== "snow" && mat !== "grass") {
+      const a = this.marks.take(pos, 12);
+      a.o.position.addScaledVector(n, mat === "glass" ? 0.035 : 0.01);
+      a.o.quaternion.setFromUnitVectors(this.axis, n);
+      a.o.rotateZ(R() * Math.PI * 2);
+      a.size = 0.102 + R() * 0.05;
+    }
+    if (!spark && mat !== "glass") this.puff(pos, mat === "water" ? 0.6 : 0.4);
+    for (let i = 0; i < count; i++) {
+      const a = this.fragments.take(pos, (spark ? 0.1 : 0.18) + R() * 0.21);
+      a.o.position.addScaledVector(n, 0.044);
+      a.color
+        .setHex(color)
+        .multiplyScalar(spark ? 1.2 + R() : 0.6 + R() * 0.55);
+      a.spin = (R() - 0.5) * 28;
+      a.streak = spark;
+      a.size = length * (0.45 + R() * 0.75);
+      a.width = (spark ? 0.095 : mat === "wood" ? 0.21 : 0.62) / ratio;
+      a.v.set(R() - 0.5, R() - 0.3, R() - 0.5).multiplyScalar(spark ? 10 : 4);
+      a.v.addScaledVector(n, 1 + R() * 2 - a.v.dot(n));
+    }
   }
   eject(p, origin) {
-    const o = new T.Object3D(),
+    const a = this.brass.take(origin, 2 + R()),
       x = Math.cos(p.yaw),
       z = Math.sin(p.yaw);
-    o.position.copy(origin).addScaledVector(V(x, 0, z), 0.19);
-    o.position.y -= 0.1;
-    this.brass.push({
-      o,
-      v: V(1.8 * x + R() * 0.2, 1.2 + R(), 1.8 * z + R() * 0.2),
-      life: 2 + R(),
-      spin: 15 + R() * 15,
-    });
+    a.o.position.x += x * 0.19;
+    a.o.position.z += z * 0.19;
+    a.o.position.y -= 0.1;
+    a.v.set(1.8 * x + R() * 0.2, 1.2 + R(), 1.8 * z + R() * 0.2);
+    a.spin = 15 + R() * 15;
   }
   hit(pos, d) {
     for (let i = 0; i < 4; i++) {
-      const o = new T.Object3D();
-      o.position.copy(pos);
-      this.mist.push({
-        o,
-        life: 0.22,
-        v: d
-          .clone()
-          .multiplyScalar(i === 0 ? -1 : 1.4)
-          .add(V(R() - 0.5, R() - 0.2, R() - 0.5)),
-      });
+      const a = this.mist.take(pos, 0.22);
+      a.v
+        .set(R() - 0.5, R() - 0.2, R() - 0.5)
+        .addScaledVector(d, i === 0 ? -1 : 1.4);
     }
     // Project onto the nearest surface along the impact, then try below.
     for (const dir of [d, V(0, -1, 0)]) {
@@ -204,8 +313,7 @@ export class Traces {
         h.point.y < -0.05
       )
         continue;
-      const o = new T.Object3D(),
-        normal = V();
+      const normal = this.normal.setScalar(0);
       normal[h.axis] = -Math.sign(dir[h.axis]);
       let size = 0.3 + R() * 0.36;
       if (h.box) {
@@ -223,26 +331,42 @@ export class Traces {
         }
       }
       if (size < 0.05) continue;
+      const a = this.decals.take(h.point, 7),
+        o = a.o;
       o.position.copy(h.point).addScaledVector(normal, 0.006);
       o.quaternion.setFromUnitVectors(V(0, 0, 1), normal);
       o.rotateZ(R() * 6.28);
-      this.decals.push({ o, size, life: 7 });
+      a.size = size;
       break;
     }
   }
   puff(pos, size) {
     for (let j = 0; j < 3; j++) {
-      const o = new T.Object3D();
-      o.position.copy(pos);
-      this.smoke.push({
-        o,
-        size,
-        v: V(R() * 0.55 - 0.27, 0.27 + R() * 0.4, R() * 0.45 - 0.22),
-        life: 0.48,
-      });
+      const a = this.smoke.take(pos, 0.48);
+      a.size = size;
+      a.v.set(R() * 0.55 - 0.27, 0.27 + R() * 0.4, R() * 0.45 - 0.22);
     }
   }
   tick(dt, camera) {
+    this.marks.tick(dt, (a) =>
+      a.o.scale.setScalar(a.size * Math.min(1, a.life)),
+    );
+    this.fragments.tick(dt, (a) => {
+      const { o, v, size, life, width } = a;
+      o.position.addScaledVector(v, dt);
+      v.y -= 9.81 * dt;
+      const span = size * Math.min(1, 8 * life);
+      o.scale.set(span * width, span * width, span);
+      if (a.streak)
+        o.quaternion.setFromUnitVectors(
+          this.axis,
+          this.velocity.copy(v).normalize(),
+        );
+      else {
+        o.rotation.x += a.spin * dt;
+        o.rotation.y += dt * 7;
+      }
+    });
     this.smoke.tick(dt, ({ o, size, v, life }) => {
       o.position.addScaledVector(v, dt);
       o.quaternion.copy(camera.quaternion);

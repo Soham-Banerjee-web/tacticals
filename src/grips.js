@@ -1,3 +1,4 @@
+import { flexGlove } from "./digits.js";
 import {
   Vector3,
   Quaternion,
@@ -277,6 +278,8 @@ export function carry(root, gun, p = {}, inspection = 0, lift = 0) {
         ),
       ),
   );
+  flexGlove(rig.right, gun, kick);
+  flexGlove(rig.left, gun, kick);
   gun.matrixAutoUpdate = false;
   gun.matrix.copy(gun.parent.matrixWorld).invert().multiply(matrix);
   gun.updateMatrixWorld(true);

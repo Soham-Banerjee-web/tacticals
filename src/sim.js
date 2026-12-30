@@ -1,3 +1,4 @@
+import { materialAt } from "./surface.js";
 import { districts, ridge } from "./districts.js";
 export const maps = [
     "Killhouse",
@@ -419,6 +420,100 @@ function move(m, p, x, z, dy) {
     p.y = bottom;
   return true;
 }
+// Choose a physically clear route before committing to traversal. A narrow rail
+// can be cleared in one motion. For deep cover, settle on the leading edge.
+function planVault(m, p) {
+  const f = vec(Math.sin(p.yaw), 0, -Math.cos(p.yaw));
+  const probe = vec(p.x, p.y + 0.45, p.z);
+  const h = cast(m, probe, f, 1.32);
+  const b = h.box;
+  if (!b || b.kind === "edge" || h.axis === "y") return null;
+  const ledge = b.base + b.h;
+  if (ledge - p.y < 0.45 || ledge - p.y > 1.58) return null;
+  const apex = ledge + 0.09;
+  // Vertical sections must be clear across the entire player footprint.
+  const vertical = (x, z, y) =>
+    !m.boxes.some(
+      (o) =>
+        overlap(o, x, z, 0.36) &&
+        o.base + o.h > y + 0.001 &&
+        o.base < apex + 1.8,
+    );
+  if (!vertical(p.x, p.z, p.y)) return null;
+  // Test the horizontal sweep against boxes expanded by the actor radius.
+  let reach = 2.85;
+  for (const o of m.boxes) {
+    if (o.base + o.h <= apex || o.base >= apex + 1.8) continue;
+    const hit = rayBox(vec(p.x, apex, p.z), f, {
+      x: o.x,
+      z: o.z,
+      w: o.w + 0.72,
+      d: o.d + 0.72,
+      base: apex - 0.2,
+      h: 0.4,
+    });
+    if (hit) reach = Math.min(reach, hit.t - 0.02);
+  }
+  const far = Math.min(
+    ...["x", "z"].map((k) =>
+      Math.abs(f[k]) < 1e-6
+        ? Infinity
+        : (b[k] -
+            p[k] +
+            Math.sign(f[k]) * ((k === "x" ? b.w : b.d) / 2 + 0.42)) /
+          f[k],
+    ),
+  );
+  for (const [span, over] of [
+    [far, true],
+    [h.t + 0.42 / Math.abs(f[h.axis]), false],
+  ]) {
+    if (span > reach) continue;
+    const { x, z } = add(p, f, span);
+    if (Math.abs(x) > m.X - 0.38 || Math.abs(z) > m.Z - 0.38) continue;
+    const y = ground(m, x, z, apex);
+    if (over ? Math.abs(y - p.y) > 0.43 : Math.abs(ledge - y) > 0.001) continue;
+    if (!vertical(x, z, y)) continue;
+    return {
+      from: vec(p.x, p.y, p.z),
+      to: vec(x, y, z),
+      apex,
+      t: 0,
+      duration: 0.34 + 0.076 * span + 0.07 * (ledge - p.y),
+    };
+  }
+  return null;
+}
+function vaultStep(match, p, dt) {
+  const a = p.traversal;
+  const t = (a.t = Math.min(1, a.t + dt / a.duration));
+  function ease(x) {
+    const u = clamp(x, 0, 1);
+    return u * u * (3 - 2 * u);
+  }
+  const u = ease((t - 0.32) / 0.38);
+  p.x = a.from.x + (a.to.x - a.from.x) * u;
+  p.z = a.from.z + (a.to.z - a.from.z) * u;
+  p.y =
+    a.from.y +
+    (a.apex - a.from.y) * ease(t / 0.32) +
+    (a.to.y - a.apex) * ease((t - 0.7) / 0.3);
+  p.vault = Math.sin(Math.PI * t);
+  p.roll = 0.075 * p.vault;
+  p.motion = 0;
+  p.ads = Math.max(0, p.ads - dt * 9);
+  p.sprinting = false;
+  p.sprint *= Math.exp(-16 * dt);
+  if (t === 1) {
+    p.vault = p.roll = 0;
+    p.traversal = null;
+    p.grounded = true;
+    p.landing = 0.28;
+    p.fallOrigin = p.y;
+    match.noise(p, 16);
+    match.event("land", p, { pos: eye(p) });
+  }
+}
 const streaks = {
   3: "Recon UAV",
   5: "Precision Airstrike",
@@ -768,6 +863,12 @@ export class Match {
       h: 1.8,
       hp: this.maxHP,
       vy: 0,
+      mx: 0,
+      mz: 0,
+      vault: 0,
+      traversal: null,
+      trigger: false,
+      queued: null,
       grounded: true,
       reserves: {},
       ammo: cap(p),
@@ -818,6 +919,10 @@ export class Match {
       path: null,
       next: 0,
       seq: 0,
+      returnX: 0,
+      returnY: 0,
+      prevYaw: 0,
+      prevPitch: 0,
       rx: 0,
       ry: 0,
     });
@@ -900,7 +1005,19 @@ export class Match {
     p.action = 0.09;
     this.noise(p, p.k.mods[0] && p.k.brake === 2 ? 16 : 43);
     p.inv = 0;
-    this.event("shot", p, { o, pos, wall: !victim });
+    const contact = !victim && h.t < 150 && h.box?.kind !== "edge";
+    this.event("shot", p, {
+      o,
+      pos,
+      wall: contact,
+      ...(contact
+        ? {
+            material: materialAt(this.m, pos, h.box),
+            axis: h.axis,
+            sign: -Math.sign(d[h.axis]) || 1,
+          }
+        : {}),
+    });
     if (victim)
       this.damage(
         p,
@@ -920,6 +1037,8 @@ export class Match {
       const { x, y } = recoil(p, p.burst++);
       p.yaw += x;
       p.pitch = clamp(p.pitch + y, -1.48, 1.48);
+      p.returnX = clamp(p.returnX + 0.42 * x, -0.017, 0.017);
+      p.returnY = clamp(p.returnY + 0.42 * y, 0, 0.046);
       p.rx += x;
       p.ry += y;
     }
@@ -1082,6 +1201,16 @@ export class Match {
       if ((p.respawn -= dt) <= 0) this.spawn(p);
       return;
     }
+    const dxInput = p.yaw - p.prevYaw,
+      dyInput = p.pitch - p.prevPitch;
+    if (dxInput * p.returnX < 0)
+      p.returnX =
+        Math.sign(p.returnX) *
+        Math.max(0, Math.abs(p.returnX) - Math.abs(dxInput));
+    if (dyInput < 0) p.returnY = Math.max(0, p.returnY + dyInput);
+    const cooldownRemainder = p.cd > 0 ? Math.max(0, dt - p.cd) : 0;
+    const pressed = (u.fire || u.hip) && !p.trigger;
+    p.trigger = !!(u.fire || u.hip);
     const sliding = p.slide > 0;
     for (let f of [
       "cd",
@@ -1096,6 +1225,9 @@ export class Match {
       p[f] = Math.max(0, p[f] - dt);
     if (this.t - p.last > this.delay)
       p.hp = Math.min(this.maxHP, p.hp + dt * this.regen);
+    // A fresh trigger press interrupts a tactical reload while rounds remain.
+    // Holding fire through an empty magazine still completes the reload.
+    if (pressed && p.ammo && p.reload && !p.bot) p.reload = 0;
     if (p.reload > 0 && (p.reload = Math.max(0, p.reload - dt)) === 0) {
       let n = Math.min(p.stock, cap(p) - p.ammo);
       p.ammo += n;
@@ -1107,6 +1239,7 @@ export class Match {
       if (prev > 0.19 && p.slash <= 0.19) this.knife(p);
     }
     p.dip = 0.12 * Math.sin((Math.PI * p.landing) / 0.28);
+    if (p.traversal) return vaultStep(this, p, dt);
     let oldPose = p.pose,
       holdProne = u.low && p.lowTime < 0.36 && p.lowTime + dt >= 0.36;
     p.lowTime = u.low ? p.lowTime + dt : 0;
@@ -1146,6 +1279,25 @@ export class Match {
         p.pose = 0;
         p.slide = 0;
       } else {
+        if (
+          u.f > 0.3 &&
+          p.h >= 1.79 &&
+          p.stamina >= 9 &&
+          !p.slash &&
+          !p.cook &&
+          !p.reload &&
+          !u.fire &&
+          !u.hip &&
+          (p.traversal = planVault(this.m, p))
+        ) {
+          p.queued = null;
+          p.stamina -= 9;
+          p.recover = 1;
+          p.grounded = false;
+          p.mx = p.mz = p.vy = p.stride = 0;
+          this.event("vault", p, { pos: eye(p) });
+          return vaultStep(this, p, dt);
+        }
         p.vy = 4.72;
         p.grounded = false;
         p.fallOrigin = p.y;
@@ -1221,19 +1373,49 @@ export class Match {
     }
     if (u.air && p.air) this.strike(p, false);
     if (u.drone && p.drone) this.strike(p, true);
-    const firing = u.fire || u.hip;
-    let ads = !p.slash && !p.reload && !p.cook && (u.fire || u.aim),
-      w = tuneWeapon(p.k);
-    if (p.sprinting && firing) p.raise = w.delay;
+    const w = tuneWeapon(p.k);
+    // A short tap while sprinting must survive the weapon raise, including
+    // on a low-rate touch device. One pending shot at most, invalidated by
+    // a switch, reload, melee, vault or grenade.
+    if (u.swap || u.reload || p.cook || p.slash || p.reload || !p.ammo)
+      p.queued = null;
+    else if (p.sprinting && pressed) {
+      p.raise = w.delay;
+      if (!p.bot && p.cd <= w.delay) p.queued = u.fire ? "ads" : "hip";
+    }
+    const firing = p.trigger || !!p.queued;
+    let ads =
+      !p.slash &&
+      !p.reload &&
+      !p.cook &&
+      (u.fire || u.aim || p.queued === "ads");
     p.raise = Math.max(0, (p.raise || 0) - dt);
     p.ads = clamp(p.ads + (ads ? 1 : -1) * w.ads * dt, 0, 1);
     if (!p.slash && !p.cook && !p.reload) {
       if ((u.reload || !p.ammo) && p.stock && p.ammo < cap(p)) {
         p.reload = w.reload;
         this.event("reload", p);
-      } else if (firing && !p.cd && !p.raise && p.ammo) this.shoot(p);
+      } else if (firing && !p.cd && !p.raise && p.ammo) {
+        this.shoot(p);
+        p.queued = null;
+        // Carry the fractional shot interval over the 90 Hz boundary.
+        if (!p.bot && !pressed) p.cd = Math.max(0, p.cd - cooldownRemainder);
+      }
     }
-    if (!firing) p.burst = 0;
+    if (!firing) {
+      p.burst = 0;
+      // Recover a small part of the kick once the burst has settled.
+      // Player input against the kick subtracts from the remaining recovery.
+      if (!p.bot && !p.action) {
+        const blend = 1 - Math.exp(-14 * dt);
+        p.yaw -= p.returnX * blend;
+        p.pitch = clamp(p.pitch - p.returnY * blend, -1.48, 1.48);
+        p.returnX *= 1 - blend;
+        p.returnY *= 1 - blend;
+      }
+    }
+    p.prevYaw = p.yaw;
+    p.prevPitch = p.pitch;
     const moving = (u.f || 0) > 0;
     if (p.stamina >= 24) p.winded = false;
     p.sprinting = !!(
@@ -1280,8 +1462,16 @@ export class Match {
       oz = p.z,
       dx = (x * Math.cos(yaw) + z * Math.sin(yaw)) * speed * dt,
       dz = (x * Math.sin(yaw) - z * Math.cos(yaw)) * speed * dt;
-    move(this.m, p, p.x + dx, p.z);
-    move(this.m, p, p.x, p.z + dz);
+    // Carry horizontal momentum in air. Short ground easing limits instant
+    // direction reversals without delaying the first step or a slide.
+    const blend =
+      p.slide || p.slash
+        ? 1
+        : 1 - Math.exp(-(p.grounded ? (dx || dz ? 36 : 48) : 6) * dt);
+    p.mx += (dx / dt - p.mx) * blend;
+    p.mz += (dz / dt - p.mz) * blend;
+    if (!move(this.m, p, p.x + p.mx * dt, p.z)) p.mx = 0;
+    if (!move(this.m, p, p.x, p.z + p.mz * dt)) p.mz = 0;
     const wasGrounded = p.grounded;
     if (wasGrounded || p.vy > 0) p.fallOrigin = p.y;
     p.vy -= 9.81 * dt;
@@ -1300,6 +1490,8 @@ export class Match {
     p.seq += traveled * 2;
     p.stride += traveled;
     p.motion += ((traveled > 0.001 ? 1 : 0) - p.motion) * Math.min(1, dt * 14);
+    if (p.slide) p.stride = 0;
+    if (p.slide && !sliding) this.event("slide", p, { pos: eye(p) });
     if (p.stride > (p.sprinting ? 1.65 : 1.22) && p.grounded) {
       p.stride = 0;
       if (p.pose !== 2) {
@@ -1533,7 +1725,7 @@ function route(m, p, q) {
     let g = (m.grid = new Map());
     for (let x = -m.X + 1; x < m.X; x++)
       for (let z = -m.Z + 1; z < m.Z; z++) {
-        let y = ground(m, x, z);
+        let y = ground(m, x, z, m.id >= 3 ? floor(m, x, z) + 0.32 : 100);
         if (m.id === 1)
           for (const b of m.boxes) {
             if (b.kind === "step" && overlap(b, x, z, 0.36))
@@ -1619,11 +1811,17 @@ function cover(m, p, threat) {
       (!side
         ? Math.sign(dz) * (b.d * 0.5 + 0.7)
         : clamp(p.z - b.z, -b.d * 0.45, b.d * 0.45));
-    let y = ground(m, x, z),
+    let y = ground(m, x, z, m.id >= 3 ? floor(m, x, z) + 0.32 : 100),
       d = Math.hypot(p.x - x, p.z - z);
     if (
       d >= score ||
       Math.abs(y - p.y) > 0.7 ||
+      m.boxes.some(
+        (o) =>
+          overlap(o, x, z, 0.36) &&
+          o.base + o.h > y + 0.001 &&
+          o.base < y + 1.8,
+      ) ||
       Math.abs(x) > m.X - 0.6 ||
       Math.abs(z) > m.Z - 0.6
     )

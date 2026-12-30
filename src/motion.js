@@ -1,3 +1,4 @@
+import { rigGloves } from "./digits.js";
 import * as T from "three";
 import { clear, clamp, eye } from "./sim.js";
 import { V } from "./models.js";
@@ -26,6 +27,7 @@ export function gearFinish(root, url, json) {
   if (!map || json.asset.generator !== "Tacticals game adaptation") return;
   root.traverse((o) => {
     if (!o.isSkinnedMesh || !o.geometry.attributes.uv) return;
+    rigGloves(o);
     const [n, plates, hardware] = map,
       { position: p, uv } = o.geometry.attributes;
     const surf = new Float32Array(p.count * 3);
@@ -134,7 +136,14 @@ export function animateBody(r, q, sim, t, dt, moving) {
   const blend = 1 - Math.exp(-7 * dt);
   r.turn += (r.az - r.turn) * blend;
   r.nod += (r.el - r.nod) * blend;
-  head.rotateY(r.turn);
+  // As the sight comes up, bias the head toward the comb and narrow
+  // peripheral tracking so the gaze settles back on the reticle.
+  const aim = q?.ads || 0;
+  if (q && q.pose !== 2) {
+    head.rotateZ(-aim * 0.094);
+    head.rotateX(0.058 * aim + 0.049 * (q.sprint || 0));
+  }
+  head.rotateY(r.turn * (1 - 0.83 * aim));
   head.rotateX(r.nod);
   const hit = r.hit;
   if (!hit) return;

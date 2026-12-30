@@ -1,0 +1,224 @@
+== tests ==
+PASS Hit zones and multipliers
+PASS Fire, ADS, recoil control, attachments and reload
+PASS Hip fire stays unzoomed, interrupts sprint and preserves explicit ADS
+PASS Completed slide rises smoothly and stays standing
+PASS Auto-stand waits for slide clearance and respects manual crouch
+PASS Sliding into prone, then stand
+PASS Prone against a tight corner cannot leave the arena
+PASS Climb highrise steps and cross elevated bridge
+PASS Knife lunge rejects weapon switch mid-melee, then permits swap
+PASS Front strike 100 and melee range limit
+PASS Frag cooked in hand self-detonates once and resets on respawn
+PASS Frag bounces off wall, blast damage falls off
+PASS Thermite sticks to player, follows movement and burns for five seconds
+PASS Thermite sticks to floor
+PASS Thermite sticks to wall
+PASS Recon, airstrike and drone unlocks, impacts and charge consumption
+PASS Cycle weapons without replenishing magazines
+PASS Jumping against a low rooftop parapet stays in bounds
+   123.5 s, 544 shots, 54 eliminations
+PASS Full six-combatant match on Killhouse
+   135.7 s, 979 shots, 63 eliminations
+PASS Full six-combatant match on Highrise Rooftop
+   231.1 s, 2072 shots, 67 eliminations
+PASS Full six-combatant match on Desert Canal Outpost
+   235.0 s, 1677 shots, 61 eliminations
+PASS Full six-combatant match on Pine Ridge Airfield
+   217.6 s, 1374 shots, 66 eliminations
+PASS Full six-combatant match on Mill Creek
+   168.0 s, 1388 shots, 58 eliminations
+PASS Full six-combatant match on Arctic Station
+   146.8 s, 1258 shots, 57 eliminations
+PASS Full six-combatant match on Lakewatch
+   187.2 s, 936 shots, 61 eliminations
+PASS Full six-combatant match on Neon Exchange
+   127.3 s, 1148 shots, 46 eliminations
+PASS Full six-combatant match on Ash Quarter
+PASS Tactical sprint stamina, slide roll and friction, hold C, prone rear limb and recovery
+PASS Wall behind hips prevents prone, tap C reduces spread
+PASS Jump, landing camera dip and scaled fall damage
+PASS MK-62 continuous burst, looping horizontal pattern, prone and attachment control
+PASS Human seats 2 through 12 on every map, no bot fill and no 13th player
+   119.1s, 25–50 {"cover":569,"flank":268,"heard":374,"grenades":36,"crouch":189,"strafe":12769}
+PASS Full Canal 6v6 with controlled LMG opening, five eliminations, airstrike and bot finish
+   173.3s, 32–50 {"cover":1067,"flank":322,"heard":1387,"grenades":25,"crouch":250,"strafe":20049}
+PASS 6v6 Recruit on Killhouse
+   121.3s, 42–50 {"cover":656,"flank":265,"heard":1196,"grenades":45,"crouch":192,"strafe":10553}
+PASS 6v6 Regular on Highrise Rooftop
+   82.1s, 34–50 {"cover":572,"flank":162,"heard":496,"grenades":11,"crouch":111,"strafe":6617}
+PASS 6v6 Veteran on Desert Canal Outpost
+   272.6s, 36–50 {"cover":1246,"flank":651,"heard":438,"grenades":48,"crouch":475,"strafe":35651}
+PASS 6v6 Recruit on Pine Ridge Airfield
+   141.2s, 37–50 {"cover":673,"flank":304,"heard":1939,"grenades":59,"crouch":139,"strafe":8391}
+PASS 6v6 Regular on Mill Creek
+   72.7s, 42–50 {"cover":356,"flank":148,"heard":732,"grenades":7,"crouch":87,"strafe":6103}
+PASS 6v6 Veteran on Arctic Station
+   172.7s, 29–50 {"cover":729,"flank":410,"heard":279,"grenades":31,"crouch":255,"strafe":23904}
+PASS 6v6 Recruit on Lakewatch
+   116.6s, 31–50 {"cover":531,"flank":253,"heard":1341,"grenades":46,"crouch":134,"strafe":8307}
+PASS 6v6 Regular on Neon Exchange
+   76.9s, 38–50 {"cover":315,"flank":158,"heard":1024,"grenades":20,"crouch":91,"strafe":4273}
+PASS 6v6 Veteran on Ash Quarter
+PASS Identical snapped cover and clear routes from every spawn on all nine maps
+PASS Independent weapon slots, interrupted reload, attachments and re-equip
+PASS Co-op bot fill and opposed team damage
+45 checks passed
+== action-test ==
+{"samples":606,"groupsUsed":30,"turnSamples":360}
+== grip ==
+{"directions":144,"thumbChecks":144,"maxGripError":0.0008324864624702824,"maxSoleError":2.3237700767011815e-8,"seating":0.04009613979853099,"swing":0,"count":3888,"report":{"idle":0,"walk":0,"run":0,"sprint":0,"jump":0,"slide":0,"crawl":0,"crouch":0,"shoot":0,"reload":0,"aim":0,"inspect":0},"aim":0,"failures":0,"worst":[]}
+== world-test ==
+Mill Creek 14 spawns, 2 interiors, 3 objectives accessible
+Pine Ridge Airfield 14 spawns, 2 interiors, 3 objectives accessible
+Arctic Station 14 spawns, 2 interiors, 3 objectives accessible
+Lakewatch 14 spawns, 2 interiors, 3 objectives accessible
+Neon Exchange 14 spawns, 2 interiors, 3 objectives accessible
+Ash Quarter 14 spawns, 2 interiors, 3 objectives accessible
+== objective-test ==
+hardpoint Pine Ridge Airfield 35.00 [ 1, 10 ]
+hardpoint Mill Creek 17.00 [ 10, 0 ]
+hardpoint Arctic Station 19.00 [ 0, 10 ]
+hardpoint Lakewatch 20.00 [ 0, 10 ]
+hardpoint Neon Exchange 17.00 [ 0, 10 ]
+hardpoint Ash Quarter 45.00 [ 7, 10 ]
+domination Pine Ridge Airfield 16.00 [ 4, 10 ]
+domination Mill Creek 13.00 [ 4, 10 ]
+domination Arctic Station 19.00 [ 8, 10 ]
+domination Lakewatch 19.00 [ 7, 10 ]
+domination Neon Exchange 17.00 [ 9, 10 ]
+domination Ash Quarter 17.00 [ 8, 10 ]
+== balance-test ==
+AK-47 4 upper torso hits, 257 ms ideal
+SAK-21 4 upper torso hits, 257 ms ideal
+KRISS Vector 5 upper torso hits, 250 ms ideal
+Locus Demonic 2 upper torso hits, 1091 ms ideal
+MK-62 3 upper torso hits, 214 ms ideal
+M249 4 upper torso hits, 242 ms ideal
+PASS health, recovery, weapon stats, attachments, replay isolation
+== impact-test ==
+{
+  rms: [ 0.00008803202521393927, 0.0018679364617705935 ],
+  expired: 0,
+  count: 160,
+  decals: 110,
+  calls: 3,
+  reused: true,
+  glError: 0
+}
+PASS WebGL instancing, pool reuse, disposal and directional footstep PCM
+== traversal-test ==
+PASS Mill Creek forward vault and landing with indoor navigation
+PASS Pine Ridge Airfield forward vault and landing with indoor navigation
+PASS Arctic Station forward vault and landing with indoor navigation
+PASS Lakewatch forward vault and landing with indoor navigation
+PASS Neon Exchange forward vault and landing with indoor navigation
+PASS Ash Quarter forward vault and landing with indoor navigation
+PASS AK-47 sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS SAK-21 sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS KRISS Vector sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS Locus Demonic sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS MK-62 sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS M249 sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS deep mantle, headroom rejection and terrain materials
+PASS optional speech logic with mocked local and remote voices, priorities, mute and stop
+{ pose: 0.142, decals: 3, attachments: 'local' }
+PASS breathing, tracking, surface values, shoulder and head flinch, connected collapse, pooled effects and expiry
+PASS local assets [
+  {
+    lmg: 'local',
+    environment: 'local',
+    crate: 'local',
+    barrel: 'local',
+    vehicle: 'local',
+    barrier: 'local',
+    minimi: 'local',
+    attachments: 'local',
+    velikan: 'local',
+    soldier: 'local',
+    nikto: 'local',
+    sak: 'local',
+    smg: 'local',
+    sniper: 'local',
+    ar: 'local'
+  },
+  'RightHand',
+  '-Z'
+]
+PASS procedural assets {
+  minimi: 'procedural',
+  attachments: 'procedural',
+  soldier: 'procedural',
+  nikto: 'procedural',
+  velikan: 'procedural',
+  sak: 'procedural',
+  ar: 'procedural',
+  smg: 'procedural',
+  sniper: 'procedural',
+  lmg: 'procedural',
+  environment: 'procedural',
+  crate: 'procedural',
+  barrel: 'procedural',
+  vehicle: 'procedural',
+  barrier: 'procedural'
+}
+PASS WebRTC loopback delivered Opus silence RTP to the remote track with no listener mic. Audio sink mute/unmute passed.
+PASS peer connections closed, capture and incoming tracks stopped, audio detached
+PASS denied permission and late permission result after leave
+PASS WebRTC room handshake, input, state sync and disconnect
+PASS Host + 11 guests via loopback WebRTC. All 11 inputs moved unique players and all 11 peers received the 12-player snapshot.
+PASS 13th player rejected at capacity
+Domination local room
+PASS Capacity 13 rejected, four-letter code, capacity 3 including host, solo start disabled
+PASS Three seats occupied via relay
+PASS Additional connection rejected without disturbing roster
+PASS Lobby departure and seat reuse
+PASS host capture propagated to both guests
+PASS Guest 2 input synchronized to host and guest 1
+PASS human elimination replay snapshots and private health
+PASS denied mic, simulated Chrome mic, remote audio and scoreboard mute / unmute
+PASS Late join rejected after match launch
+PASS leave stopped microphone, closed senders and removed two receivers
+PASS One disconnected player removed while others continue
+PASS Host disconnect returns remaining player to lobby
+Chromium multitouch
+PASS Fire layout after page restart
+PASS upper-left hip-fire, joystick, independent aim drag, tap and cancellation
+PASS simultaneous joystick and six Fire drag steps, ADS, shots, finger release, cancel, no pointer lock. Yaw increments [ 0.0516, 0.0441, 0.0417, 0.0351, 0.031, 0.0271 ]
+PASS sensitivity save, reset and cancel, measured look and ADS swipes, tap ADS stays active through firing, second tap releases
+PASS floating movement, reserve tile, 2/3/4 finger layouts
+PASS orientation restore
+Hardpoint local room
+PASS Capacity 13 rejected, four-letter code, capacity 3 including host, solo start disabled
+PASS Three seats occupied via relay
+PASS Additional connection rejected without disturbing roster
+PASS Lobby departure and seat reuse
+PASS host capture propagated to both guests
+PASS Guest 2 input synchronized to host and guest 1
+PASS human elimination replay snapshots and private health
+PASS denied mic, simulated Chrome mic, remote audio and scoreboard mute / unmute
+PASS Late join rejected after match launch
+PASS leave stopped microphone, closed senders and removed two receivers
+PASS One disconnected player removed while others continue
+PASS Host disconnect returns remaining player to lobby
+SwiftShader render checks, synchronous readbacks
+{"map":4,"frames":2,"width":624,"height":351,"fps":0.4,"draws":61,"tris":348583,"geometries":55,"textures":47,"heapMB":50,"cascades":0,"score":"0\n0\n5:00   /   50 PTS","gl":0}
+{"map":3,"frames":2,"width":624,"height":351,"fps":0.3,"draws":51,"tris":309994,"geometries":46,"textures":39,"heapMB":50,"cascades":0,"score":"0\n0\n5:00   /   50 PTS","gl":0}
+{"map":5,"frames":2,"width":624,"height":351,"fps":0.4,"draws":53,"tris":326389,"geometries":47,"textures":38,"heapMB":50,"cascades":0,"score":"0\n0\n5:00   /   50 PTS","gl":0}
+{"map":6,"frames":2,"width":624,"height":351,"fps":0.3,"draws":55,"tris":373210,"geometries":49,"textures":40,"heapMB":50,"cascades":0,"score":"0\n0\n5:00   /   50 PTS","gl":0}
+{"map":7,"frames":2,"width":624,"height":351,"fps":0.5,"draws":59,"tris":311729,"geometries":50,"textures":38,"heapMB":50,"cascades":0,"score":"0\n0\n5:00   /   50 PTS","gl":0}
+{"map":8,"frames":2,"width":624,"height":351,"fps":0.4,"draws":58,"tris":336629,"geometries":52,"textures":41,"heapMB":50,"cascades":0,"score":"0\n0\n5:00   /   50 PTS","gl":0}
+{"map":4,"frames":2,"width":960,"height":540,"fps":0.2,"draws":61,"tris":350031,"geometries":55,"textures":47,"heapMB":33,"cascades":0,"score":"0\n0\n5:00   /   50 PTS","gl":0}
+{"map":6,"frames":2,"width":960,"height":540,"fps":0.1,"draws":55,"tris":378094,"geometries":49,"textures":40,"heapMB":33,"cascades":0,"score":"0\n0\n5:00   /   50 PTS","gl":0}
+{"map":8,"frames":2,"width":960,"height":540,"fps":0.2,"draws":59,"tris":338177,"geometries":53,"textures":41,"heapMB":33,"cascades":0,"score":"0\n0\n5:00   /   50 PTS","gl":0}
+{"map":4,"frames":1,"fps":0.2,"draws":79,"tris":470688,"geometries":56,"textures":49,"heapMB":33,"cascades":2,"score":"0\n0\n5:00   /   50 PTS","gl":0}
+Sampled clip and release subpath
+0 [ 30, 0, 0 ]
+6 [ 30, 0, 0 ]
+12 [ 28, 1, 0 ]
+18 [ 25, 0.20000000000000018, 1.6944444444444446 ]
+24 [ 25, 0, 1.294444444444446 ]
+30 [ 25, 0, 0.8944444444444475 ]
+36 [ 25, 0, 0.49444444444444885 ]
+42 [ 25, 0, 0.09444444444444862 ]
+[ 'DOMINATION · A OPEN 15M B OPEN 29M C OPEN 44M', 6 ] 15 []

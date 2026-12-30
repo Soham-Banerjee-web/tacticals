@@ -1,3 +1,4 @@
+import { lakeWaves, wreckPlumes } from "./weather.js";
 import * as T from "three";
 import boat from "./lake.json";
 import panels from "./cyber.json";
@@ -57,7 +58,7 @@ export function field(s, m, hard, brick, concrete, sun, dome, rand, signboard) {
         b,
         kind === "boat" ? 0x885534 : 0x824033,
       );
-    if (["lab", "desk", "roof", "ruin"].includes(kind)) {
+    if (["lab", "roof", "ruin"].includes(kind) && !b.arcade) {
       const mat = kind === "ruin" ? brick : concrete;
       mat.box(ice ? 0xffffff : 0xacb0b2, x, y + h / 2, z, w, h, d);
       if (kind === "lab") {
@@ -80,8 +81,7 @@ export function field(s, m, hard, brick, concrete, sun, dome, rand, signboard) {
           0.14,
           d + 0.15,
         );
-        for (let i = -1; i <= 1; i++)
-          hard.box(0xfff8ce, x, y - 0.05, z + i * 2.9, 2, 0.08, 0.15);
+
         for (const sign of [-1, 1])
           signboard(
             ["POLAR LAB  //  07", "LAKEWATCH", "NEXUS  24", "TRANSIT"][id - 5],
@@ -155,7 +155,9 @@ export function field(s, m, hard, brick, concrete, sun, dome, rand, signboard) {
     );
     water.rotation.x = -Math.PI / 2;
     water.position.y = -0.25;
+    return lakeWaves(water.material);
   }
+  if (id === 8) return wreckPlumes(s, m.boxes);
   if (!ice && !night) return () => {};
   const pts = new Float32Array(1500 * 3);
   for (let i = 0; i < pts.length; i += 3)

@@ -43,7 +43,7 @@ try {
   await p.evaluate(async () => {
     await testGame.view.assets.ready;
   });
-  assert.equal(await p.locator("#maps button").count(), 9);
+  assert.equal(await p.locator("#maps button").count(), 6);
   for (let id of [5, 6, 7, 8]) {
     await p.evaluate((id) => {
       const t = testGame,

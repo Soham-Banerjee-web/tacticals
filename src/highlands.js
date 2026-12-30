@@ -1,3 +1,4 @@
+import { premises, avenues, finishTexture } from "./premises.js";
 import { field } from "./fields.js";
 import * as T from "three";
 import { Batch, mesh, tex, V, PI } from "./models.js";
@@ -57,8 +58,8 @@ export function highlands(m, lite, populate) {
     far: 170,
   });
   sun.shadow.mapSize.setScalar(lite ? 1024 : 2048);
-  sun.shadow.bias = -0.00013;
-  sun.shadow.normalBias = 0.032;
+  sun.shadow.bias = lite ? -0.00038 : -0.00015;
+  sun.shadow.normalBias = lite ? 0.085 : 0.039;
   sun.shadow.autoUpdate = false;
   sun.shadow.needsUpdate = true;
   s.add(sun, new T.HemisphereLight(0xbdd4ef, 0x897456, 1.56));
@@ -89,7 +90,7 @@ export function highlands(m, lite, populate) {
     t.needsUpdate = true;
     t.colorSpace = T.SRGBColorSpace;
     t.wrapS = t.wrapT = T.RepeatWrapping;
-    t.anisotropy = lite ? 1 : 4;
+    t.anisotropy = lite ? 2 : 8;
     images.add(t);
     return t;
   }
@@ -113,8 +114,45 @@ export function highlands(m, lite, populate) {
     b.tile = tile;
     return b;
   }
+  let noiseSeed = 71;
+  const noise = () =>
+    (noiseSeed = (Math.imul(noiseSeed, 1664525) + 1013904223) >>> 0) /
+    4294967296;
+  const cement = finishTexture(noise, lite ? 256 : 512);
   const brick = masonry(image(brickImg), 2.6),
-    concrete = masonry(stone, 3.8);
+    concrete = masonry(cement, 3.4);
+  // Cheap indoor irradiance, based on lamp positions and room dimensions.
+  // No additional shadow passes or scene light uniforms.
+  const rooms = m.boxes.filter((b) => b.kind === "roof");
+  for (const { mat } of [hard, brick, concrete]) {
+    mat.customProgramCacheKey = () => "walls" + id;
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        "varying vec3 localWorld;\n" +
+        shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\nlocalWorld=position;",
+        );
+      const lights = rooms
+        .map(
+          (b) => `
+      {
+        vec3 delta=localWorld-vec3(${b.x.toFixed(3)},${b.base.toFixed(3)},${b.z.toFixed(3)});
+        float amount=1.0-smoothstep(.76,1.0,max(abs(delta.x)/${(b.w * 0.5).toFixed(3)},abs(delta.z)/${(b.d * 0.5).toFixed(3)}));
+        float r=abs(abs(delta.z)-1.81);
+        float a=dot(delta.xy,delta.xy)+r*r;
+        outgoingLight+=vec3(${id === 7 ? ".48,1.2,1.9" : "1.19,1.03,.89"})*diffuseColor.rgb*amount*(.20+3.3/(1.1+a));
+      }`,
+        )
+        .join("");
+      shader.fragmentShader =
+        "varying vec3 localWorld;\n" +
+        shader.fragmentShader.replace(
+          "#include <opaque_fragment>",
+          lights + "\n#include <opaque_fragment>",
+        );
+    };
+  }
   // The same relief used by player movement, projectile contacts and bot routing.
   const plane = new T.PlaneGeometry(
     X * 2 + 2,
@@ -142,6 +180,7 @@ export function highlands(m, lite, populate) {
   plane.computeVertexNormals();
   const groundMat = new T.MeshLambertMaterial({
     map: image(forest ? dirtImg : roadImg),
+    color: id === 7 ? 0xa5c0dc : 0xffffff,
     vertexColors: true,
   });
   const grass = image(greenImg),
@@ -169,7 +208,24 @@ export function highlands(m, lite, populate) {
  (1.-.46*(1.-smoothstep(.06,.32,abs(path-.89))))`
        : `mix(a*1.35,texture2D(dirt,p*.26).rgb*1.15,smoothstep(4.5,6.6,abs(p.x)+v*3.)*smoothstep(2.,4.,abs(p.y)))`
  };
- diffuseColor.rgb*=mixGround*(.74+.45*variation);`,
+ diffuseColor.rgb*=mixGround*(.74+.45*variation);
+ ${
+   id === 7
+     ? `
+ // Wet pavement picks up coloured bands below the four lit tower facades.
+ float water=smoothstep(.025,.135,g.r)*smoothstep(.012,.084,v);
+ float pos=p.x+g.g*.7;
+ vec3 strips=vec3(1.,.06,.69)*exp(-abs(pos+3.2)*1.1)+vec3(.04,.69,1.95)*exp(-abs(pos-2.4)*.84);
+ float glint=pow(max(0.,1.-abs(dot(normalize(vViewPosition),normalize(vNormal)))),2.);
+ diffuseColor.rgb+=strips*water*glint*.64;
+ `
+     : id === 5
+       ? `
+ float furrow=abs(p.x+sin(p.y*.16)*1.6);
+ diffuseColor.rgb*=1.-.2*(1.-smoothstep(.07,.33,abs(furrow-.85)));
+ `
+       : ""
+ }`,
       );
   };
   const terrain = mesh(s, plane, groundMat);
@@ -313,7 +369,7 @@ export function highlands(m, lite, populate) {
     }
   }
   for (let sign of [-1, 1]) {
-    for (let j = 0; j < 29; j++) {
+    for (let j = 0; j < (id === 7 ? 3 : id === 8 ? 11 : 29); j++) {
       const x = sign * (X + 2 + rand() * 13),
         z = (rand() - 0.5) * Z * 2.55;
       pine(x, z, 0.36 + rand() * 0.65, 7 + rand() * 17, -1, true);
@@ -331,7 +387,7 @@ export function highlands(m, lite, populate) {
       map: tips,
       side: T.DoubleSide,
       alphaTest: 0.28,
-      emissive: 0x101509,
+      emissive: 0x1c291b,
     }),
     crowns,
     false,
@@ -352,7 +408,7 @@ export function highlands(m, lite, populate) {
       map: image(boughImg),
       alphaTest: 0.32,
       side: T.DoubleSide,
-      emissive: 0x101607,
+      emissive: 0x1c2814,
     }),
     foliage,
   );
@@ -381,6 +437,19 @@ export function highlands(m, lite, populate) {
     let cx = (rand() - 0.5) * 2 * X,
       cz = (rand() - 0.5) * 2 * Z;
     if (Math.abs(cx) < (forest ? 2.45 : 6)) continue;
+    if (
+      m.boxes.some(
+        (b) =>
+          (b.kind === "roof" ||
+            b.kind === "shop" ||
+            b.kind === "hut" ||
+            b.kind === "shed" ||
+            b.kind === "awning") &&
+          Math.abs(cx + 0.75 - b.x) < b.w * 0.5 + 0.88 &&
+          Math.abs(cz + 0.65 - b.z) < b.d * 0.5 + 0.78,
+      )
+    )
+      continue;
     for (let j = 0; j < 4; j++) {
       const x = cx + rand() * 1.5,
         z = cz + rand() * 1.3,
@@ -406,7 +475,7 @@ export function highlands(m, lite, populate) {
     new T.MeshLambertMaterial({
       map: image(grassImg),
       alphaTest: 0.28,
-      emissive: 0x42421c,
+      emissive: 0x202008,
       side: T.DoubleSide,
     }),
     tufts,
@@ -598,10 +667,10 @@ export function highlands(m, lite, populate) {
         }
     }
     if (kind === "barrierLine") {
-      concrete.box(0xb7b8ac, x, 0.53, z, w, 1.05, 0.51);
-      hard.box(0xbd8b24, x, 0.78, z, w, 0.29, 0.525);
+      concrete.box(0xb7b8ac, x, y + h / 2, z, w, h, d);
+      hard.box(0xbd8b24, x, y + 0.78, z, w, 0.29, d + 0.015);
       for (let u = -w * 0.5 + 0.23; u < w * 0.5 - 0.1; u += 0.4)
-        hard.box(dark, x + u, 0.78, z, 0.19, 0.32, 0.54, 0, 0, -0.55);
+        hard.box(dark, x + u, y + 0.78, z, 0.19, 0.32, d + 0.03, 0, 0, -0.55);
     }
     if (kind === "power") {
       hard.cyl(wood, x, 4.45, z, 0.1, 9, 0, 0, 0.17);
@@ -727,6 +796,8 @@ export function highlands(m, lite, populate) {
     for (let z = -Z; z < Z; z += 4)
       hard.box(0xdac393, 0, 0.009, z, 0.13, 0.016, 2);
   }
+  premises(s, m, hard, brick, concrete, signboard, rand, lite, floor);
+  avenues(s, m, hard, concrete, brick, signboard, rand, lite);
   const weather = field(
     s,
     m,
@@ -744,6 +815,7 @@ export function highlands(m, lite, populate) {
   return {
     s,
     m,
+    sun,
     install: populate(m, s, sun),
     update(cam, time = 0) {
       weather(time);
@@ -753,6 +825,7 @@ export function highlands(m, lite, populate) {
     dispose() {
       s.traverse((o) => {
         if (o.geometry?.userData.shared) return;
+        if (o.isInstancedMesh) o.dispose();
         o.geometry?.dispose();
         o.material?.map?.dispose();
         o.material?.dispose();

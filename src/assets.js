@@ -1,3 +1,4 @@
+import { celestial, hardware } from "./finish.js";
 import { restoreLegs, stride } from "./stride.js";
 import { arms, sockets, carry } from "./grips.js";
 import { gearFinish, anatomy, restore, animateBody } from "./motion.js";
@@ -164,6 +165,11 @@ export async function loadAndNormalizeModel(
     if (o.isMesh) {
       o.geometry.userData.shared = true;
       o.receiveShadow = true;
+      if (
+        kind === "weapon" &&
+        json.asset.generator === "Tacticals game adaptation"
+      )
+        hardware(o.material);
       skin ||= !!o.isSkinnedMesh;
     }
     if (axis === "auto" && o.userData.forwardAxis)
@@ -435,9 +441,18 @@ export function equipped(a, k, hands, parts, crowd = false) {
       if (!a.uncolored[k.skin]) {
         const copy = mat.clone();
         copy.vertexColors = false;
+        if (k.skin === 4) celestial(copy, o.material.map);
         a.uncolored[k.skin] = copy;
       }
       mat = a.uncolored[k.skin];
+    }
+    // The local elimination flash belongs to one view, never to another
+    // player's copy of the same finish in the instanced crowd.
+    if (hands && k.skin === 4) {
+      mat = a.firstCosmic ??= celestial(
+        mat.clone(),
+        authored ? null : o.material.map,
+      );
     }
     o.material = mat;
   });
@@ -736,7 +751,13 @@ export class Crowd {
       }
       // Cancel arbitrary bind-pose roll and bone scale while keeping the grip
       // locked to the animated hand. World pitch/yaw follows the simulation.
-      const tilt = animateReload(actor.held, q);
+      const tilt = animateReload(
+        actor.held,
+        q,
+        false,
+        Math.sin(Math.PI * Math.min(1, Math.max(0, (t + 0.22 - shot) / 0.1))) **
+          2 || 0,
+      );
       if (!carry(g, actor.held, q, 0, tilt)) {
         const matrix = actor.held.matrix;
         matrix.copy(socket.matrixWorld).invert();

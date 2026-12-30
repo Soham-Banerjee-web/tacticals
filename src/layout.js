@@ -4,27 +4,27 @@ const key = "tacticals.hud.3";
 const clamp = (x, l, h) => Math.max(l, Math.min(x, h));
 // Positions in percent of the viewport. Each orientation has a separate profile.
 const spec = [
-  ["comms", "Mic", 7, 20, 10, 17, 38],
-  ["listen", "Speaker", 14, 20, 23, 17, 38],
-  ["inspectGun", "Inspect", 65, 32, 49, 43, 38],
+  ["comms", "Mic", 71, 9, 10, 17, 38],
+  ["listen", "Speaker", 71, 19, 23, 17, 38],
+  ["inspectGun", "Inspect", 78, 29, 49, 43, 38],
   ["stick", "Move", 14, 64, 16, 68, 96],
-  ["thip", "Hip fire", 24, 21, 14, 27, 60],
-  ["tfire", "Fire", 92, 58, 86, 61, 70],
+  ["thip", "Hip fire", 24, 20, 14, 27, 60],
+  ["tfire", "Fire", 92, 56, 86, 61, 70],
   ["taim", "ADS", 82, 72, 68, 70, 52],
   ["tSpace", "Jump", 92, 78, 87, 74, 50],
-  ["tKeyC", "Slide", 72, 84, 70, 83, 50],
-  ["tKeyZ", "Prone", 63, 84, 52, 83, 50],
-  ["tKeyG", "Lethal", 94, 40, 87, 49, 48],
-  ["tKeyF", "Melee", 81, 50, 68, 57, 48],
-  ["tKeyQ", "Switch gun", 73, 32, 65, 44, 46],
-  ["tKeyR", "Reload", 82, 31, 85, 38, 46],
-  ["tDigit4", "Strike", 25, 43, 33, 40, 46],
-  ["tDigit5", "Drone", 17, 40, 14, 40, 46],
+  ["tKeyC", "Slide", 81, 85, 70, 83, 50],
+  ["tKeyZ", "Prone", 72, 76, 52, 83, 50],
+  ["tKeyG", "Lethal", 94, 35, 87, 49, 48],
+  ["tKeyF", "Melee", 80, 49, 68, 57, 48],
+  ["tKeyQ", "Switch gun", 71, 33, 65, 44, 46],
+  ["tKeyR", "Reload", 86, 34, 85, 38, 46],
+  ["tDigit4", "Strike", 29, 73, 33, 40, 46],
+  ["tDigit5", "Drone", 22, 75, 14, 40, 46],
   ["radar", "Radar", 92, 13, 91, 9, 94],
-  ["status", "HP", 14, 92, 22, 92, 132, 46],
-  ["ammo", "Ammo", 50, 91, 50, 92, 106, 54],
-  ["score", "Score", 13, 6, 17, 6, 202, 30],
-  ["bars", "Streak", 76, 94, 35, 52, 84, 44],
+  ["status", "HP", 50, 97, 50, 96, 302, 16],
+  ["ammo", "Ammo", 56, 91, 61, 91, 185, 34],
+  ["score", "Score", 10, 8, 17, 6, 128, 42],
+  ["bars", "Streak", 35, 91, 21, 91, 100, 34],
 ];
 const orientation = () => (innerWidth < innerHeight ? "portrait" : "landscape");
 const factor = () =>
@@ -34,7 +34,12 @@ function defaults() {
   return Object.fromEntries(
     spec.map(([id, label, x, y, u, v]) => [
       id,
-      { x: portrait ? u : x, y: portrait ? v : y, opacity: 100, size: 100 },
+      {
+        x: portrait ? u : x,
+        y: portrait ? v : y,
+        opacity: id.startsWith("t") || id === "stick" ? 76 : 100,
+        size: 100,
+      },
     ]),
   );
 }
@@ -198,6 +203,27 @@ export function layoutController() {
   choice.onchange = () => select(choice.value);
   size.oninput = () => {
     draft[selected].size = +size.value;
+    draw();
+  };
+  $("hudScheme").onchange = (e) => {
+    const count = Number(e.target.value);
+    if (!count) return;
+    const vertical = orientation() === "portrait";
+    draft = defaults();
+    const spot = (id, x, y) => Object.assign(draft[id], { x, y });
+    if (count >= 3) {
+      spot("thip", vertical ? 15 : 9, vertical ? 24 : 26);
+      spot("tfire", vertical ? 88 : 93, vertical ? 65 : 60);
+      spot("taim", vertical ? 71 : 83, vertical ? 65 : 63);
+    }
+    if (count === 4) {
+      spot("taim", vertical ? 87 : 92, vertical ? 24 : 34);
+      spot("tKeyG", vertical ? 72 : 84, vertical ? 27 : 34);
+      spot("tKeyR", vertical ? 83 : 81, vertical ? 44 : 76);
+      spot("tKeyC", vertical ? 64 : 74, vertical ? 78 : 87);
+      spot("tKeyZ", vertical ? 43 : 70, vertical ? 81 : 76);
+    }
+    e.target.value = "";
     draw();
   };
   $("mirrorControls").onclick = () => {

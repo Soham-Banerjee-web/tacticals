@@ -265,6 +265,39 @@ try {
   await p.setViewportSize({ width: 860, height: 420 });
   await p.waitForTimeout(330);
   assert.deepEqual(await pt("#tfire", 2), f);
+  await send("Start", { x: 205, y: 222, id: 41 });
+  await send("Move", { x: 205, y: 172, id: 41 });
+  assert.ok((await read()).walk > 0.87);
+  await send("End");
+  assert.equal((await read()).walk, 0);
+  await p.evaluate(() => {
+    testGame.sim.players[0].cd = 0;
+    testGame.sim.players[0].reload = 0;
+  });
+  const initialW = await p.evaluate(() => testGame.sim.players[0].k.w);
+  await send("Start", await pt('#ammo [data-action="swap"]', 42));
+  await send("End");
+  await read();
+  assert.notEqual(
+    await p.evaluate(() => testGame.sim.players[0].k.w),
+    initialW,
+  );
+  await p.evaluate(() => testGame.layout.edit());
+  for (const preset of [2, 3, 4]) {
+    const centres = await p.evaluate((n) => {
+      hudScheme.value = n;
+      hudScheme.onchange({ target: hudScheme });
+      return ["tfire", "taim", "thip"].map((id) => {
+        const b = document
+          .querySelector('[data-target="' + id + '"]')
+          .getBoundingClientRect();
+        return [b.x + b.width / 2, b.y + b.height / 2];
+      });
+    }, preset);
+    assert.ok(centres[0][0] > 700 && centres[2][0] < 280);
+    if (preset === 4) assert.ok(centres[1][1] < 176);
+  }
+  console.log("PASS floating movement, reserve tile, 2/3/4 finger layouts");
   assert.equal(errors.length, 0);
   console.log("PASS orientation restore");
 } finally {

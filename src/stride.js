@@ -25,6 +25,46 @@ function setup(body) {
   if (bones.some((b) => !b?.isBone)) return { skip: true };
   return { hips, bones, legs, phase: 0, dir: v(0, 0, -1), weight: 0 };
 }
+// Pivot in two short steps. The shoulder line stays aligned with aim,
+// while the planted boot retains its world heading until toe-off.
+const angle = (d) => Math.atan2(Math.sin(d), Math.cos(d));
+const up = v(0, 1, 0);
+function pivot(a, g, dt, moving) {
+  const heading = g.rotation.y;
+  if (moving || a.heading === undefined) {
+    a.heading = heading;
+    a.pivot = null;
+    for (const leg of a.legs) {
+      leg.yaw = heading;
+      leg.lift = 0;
+    }
+    return 0;
+  }
+  const delta = angle(heading - a.heading);
+  if (!a.pivot && Math.abs(delta) > 0.31) {
+    const step = MathUtils.clamp(delta, -0.91, 0.91);
+    a.pivot = { from: a.heading, step, time: 0 };
+  }
+  if (a.pivot) {
+    const p = a.pivot;
+    p.time = Math.min(1, p.time + dt / 0.355);
+    // Keep up with fast look input without winding the spine.
+    const twist = angle(heading - p.from);
+    if (Math.abs(twist) > 1.32) {
+      p.from = heading - Math.sign(twist) * 1.32;
+      p.step = Math.sign(twist) * 0.96;
+    }
+    for (const leg of a.legs) {
+      const lead = p.step * leg.side < 0;
+      const u = MathUtils.clamp((p.time - (lead ? 0 : 0.46)) / 0.54, 0, 1);
+      leg.yaw = p.from + smooth(u) * p.step;
+      leg.lift = Math.sin(Math.PI * u) * 0.062;
+    }
+    a.heading = p.from + p.step * smooth(p.time);
+    if (p.time >= 1) a.pivot = null;
+  }
+  return angle(a.heading - heading);
+}
 export function stride(actor, p, m, dt, dx, dz) {
   const { body, g } = actor;
   const a = (actor.gait ??= setup(body));
@@ -32,6 +72,7 @@ export function stride(actor, p, m, dt, dx, dz) {
   const distance = Math.hypot(dx, dz);
   if (!p.grounded || p.slide || p.pose === 2 || distance > 1 || dt > 0.18) {
     a.weight = 0;
+    a.heading = undefined;
     for (const leg of a.legs) leg.anchor = null;
     return;
   }
@@ -55,7 +96,9 @@ export function stride(actor, p, m, dt, dx, dz) {
   const step = Math.sin(a.phase * 2 * Math.PI) * a.weight;
   const local = a.dir.clone().applyQuaternion(g.quaternion.clone().invert());
   const turn = local.x * a.weight;
-  a.hips.rotateY(0.27 * turn + 0.088 * step);
+  const lag = pivot(a, g, dt, moving || a.weight > 0.12);
+  a.hips.rotateY(0.27 * turn + 0.088 * step + 0.62 * lag);
+  actor.rig?.spine.rotateY(-0.62 * lag);
   a.hips.position.y -= crouch
     ? 0
     : 0.045 + 0.025 * a.weight + 0.023 * Math.abs(step);
@@ -68,6 +111,7 @@ export function stride(actor, p, m, dt, dx, dz) {
   for (const leg of a.legs) {
     const side = leg.side,
       phase = (a.phase + (side > 0 ? 0.5 : 0)) % 1;
+    const ankleTurn = angle(leg.yaw - g.rotation.y);
     const rest = g.position
       .clone()
       .addScaledVector(
@@ -75,6 +119,8 @@ export function stride(actor, p, m, dt, dx, dz) {
         side * ((crouch ? 0.17 : 0.128) + 0.077 * Math.abs(turn)),
       )
       .addScaledVector(forward, -side * 0.042);
+    if (ankleTurn)
+      rest.sub(g.position).applyAxisAngle(up, ankleTurn).add(g.position);
     const contact = 0.39 - 0.12 * sprint;
     const reach = length * contact * 0.5;
     const landing = rest.clone().addScaledVector(a.dir, reach);
@@ -94,6 +140,7 @@ export function stride(actor, p, m, dt, dx, dz) {
     foot.y =
       MathUtils.clamp(y, p.y - 0.19, p.y + 0.3) +
       0.096 +
+      leg.lift +
       Math.sin(Math.PI * swing) *
         (0.105 + 0.105 * sprint) *
         a.weight *
@@ -106,7 +153,7 @@ export function stride(actor, p, m, dt, dx, dz) {
       .multiply(
         new Quaternion().setFromAxisAngle(
           v(0, 1, 0),
-          -0.12 * side - 0.35 * turn,
+          -0.12 * side - 0.35 * turn + ankleTurn,
         ),
       );
     ankle.multiply(

@@ -1,0 +1,476 @@
+/* Scale the ink separately from the hit area. */
+#hud {
+  --ice: #84e8ff;
+  --amber: #ffcf60;
+  --panel: linear-gradient(105deg, #0b1119c7, #0d131d87);
+  --rh: clamp(35px, 7.4vh, 58px);
+  text-shadow: 0 1px 2px #000c;
+}
+#hud #touch button,
+#hud :is(#comms, #listen, #inspectGun, #pause),
+#hud #touch #stick {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  color: #fff;
+  isolation: isolate;
+  transition: color 0.14s;
+  touch-action: none;
+}
+#hud #touch button:before,
+#hud :is(#comms, #listen, #inspectGun, #pause):before,
+#hud #touch #stick:before {
+  content: "";
+  position: absolute;
+  inset: 10%;
+  background: linear-gradient(160deg, #141a2380, #0a0f197a);
+  border-radius: 50%;
+  z-index: -1;
+  box-shadow:
+    inset 0 0 0 1px #fff3,
+    0 1px 3px #0002;
+  transition:
+    box-shadow 0.18s,
+    background 0.16s;
+}
+#hud #touch button .glyph,
+#hud :is(#comms, #listen, #inspectGun) .glyph {
+  width: 47%;
+  height: 47%;
+  filter: drop-shadow(0 1px 2px #0009);
+}
+#hud #touch :is(#tfire, #thip):before {
+  inset: 6%;
+  box-shadow:
+    inset 0 0 0 1px #ffffffa8,
+    inset 0 0 0 4px #ffffff16;
+}
+#hud #touch button:is(.active, :active),
+#hud :is(#comms, #listen)[aria-pressed="true"] {
+  color: var(--amber);
+}
+#hud #touch button:is(.active, :active):before {
+  box-shadow:
+    inset 0 0 0 2px #ffcb44,
+    0 0 13px #ffb9247a;
+  background: #38291f91;
+}
+#hud #touch :is(#tKeyR, #tKeyG).active:after {
+  content: "";
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  background: conic-gradient(#ffcf49 var(--arc), transparent 0);
+  mask: radial-gradient(closest-side, transparent 88%, #000 90%);
+}
+#hud #touch #stick:before {
+  inset: 0;
+  border: 1px solid #ffffff88;
+  box-shadow: inset 0 0 0 4px #fff2;
+  opacity: 0.47;
+}
+#hud #touch #stick i {
+  background: #fff7;
+  box-shadow: 0 2px 5px #0006;
+  opacity: 0.6;
+}
+#hud #touch #stick.moving :is(i),
+#hud #touch #stick.moving:before {
+  opacity: 1;
+}
+#hud #touch #stick.moving:after {
+  content: "";
+  position: absolute;
+  top: -14%;
+  width: 16%;
+  aspect-ratio: 1;
+  transform: rotate(45deg);
+  border-left: 3px solid #ffce55;
+  border-top: 3px solid #ffce55;
+}
+#hud #pause {
+  width: 34px;
+  height: 34px;
+  right: min(16.5vw, 24vh);
+  top: 1%;
+}
+#hud #score {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  left: 1.4%;
+  top: 2%;
+  width: clamp(124px, 17vw, 220px);
+  background: linear-gradient(90deg, #02060a8c, transparent);
+  padding: 0;
+  border: 0;
+  font: clamp(13px, 2.7vh, 20px) / 1 UI;
+  letter-spacing: 0.025em;
+  text-align: left;
+}
+#score svg {
+  width: 31%;
+  height: auto;
+  color: var(--ice);
+  filter: drop-shadow(0 1px 2px #000);
+}
+#score section {
+  flex: 1;
+}
+#score section div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#score section b {
+  width: 1.35em;
+  text-align: center;
+}
+#score section i {
+  height: 0.45em;
+  flex: 1;
+  transform: skew(-20deg);
+  background: linear-gradient(
+    to right,
+    currentColor var(--fill),
+    #151922bf var(--fill)
+  );
+  box-shadow: 0 0 0 1px #fff3;
+}
+#score footer {
+  position: static;
+  font: 0.76em UI;
+  color: white;
+  border: 0;
+  letter-spacing: 0.085em;
+  white-space: nowrap;
+}
+#hud #feed {
+  left: 1.8%;
+  right: auto;
+  top: 16%;
+  text-align: left;
+  font: clamp(10px, 2vh, 15px) / 1.28 UI;
+  opacity: 0.9;
+  letter-spacing: 0.025em;
+}
+#hud #fps {
+  top: 27% !important;
+}
+#hud #radar {
+  width: min(15vw, 22vh);
+  border: 1px solid #d9eef76b;
+  box-shadow: 0 2px 8px #0005;
+  outline: 0;
+}
+#hud #bearing {
+  width: min(40%, 390px);
+}
+#hud #heading {
+  height: clamp(15px, 3.7vh, 28px);
+}
+#hud #zone {
+  letter-spacing: 0.07em;
+  line-height: 1.12;
+  margin-top: 2px;
+}
+#hud :is(#bars, #ammo, #status) {
+  position: absolute;
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  font: clamp(11px, 2.1vh, 16px) / 1 UI;
+  letter-spacing: 0.03em;
+  right: auto;
+  padding: 0;
+  background: none;
+  line-height: 1;
+}
+#hud #bars,
+#hud #ammo {
+  bottom: 5.5%;
+  height: var(--rh);
+}
+#hud #bars {
+  left: calc(50% - 4.55 * var(--rh));
+  width: calc(3 * var(--rh));
+}
+#hud #ammo {
+  left: calc(50% - 1.37 * var(--rh));
+  transform: none;
+  width: calc(6 * var(--rh));
+  text-align: left;
+}
+#hud #ammo > *,
+#hud #bars > * {
+  background: var(--panel);
+  border: 1px solid #ffffff42;
+  color: white;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0;
+  gap: 2px;
+  min-width: 0;
+}
+#hud #ammo button,
+#hud #bars button:enabled {
+  pointer-events: auto;
+  touch-action: none;
+}
+#hud #ammo button:first-child {
+  flex: 3;
+  border-color: var(--amber);
+  border-bottom-width: 2px;
+}
+#hud #ammo button:nth-child(2) {
+  flex: 1.75;
+}
+#hud #ammo > span {
+  flex: 1.2;
+}
+#hud #ammo .glyph {
+  height: 53%;
+  width: auto;
+}
+#hud #ammo section {
+  width: 50%;
+  text-align: center;
+}
+#hud #ammo button:nth-child(2) section {
+  width: 88%;
+}
+#hud #ammo section svg {
+  width: 100%;
+  height: 1.38em;
+  display: block;
+  filter: drop-shadow(0 1px 1px #000);
+}
+#hud #ammo small {
+  font: 0.78em UI;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+  display: block;
+}
+#hud #ammo button span {
+  font-size: 0.95em;
+  align-self: center;
+  white-space: nowrap;
+}
+#hud #ammo strong {
+  font: 1.65em UI;
+}
+#hud #ammo .dry strong {
+  color: #ff6846;
+}
+#hud #bars > * {
+  flex: 1;
+  color: #dee4edb3;
+  border-radius: 2px;
+}
+#hud #bars > *:after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--amber) var(--charge),
+    transparent var(--charge)
+  );
+}
+#hud #bars small {
+  font: 0.79em UI;
+  position: absolute;
+  bottom: 1px;
+  right: 2px;
+  letter-spacing: 0;
+}
+#hud #bars svg {
+  width: 60%;
+  height: 60%;
+  margin-bottom: 3px;
+}
+#hud #bars .earned {
+  color: #1d1f22;
+  border-color: #fff0ba;
+  background: linear-gradient(#ffe594, #ffb627);
+  box-shadow: 0 0 9px #ffbe3788;
+  text-shadow: none;
+}
+#hud #status {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 1.1%;
+  align-items: center;
+  width: min(39vw, 420px);
+  gap: 5px;
+  white-space: nowrap;
+}
+#hud #status b {
+  font: inherit;
+}
+#hud #status section {
+  flex: 1;
+}
+#hud #status section div {
+  background: #0d141ab0;
+  margin: 2px 0;
+  height: 4px;
+}
+#hud #status section i {
+  margin: 0;
+  height: 100%;
+  transition: width 0.1s;
+}
+#hud #status section .stam {
+  height: 2px;
+}
+#hud #message {
+  left: 56%;
+  top: 41%;
+  transform: none;
+  font: clamp(14px, 2.8vh, 24px) UI;
+  color: #ffe260;
+  text-shadow: 0 1px 3px #2a130a;
+  max-width: 30%;
+  text-align: left;
+}
+#hud #progress {
+  bottom: 19%;
+  font-size: clamp(12px, 2.2vh, 19px);
+  white-space: nowrap;
+}
+#hud #mark.critical {
+  filter: drop-shadow(0 0 2px red) drop-shadow(0 0 2px #fe3723);
+  width: 32px;
+  height: 32px;
+}
+#hud #direction {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 39vmin;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    transparent 87%,
+    #f32b19 97%,
+    transparent
+  );
+  mask: conic-gradient(black, transparent 36deg 324deg, black);
+  opacity: 0;
+}
+#hud #medal {
+  position: absolute;
+  left: 50%;
+  top: 10%;
+  text-align: center;
+  opacity: 0;
+  color: #ffdf7c;
+  pointer-events: none;
+  font: clamp(12px, 2.6vh, 20px) UI;
+}
+#medal svg {
+  width: 10vh;
+  height: 10vh;
+  display: block;
+  margin: auto;
+  filter: drop-shadow(0 0 7px #ff9f48);
+}
+#medal b {
+  display: block;
+  letter-spacing: 0.14em;
+  background: linear-gradient(90deg, transparent, #19120eb8, transparent);
+  padding: 1px 2em;
+}
+#hud #banner {
+  font-size: clamp(16px, 3.2vh, 25px);
+  top: 27%;
+}
+#hud #progress.loading {
+  background: linear-gradient(90deg, #ffbe3f var(--percent), #fff3 0)
+    bottom/100% 2px no-repeat;
+  padding: 4px;
+}
+#hudTools {
+  max-height: 87vh;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+@media (max-aspect-ratio: 1/1) {
+  #hud {
+    --rh: min(9.3vw, 50px);
+  }
+  #hud #status {
+    width: 84%;
+    bottom: 2.6%;
+  }
+  #hud #bars,
+  #hud #ammo {
+    bottom: 6%;
+  }
+  #hud #score {
+    font-size: 12px;
+  }
+  #hud #bearing {
+    width: 50%;
+    top: 10%;
+    left: 50%;
+  }
+  #hud #radar {
+    width: 22vw;
+  }
+  #hud #feed {
+    top: 9%;
+  }
+  #hud #pause {
+    right: 25%;
+  }
+  #hud #medal {
+    top: 18%;
+  }
+  #hud #banner {
+    top: 32%;
+  }
+  #hud #message {
+    left: 52%;
+    max-width: 45%;
+  }
+}
+#hud #feed {
+  white-space: pre-line;
+}
+#scope:before,
+#scope:after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+#scope:before {
+  width: 73vmin;
+  height: 73vmin;
+  border-radius: 50%;
+  box-shadow:
+    inset -4px 6px 19px #030411cf,
+    inset 4px -6px 18px #0007;
+  background:
+    radial-gradient(ellipse at 28% -8%, #b6f4ff38, transparent 47%),
+    radial-gradient(ellipse at 70% 102%, #ffb64110, transparent 34%);
+}
+#scope:after {
+  width: 39vmin;
+  height: 39vmin;
+  background:
+    repeating-linear-gradient(to right, #101216 0 1px, transparent 1px 3.9vmin)
+      center/100% 1.6vmin no-repeat,
+    repeating-linear-gradient(to bottom, #101216 0 1px, transparent 1px 3.9vmin)
+      center/1.6vmin 100% no-repeat;
+  mask: radial-gradient(transparent 3vmin, #000 3.1vmin);
+}

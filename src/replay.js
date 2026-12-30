@@ -1,6 +1,6 @@
 // Client-side history only. A replay holds immutable copies, never simulation actors.
 const continuous =
-  "x y z yaw pitch h ads roll dip sprint motion seq legYaw".split(" ");
+  "x y z yaw pitch h ads roll dip sprint motion seq legYaw vault".split(" ");
 export class Replay {
   constructor() {
     this.history = [];
