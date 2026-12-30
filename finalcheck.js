@@ -99,7 +99,7 @@ try {
       await page.evaluate(() => typeof window.testGame),
       "undefined",
     );
-    await page.locator("#maps button").last().click();
+    await page.locator("#maps button").nth(2).click();
     await page.locator("#host").click();
     await page.locator("#entry").fill("12");
     assert.equal(await page.locator("#entry").inputValue(), "12");

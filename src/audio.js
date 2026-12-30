@@ -15,8 +15,15 @@ export function toggle() {
   muted = !muted;
   return muted;
 }
-export function sound(key, v = 1) {
+export function sound(key, v = 1, pan = 0, gun = 0) {
   if (!ctx || muted) return;
+  let output = ctx.destination;
+  if (pan && ctx.createStereoPanner) {
+    const channel = ctx.createStereoPanner();
+    channel.pan.value = Math.max(-1, Math.min(1, pan));
+    channel.connect(output);
+    output = channel;
+  }
   function voice(f, to, len, amp, delay = 0, n = false) {
     let t = ctx.currentTime + delay,
       g = ctx.createGain(),
@@ -33,7 +40,7 @@ export function sound(key, v = 1) {
     g.gain.linearRampToValueAtTime(amp * v, t + 0.004);
     g.gain.exponentialRampToValueAtTime(0.0001, t + len);
     a.connect(g);
-    g.connect(ctx.destination);
+    g.connect(output);
     s.start(t);
     s.stop(t + len + 0.01);
   }
@@ -50,6 +57,11 @@ export function sound(key, v = 1) {
       voice(1100, 4600, 0.112, 0.43, 0, true);
       voice(4500, 320, 0.117, 0.52, 0.08, true);
       break;
+    case "litter":
+      voice(122, 42, 0.14, 0.08);
+      voice(1200 + Math.random() * 800, 220, 0.19, 0.15, 0, true);
+      voice(4200, 430, 0.13, 0.085, 0.064, true);
+      break;
     case "step":
       voice(126, 41, 0.125, 0.065);
       voice(770, 170, 0.13, 0.118, 0, true);
@@ -59,9 +71,14 @@ export function sound(key, v = 1) {
       voice(650, 90, 0.26, 0.32, 0, true);
       break;
     case "shot":
-      voice(165, 36, 0.19, 0.29);
-      voice(3400, 130, 0.28, 0.69, 0, true);
-      voice(400, 72, 0.38, 0.43, 0.018, true);
+      {
+        const rate = [1, 1.31, 0.69, 0.84][gun] || 1;
+        voice(165 * rate, 35, 0.18 / rate, 0.27);
+        voice(3800 * rate, 135, 0.22 / rate, 0.59, 0, true);
+        voice(415 * rate, 72, 0.35 / rate, 0.43, 0.018, true);
+        voice(3100, 500, 0.07, 0.17, 0.049, true);
+        voice(920 * rate, 226, 0.39 / rate, 0.093, 0.119, true);
+      }
       break;
     case "boom":
       voice(90, 26, 0.79, 0.58);

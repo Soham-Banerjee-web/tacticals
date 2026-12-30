@@ -1,5 +1,18 @@
-export const maps = ["Killhouse", "Highrise Rooftop", "Desert Canal Outpost"],
-  types = ["Close quarters", "Vertical", "Long range"];
+import { districts, ridge } from "./districts.js";
+export const maps = [
+    "Killhouse",
+    "Highrise Rooftop",
+    "Desert Canal Outpost",
+    "Pine Ridge Airfield",
+    "Mill Creek",
+  ],
+  types = [
+    "Close quarters",
+    "Vertical",
+    "Long range",
+    "Woodland",
+    "Street combat",
+  ];
 export const weapons = [
   {
     name: "AK-47",
@@ -63,8 +76,8 @@ export const clamp = (x, l, h) => Math.max(l, Math.min(h, x)),
     );
 export function layout(id) {
   const boxes = [],
-    X = [17, 21, 28][id],
-    Z = [21, 23, 41][id];
+    X = [17, 21, 28, 34, 27][id],
+    Z = [21, 23, 41, 41, 31][id];
   function block(x, z, w, d, h, kind = "wall", base = 0) {
     boxes.push({ x, z, w, d, h, kind, base });
   }
@@ -94,7 +107,7 @@ export function layout(id) {
       block(-s * 16, s * 17, 5, 3, 2, "vent");
       block(s * 5, -15 * s, 4, 0.6, 1.5);
       block(-s * 4, s * 2, 2, 3, 1.2, "crate");
-    } else {
+    } else if (id === 2) {
       for (let j = 0; j < 4; j++) {
         block(
           s * (j % 2 ? 18 : 11),
@@ -112,6 +125,7 @@ export function layout(id) {
       block(s * 22, -s * 8, 4, 2, 1.3, "crate");
     }
   }
+  if (id >= 3) districts(id, block, boxes, X, Z);
   if (id === 1) block(0, 0, 15, 4, 0.35, "bridge", 2.65);
   const spawns = [
     [-X + 2, Z - 3],
@@ -129,6 +143,16 @@ export function layout(id) {
     [X * 0.59, Z - 1.55],
     [-X * 0.59, -Z + 1.55],
   ];
+  if (id >= 3) {
+    // Put the point man near the road and preserve paired team spawns.
+    for (const [a, b] of [
+      [0, 4],
+      [1, 5],
+    ])
+      [spawns[a], spawns[b]] = [spawns[b], spawns[a]];
+    spawns[0][0] = id === 3 ? -1.3 : 1.6;
+    spawns[1][0] = -spawns[0][0];
+  }
   // Reproducible on every peer. Keep the centre channels, bridges, stairs,
   // spawn clearances and a pedestrian gap around every new footprint open.
   const m = { id, boxes, X, Z, spawns };
@@ -195,6 +219,7 @@ export function layout(id) {
   return m;
 }
 export function floor(m, x, z) {
+  if (m.id === 3) return ridge(x, z);
   return m.id === 2 &&
     Math.abs(x) < 4 &&
     Math.min(...[-29, 0, 29].map((v) => Math.abs(v - z))) > 2.6
@@ -236,7 +261,31 @@ export function rayBox(o, d, b, r = 0) {
 export function cast(m, o, d, t = 150, r = 0) {
   let axis = "y",
     box = null;
-  if (d.y < 0) {
+  if (m.id === 3 && (o.y - r < 1.75 || o.y + d.y * t - r < 1.75)) {
+    // Limit ground intersection work to the height band occupied by the hills.
+    const delta = (u) =>
+      o.y + u * d.y - r - ridge(o.x + u * d.x, o.z + u * d.z);
+    let u = 0,
+      gap = delta(0);
+    for (let i = 0; i < 80 && u < t; i++) {
+      if (gap < -0.00001) break;
+      if (d.y >= 0 && o.y + u * d.y - r > 1.75) break;
+      const prev = u;
+      u += Math.max(0.15, gap / (0.55 + Math.abs(d.y)));
+      gap = delta(u);
+      if (gap <= 0) {
+        let lo = prev,
+          hi = u;
+        for (let j = 0; j < 9; j++) {
+          const h = (lo + hi) * 0.5;
+          if (delta(h) > 0) lo = h;
+          else hi = h;
+        }
+        t = Math.min(t, hi);
+        break;
+      }
+    }
+  } else if (d.y < 0) {
     let a = (r - o.y) / d.y,
       v = add(o, d, a);
     a += floor(m, v.x, v.z) / d.y;
@@ -349,7 +398,8 @@ function move(m, p, x, z, dy) {
     p.y = clamp(p.y + dy, bottom, top - p.h);
     p.grounded = p.y <= bottom + 0.0001;
     if (p.grounded || p.y + p.h >= top) p.vy = 0;
-  } else if (p.y < bottom) p.y = bottom;
+  } else if (p.y < bottom || (m.id === 3 && p.grounded && p.y - bottom < 0.06))
+    p.y = bottom;
   return true;
 }
 const streaks = {

@@ -1,0 +1,724 @@
+import * as T from "three";
+import { Batch, mesh, tex, V, PI } from "./models.js";
+
+import { floor } from "./sim.js";
+import skyImg from "./terrain/clouds.webp";
+import roadImg from "./terrain/asphalt_02.webp";
+import dirtImg from "./terrain/forest_ground_04.webp";
+import greenImg from "./terrain/rocky_terrain_02.webp";
+import barkImg from "./terrain/bark_brown_02.webp";
+import stoneImg from "./terrain/stone.webp";
+import brickImg from "./terrain/brown_brick_02.webp";
+import grassImg from "./terrain/tuft.webp";
+import mossImg from "./terrain/mossy_rock.webp";
+
+const tau = 2 * PI;
+const color = (n) => new T.Color(n);
+function clump(scene, name, geo, mat, list, cast = true) {
+  if (!list.length) return;
+  const batch = new T.InstancedMesh(geo, mat, list.length),
+    dummy = new T.Object3D();
+  batch.name = name;
+  list.forEach(([x, y, z, rx, ry, rz, w, h, d, c], i) => {
+    dummy.position.set(x, y, z);
+    dummy.rotation.set(rx, ry, rz, "YXZ");
+    dummy.scale.set(w, h, d);
+    dummy.updateMatrix();
+    batch.setMatrixAt(i, dummy.matrix);
+    if (c) batch.setColorAt(i, color(c));
+  });
+  batch.castShadow = cast;
+  batch.receiveShadow = true;
+  scene.add(batch);
+  return batch;
+}
+// These two alpha textures are precomputed by bake-trees.js.
+import tipImg from "./terrain/crown.webp";
+import boughImg from "./terrain/bough.webp";
+export function highlands(m, lite, populate) {
+  const { X, Z, id } = m,
+    forest = id === 3,
+    s = new T.Scene();
+  let seed = 889 + id;
+  const rand = () =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const sun = new T.DirectionalLight(0xffdfad, forest ? 3.05 : 3.64);
+  sun.position.set(44, 59, -38);
+  sun.castShadow = true;
+  const span = forest ? 55 : 44;
+  Object.assign(sun.shadow.camera, {
+    left: -span,
+    right: span,
+    top: span,
+    bottom: -span,
+    near: 0.1,
+    far: 170,
+  });
+  sun.shadow.mapSize.setScalar(lite ? 1024 : 2048);
+  sun.shadow.bias = -0.00013;
+  sun.shadow.normalBias = 0.032;
+  sun.shadow.autoUpdate = false;
+  sun.shadow.needsUpdate = true;
+  s.add(sun, new T.HemisphereLight(0xbdd4ef, 0x897456, 1.56));
+  s.fog = new T.FogExp2(forest ? 0xa4b0b3 : 0xc2c5bd, forest ? 0.014 : 0.012);
+  const loader = new T.TextureLoader(),
+    images = new Set();
+  function image(src) {
+    const t = loader.load(src, () => {
+      sun.shadow.needsUpdate = true;
+    });
+    t.colorSpace = T.SRGBColorSpace;
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    t.anisotropy = lite ? 1 : 4;
+    images.add(t);
+    return t;
+  }
+  const dome = mesh(
+    s,
+    new T.SphereGeometry(160, 48, 32),
+    new T.MeshBasicMaterial({
+      side: T.BackSide,
+      map: image(skyImg),
+      fog: false,
+      color: 0xffffff,
+    }),
+  );
+  dome.rotation.y = 1.95;
+  dome.renderOrder = 4;
+  const hard = new Batch(new T.MeshLambertMaterial({ vertexColors: true })),
+    stone = image(stoneImg),
+    bark = image(barkImg);
+  function masonry(map, tile) {
+    const b = new Batch(new T.MeshLambertMaterial({ vertexColors: true, map }));
+    b.tile = tile;
+    return b;
+  }
+  const brick = masonry(image(brickImg), 2.6),
+    concrete = masonry(stone, 3.8);
+  // The same relief used by player movement, projectile contacts and bot routing.
+  const plane = new T.PlaneGeometry(
+    X * 2 + 2,
+    Z * 2 + 2,
+    2 * X + 2,
+    2 * Z + 2,
+  ).rotateX(-PI / 2);
+  const p = plane.attributes.position,
+    vc = [];
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      z = p.getZ(i);
+    p.setY(i, floor(m, x, z));
+    let occlusion = 1;
+    for (const b of m.boxes) {
+      const dist = Math.hypot(
+        Math.max(0, Math.abs(b.x - x) - b.w / 2),
+        Math.max(0, Math.abs(b.z - z) - b.d / 2),
+      );
+      if (dist < 2) occlusion = Math.min(occlusion, 0.46 + 0.27 * dist);
+    }
+    vc.push(occlusion, occlusion, occlusion);
+  }
+  plane.setAttribute("color", new T.Float32BufferAttribute(vc, 3));
+  plane.computeVertexNormals();
+  const groundMat = new T.MeshLambertMaterial({
+    map: image(forest ? dirtImg : roadImg),
+    vertexColors: true,
+  });
+  const grass = image(greenImg),
+    dirt = image(dirtImg);
+  groundMat.customProgramCacheKey = () => "terrain" + id;
+  groundMat.onBeforeCompile = (shader) => {
+    shader.uniforms.moss = { value: grass };
+    shader.uniforms.dirt = { value: dirt };
+    shader.fragmentShader =
+      "uniform sampler2D moss,dirt;\n" +
+      shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `
+ vec2 p=(vMapUv-.5)*vec2(${2 * X + 2}.,${2 * Z + 2}.);
+ vec3 a=texture2D(map,p*.21).rgb;
+ vec3 g=texture2D(moss,p*.167).rgb;
+ float v=texture2D(dirt,p*.057).g;
+ float path=abs(p.x+1.4*sin(.21*p.y));
+ float variation=smoothstep(.03,.17,v+g.g*.24);
+ vec3 mixGround=${
+   forest
+     ? `mix(a*1.6,g*1.45,smoothstep(1.7,4.7,path+v*5.)*(.25+.75*variation))*
+ (1.-.46*(1.-smoothstep(.06,.32,abs(path-.89))))`
+     : `mix(a*1.35,texture2D(dirt,p*.26).rgb*1.15,smoothstep(4.5,6.6,abs(p.x)+v*3.)*smoothstep(2.,4.,abs(p.y)))`
+ };
+ diffuseColor.rgb*=mixGround*(.74+.45*variation);`,
+      );
+  };
+  const terrain = mesh(s, plane, groundMat);
+  terrain.receiveShadow = true;
+  terrain.name = "Terrain";
+  // Layered foothills beyond the perimeter fence.
+  const hills = new Batch(
+    new T.MeshLambertMaterial({
+      map: stone,
+      vertexColors: true,
+      side: T.DoubleSide,
+    }),
+  );
+  for (let i = 0; i < 3; i++) {
+    const geo = new T.PlaneGeometry(1, 1, 132, 9),
+      pos = geo.attributes.position;
+    for (let j = 0; j < pos.count; j++) {
+      let theta = ((j % 133) * tau) / 132,
+        u = Math.floor(j / 133) / 9;
+      let r = Math.max(X, Z) + 4 + i * 24 + u * 30;
+      let height =
+        (i === 0 ? 8 : i === 1 ? 25 : 44) +
+        Math.sin(theta * 9 + i) * 6 +
+        Math.cos(theta * 4 + i) * 4;
+      pos.setXYZ(
+        j,
+        r * Math.cos(theta),
+        -5 + height * u + u * rand() * 5,
+        r * Math.sin(theta),
+      );
+      geo.attributes.uv.setXY(j, (r * theta) / 12, u * 4);
+    }
+    geo.computeVertexNormals();
+    hills.put(geo, [0x51634a, 0x49555d, 0xafbcc3][i], 0, 0, 0);
+  }
+  hills.finish(s, false);
+  const trees = [],
+    foliage = [],
+    tufts = [],
+    rocks = [],
+    crowns = [];
+  function pine(x, z, w, h, y, far) {
+    trees.push([
+      x,
+      y - 0.35,
+      z,
+      0,
+      rand() * tau,
+      0,
+      w,
+      h + 0.35,
+      w,
+      rand() > 0.5 ? 0xaea49c : 0xdbccba,
+    ]);
+    const branches = far ? 0 : lite ? 30 : 42;
+    const start = far ? 0.035 : 0.18 + 0.19 * rand();
+    const top = h * (1 - start),
+      width = (0.53 + 0.22 * rand()) * top;
+    for (let a = 0; a < 2; a++)
+      crowns.push([
+        x,
+        y + h - top * 0.5,
+        z,
+        0,
+        a * PI * 0.5 + rand() * 0.15,
+        0,
+        width,
+        top,
+        1,
+        rand() > 0.5 ? 0x899581 : 0xbac39b,
+      ]);
+    if (!far)
+      for (let k = 0; k < 8; k++) {
+        const angle = k * 2.39 + h;
+        hard.cyl(
+          0x433d2e,
+          x + 0.34 * Math.cos(angle),
+          y + 1.6 + rand() * 3.5,
+          z + 0.34 * Math.sin(angle),
+          0.019,
+          0.83,
+          Math.sin(angle),
+          -Math.cos(angle),
+          0.075,
+          5,
+        );
+      }
+    for (let j = 0; j < branches; j++) {
+      const u = (j + rand()) / branches,
+        a = j * 2.39 + z;
+      const length = (0.82 - 0.65 * u) * h * (0.13 + 0.117 * rand()),
+        dy = (1 - u) * 0.58 - 0.22;
+      const offset = length * 0.44;
+      foliage.push([
+        x + Math.sin(a) * offset,
+        y + h * (start + (1 - start) * u) - dy * offset,
+        z + Math.cos(a) * offset,
+        PI * 0.5 + dy,
+        a,
+        (rand() - 0.5) * 2.65,
+        length * 1.06,
+        length * 1.25,
+        1,
+        [0x75875b, 0x9ca482, 0xa7ba86, 0xb0c398][Math.floor(rand() * 4)],
+      ]);
+    }
+  }
+  for (const b of m.boxes) {
+    const { kind, x, z, w, d, h, base: y } = b;
+    if (kind === "pine") pine(x, z, w, h, y, false);
+    if (kind === "stone") {
+      rocks.push([
+        x,
+        y + 0.33 * h,
+        z,
+        0.13,
+        0.22,
+        0.07,
+        w * 0.59,
+        h * 0.79,
+        d * 0.62,
+        0xa49d90,
+      ]);
+      for (let i = 0; i < 5; i++) {
+        const a = x + (rand() - 0.5) * w * 1.3,
+          b = z + (rand() - 0.5) * d * 1.4,
+          k = 0.17 + rand() * 0.44;
+        rocks.push([
+          a,
+          floor(m, a, b),
+          b,
+          rand(),
+          rand() * 3,
+          0,
+          k,
+          k * 0.73,
+          k,
+          0xa59c90,
+        ]);
+      }
+    }
+  }
+  for (let sign of [-1, 1]) {
+    for (let j = 0; j < 29; j++) {
+      const x = sign * (X + 2 + rand() * 13),
+        z = (rand() - 0.5) * Z * 2.55;
+      pine(x, z, 0.36 + rand() * 0.65, 7 + rand() * 17, -1, true);
+      if (Math.abs(z) < X - 1 && (!forest || Math.abs(z) > 14))
+        pine(z, sign * (Z + 3 + rand() * 9), 0.51, 8 + rand() * 11, -0.5, true);
+    }
+  }
+  const tips = image(tipImg);
+  tips.anisotropy = 1;
+  clump(
+    s,
+    "Crowns",
+    new T.PlaneGeometry(1, 1),
+    new T.MeshLambertMaterial({
+      map: tips,
+      side: T.DoubleSide,
+      alphaTest: 0.28,
+      emissive: 0x101509,
+    }),
+    crowns,
+    false,
+  );
+  const trunk = new T.CylinderGeometry(0.053, 0.52, 1, 9, 3).translate(
+    0,
+    0.5,
+    0,
+  );
+  for (let i = 0; i < trunk.attributes.uv.count; i++)
+    trunk.attributes.uv.setY(i, trunk.attributes.uv.getY(i) * 6);
+  clump(s, "Pines", trunk, new T.MeshLambertMaterial({ map: bark }), trees);
+  const needles = clump(
+    s,
+    "Needles",
+    new T.PlaneGeometry(1, 1),
+    new T.MeshLambertMaterial({
+      map: image(boughImg),
+      alphaTest: 0.32,
+      side: T.DoubleSide,
+      emissive: 0x101607,
+    }),
+    foliage,
+  );
+  needles.material.map.anisotropy = 1;
+  const rock = new T.DodecahedronGeometry(1, 1);
+  for (let i = 0; i < rock.attributes.position.count; i++) {
+    const p = rock.attributes.position,
+      x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i);
+    p.setY(i, y + 0.13 * Math.sin(6 * x + 4 * z));
+  }
+  rock.computeVertexNormals();
+  clump(
+    s,
+    "Boulders",
+    rock,
+    new T.MeshLambertMaterial({ map: image(mossImg) }),
+    rocks,
+  );
+  for (let i = 0; i < (forest ? (lite ? 1220 : 1850) : 310); i++) {
+    let cx = (rand() - 0.5) * 2 * X,
+      cz = (rand() - 0.5) * 2 * Z;
+    if (Math.abs(cx) < (forest ? 2.45 : 6)) continue;
+    for (let j = 0; j < 4; j++) {
+      const x = cx + rand() * 1.5,
+        z = cz + rand() * 1.3,
+        h = 0.27 + 0.42 * rand();
+      tufts.push([
+        x,
+        floor(m, x, z) + h * 0.46,
+        z,
+        0,
+        rand() * PI,
+        0,
+        h * 1.44,
+        h,
+        1,
+        rand() < 0.4 ? 0xb5b052 : 0x879a50,
+      ]);
+    }
+  }
+  clump(
+    s,
+    "Meadow",
+    new T.PlaneGeometry(1, 1),
+    new T.MeshLambertMaterial({
+      map: image(grassImg),
+      alphaTest: 0.28,
+      emissive: 0x42421c,
+      side: T.DoubleSide,
+    }),
+    tufts,
+    false,
+  );
+  const tin = 0x5c6564,
+    dark = 0x212624,
+    trim = 0xbcb8a9,
+    red = 0x8b3223,
+    wood = 0x64513d;
+  function signboard(str, x, y, z, w, h, sign, bg = "#243e40") {
+    const map = tex(512, (c) => {
+      c.fillStyle = bg;
+      c.fillRect(0, 0, 512, 512);
+      c.strokeStyle = "#e3ddbd";
+      c.lineWidth = 7;
+      c.strokeRect(7, 15, 498, 482);
+      c.fillStyle = "#ede5cf";
+      c.font = "900 270px sans-serif";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(str, 256, 280, 443);
+    });
+    const plate = mesh(
+      s,
+      new T.PlaneGeometry(w, h),
+      new T.MeshLambertMaterial({ map }),
+      x,
+      y,
+      z,
+    );
+    if (sign < 0) plate.rotation.y = PI;
+    plate.receiveShadow = true;
+  }
+  function building(x, z, w, d, h, sign, type, y = 0) {
+    const timber = type === "hut" || type === "shed",
+      store = type === "store";
+    const front = z + (sign * d) / 2;
+    const box = (c, a, b, e, W, H, D) =>
+      hard.box(c, x + a, y + b, front + e * sign, W, H, D);
+    if (timber) {
+      concrete.box(0x806950, x, y + h / 2 - 0.2, z, w, h + 0.4, d);
+      for (let i = 0; i < Math.floor(h / 0.24); i++)
+        box(i % 2 ? 0x4d4938 : 0x544c38, 0, i * 0.24, 0.01, w, 0.215, 0.045);
+      for (let side of [-1, 1])
+        hard.box(
+          0x383c3b,
+          x,
+          y + h + 0.49,
+          z + side * d * 0.275,
+          w + 0.72,
+          0.17,
+          d * 0.59,
+          0.31 * side,
+        );
+    } else {
+      brick.box(store ? 0xad8a74 : 0xab9f91, x, y + h * 0.5, z, w, h, d);
+      box(trim, 0, h - 0.3, 0, w + 0.26, 0.36, 0.33);
+      hard.box(tin, x, y + h, z, w + 0.45, 0.2, d + 0.42);
+      hard.box(tin, x + w * 0.17, y + h + 0.54, z, 1.9, 1.15, 1.78);
+      for (let i = 0; i < 6; i++)
+        hard.box(
+          dark,
+          x + w * 0.17,
+          y + h + 0.31 + i * 0.11,
+          z + sign * 0.9,
+          1.54,
+          0.06,
+          0.045,
+        );
+    }
+    concrete.box(0x827d72, x, y + 0.18, z, w + 0.15, 1.06, d + 0.18);
+    box(dark, 0, 1.14, 0.074, 1.39, 2.4, 0.15);
+    box(0x39504b, 0, 1.06, 0.16, 1.15, 2.13, 0.052);
+    box(0xadb898, 0.4, 1.02, 0.205, 0.09, 0.16, 0.08);
+    for (let side of [-1, 1]) {
+      for (let row = 0; row < (h > 6 ? 2 : 1); row++) {
+        const a = w * 0.27 * side,
+          b = 1.67 + row * 2.83,
+          W = w * 0.279;
+        box(0x1c2322, a, b, 0.065, W + 0.22, 1.66, 0.15);
+        box(0x43575c, a, b, 0.154, W, 1.46, 0.036);
+        box(0x63767b, a, b + 0.54, 0.184, W, 0.34, 0.03);
+        box(dark, a, b, 0.21, 0.062, 1.49, 0.045);
+        box(dark, a, b + 0.32, 0.21, W, 0.07, 0.045);
+        box(trim, a, b - 0.81, 0.21, W + 0.36, 0.13, 0.29);
+      }
+      for (let r = 0; r < 3; r++) {
+        const cx = x + side * (w * 0.5 + 0.02),
+          cz = z + (r - 1) * d * 0.245;
+        for (let row = 0; row < (h > 6 ? 2 : 1); row++) {
+          const cy = y + 1.57 + row * 2.8;
+          hard.box(0x192322, cx, cy, cz, 0.13, 1.53, d * 0.19);
+          hard.box(0x354752, cx, cy, cz, 0.16, 1.32, d * 0.164);
+          hard.box(0x5e7580, cx, cy + 0.43, cz, 0.17, 0.42, d * 0.163);
+          hard.box(dark, cx, cy, cz, 0.18, 1.46, 0.06);
+          hard.box(tin, cx, cy + 0.24, cz, 0.19, 0.075, d * 0.17);
+          hard.box(trim, cx, cy - 0.81, cz, 0.35, 0.13, d * 0.204);
+        }
+      }
+      hard.box(
+        tin,
+        x + side * (w * 0.5 + 0.08),
+        y + h - 0.22,
+        z,
+        0.23,
+        0.22,
+        d + 0.22,
+      );
+      hard.box(
+        0x9b9d91,
+        x + side * (w * 0.5 + 0.24),
+        y + 2.85,
+        z - d * 0.32,
+        0.61,
+        0.72,
+        0.92,
+      );
+      for (let r = 0; r < 6; r++)
+        hard.box(
+          dark,
+          x + side * (w * 0.5 + 0.55),
+          y + 2.65 + r * 0.08,
+          z - d * 0.32,
+          0.04,
+          0.04,
+          0.73,
+        );
+      hard.cyl(
+        tin,
+        x + side * (w * 0.5 - 0.13),
+        y + h * 0.5,
+        front + sign * 0.16,
+        0.079,
+        h,
+      );
+    }
+    if (store) {
+      box(0x344442, 0, 3.2, 1.3, w + 0.35, 0.25, 3.4);
+      box(red, 0, 3.36, 3, w + 0.46, 0.43, 0.22);
+      for (let i of [-5, 5]) box(trim, i, 1.6, 2.75, 0.14, 3.15, 0.14);
+    }
+    signboard(
+      timber
+        ? "RANGER  /  04"
+        : store
+          ? "MILL CREEK    •    FUEL"
+          : sign > 0
+            ? "GARAGE"
+            : "MOTEL",
+      x,
+      y + (store ? 3.41 : timber ? 2.96 : 3.26),
+      front + (store ? 3.14 : 0.27) * sign,
+      w * 0.53,
+      0.72,
+      sign,
+      store ? "#932e1c" : "#293c38",
+    );
+  }
+  const cables = [];
+  for (const b of m.boxes) {
+    const { kind, x, z, w, d, h, base: y, sign } = b;
+    if (["hut", "store", "shop", "shed"].includes(kind))
+      building(x, z, w, d, h, sign, kind, y);
+    if (kind === "logpile") {
+      for (let i = 0; i < 3; i++)
+        for (let j = 0; j < 3 - i; j++) {
+          hard.cyl(
+            wood,
+            x,
+            y + 0.23 + i * 0.42,
+            z + (j - 1 + i * 0.5) * 0.49,
+            0.246,
+            w,
+            0,
+            PI / 2,
+          );
+          for (let k of [-1, 1])
+            hard.cyl(
+              0xa7885e,
+              x + k * (w / 2 + 0.01),
+              y + 0.23 + i * 0.42,
+              z + (j - 1 + i * 0.5) * 0.49,
+              0.198,
+              0.04,
+              0,
+              PI / 2,
+            );
+        }
+    }
+    if (kind === "barrierLine") {
+      concrete.box(0xb7b8ac, x, 0.53, z, w, 1.05, 0.51);
+      hard.box(0xbd8b24, x, 0.78, z, w, 0.29, 0.525);
+      for (let u = -w * 0.5 + 0.23; u < w * 0.5 - 0.1; u += 0.4)
+        hard.box(dark, x + u, 0.78, z, 0.19, 0.32, 0.54, 0, 0, -0.55);
+    }
+    if (kind === "power") {
+      hard.cyl(wood, x, 4.45, z, 0.1, 9, 0, 0, 0.17);
+      hard.box(wood, x, 8.4, z, 2.7, 0.12, 0.19);
+      for (let a of [-1.17, 0, 1.17])
+        hard.cyl(dark, x + a, 8.55, z, 0.065, 0.31);
+      cables.push(b);
+    }
+    if (kind === "pump") {
+      hard.box(red, x, 0.72, z, 0.78, 1.46, 0.79);
+      hard.box(trim, x, 1.29, z, 0.84, 0.83, 0.88);
+      hard.box(dark, x, 1.32, z, 0.61, 0.44, 0.903);
+      hard.box(0xb4ddac, x, 1.34, z, 0.4, 0.16, 0.91);
+      for (let i of [-1, 1]) hard.cyl(dark, x + i * 0.42, 0.87, z, 0.034, 1.21);
+    }
+    if (kind === "truck") {
+      hard.box(dark, x, 0.61, z, w, 0.42, d);
+      hard.box(0x9ca493, x, 2.04, z + sign * 1.12, w, 2.61, d - 2.27);
+      for (let j = 0; j < 15; j++)
+        hard.box(
+          tin,
+          x,
+          2.05,
+          z + sign * (j * 0.31 - 1.11),
+          w + 0.08,
+          2.55,
+          0.057,
+        );
+      hard.box(0x445752, x, 1.15, z - sign * 2.37, w, 1.17, 2.2);
+      hard.box(0x1d3039, x, 2.11, z - sign * 2.39, w - 0.12, 0.87, 2.08);
+      hard.box(0x445752, x, 2.6, z - sign * 2.39, w, 0.18, 2.21);
+      for (let k of [-1, 1]) {
+        hard.box(trim, x + 0.91 * k, 1.22, z - sign * 3.48, 0.46, 0.25, 0.1);
+        for (let j of [-2.32, 1.36, 2.51])
+          hard.cyl(
+            0x1b1b19,
+            x + k * 1.13,
+            0.48,
+            z + sign * j,
+            0.51,
+            0.5,
+            0,
+            PI / 2,
+          );
+      }
+    }
+  }
+  cables.sort((a, b) => a.z - b.z);
+  for (let i = 1; i < cables.length; i++) {
+    const a = cables[i - 1],
+      b = cables[i];
+    for (let x of [-1.17, 0, 1.17]) {
+      const curve = new T.QuadraticBezierCurve3(
+        V(a.x + x, 8.64, a.z),
+        V((a.x + b.x) / 2 + x, 6, (a.z + b.z) / 2),
+        V(b.x + x, 8.64, b.z),
+      );
+      hard.put(new T.TubeGeometry(curve, 10, 0.019, 3, false), dark, 0, 0, 0);
+    }
+  }
+  for (const sign of [-1, 1]) {
+    for (let axis = 0; axis < 2; axis++) {
+      const len = axis ? Z : X;
+      for (let i = -len; i <= len; i += 3.5)
+        hard.cyl(
+          tin,
+          axis ? sign * X : i,
+          1.43,
+          axis ? i : sign * Z,
+          0.065,
+          2.96,
+        );
+      for (const y of [0.39, 1.62, 2.48, 2.71, 2.91])
+        hard.box(
+          tin,
+          axis ? sign * X : 0,
+          y,
+          axis ? 0 : sign * Z,
+          axis ? 0.043 : 2 * X,
+          0.04,
+          axis ? 2 * Z : 0.043,
+        );
+    }
+    if (forest) {
+      // Glazed control cab and radio aerial at the end of each access road.
+      const x = sign * 9,
+        z = -sign * (Z + 9);
+      concrete.box(0xb4aca0, x, 8, z, 4.1, 16, 4.1);
+      for (let j = 0; j < 5; j++)
+        hard.box(dark, x, 2 + j * 2.65, z, 2.61, 0.91, 4.13);
+      hard.cyl(trim, x, 15, z, 4.62, 2, 0, 0, 2.9, 8);
+      hard.cyl(0x354956, x, 16.98, z, 4.75, 2.5, 0, 0, 4.12, 8);
+      for (let i = 0; i < 8; i++)
+        hard.cyl(
+          dark,
+          x + Math.sin((i * PI) / 4) * 4.41,
+          16.97,
+          z + Math.cos((i * PI) / 4) * 4.41,
+          0.108,
+          2.6,
+        );
+      hard.cyl(0x544f47, x, 18.42, z, 5.1, 0.42, 0, 0, 5.1, 8);
+      hard.cyl(tin, x, 21, z, 0.077, 5.3);
+      hard.ball(0xc03c27, x, 23.72, z, 0.19, 0.19, 0.19);
+      const hx = -sign * 10;
+      hard.box(tin, hx, 3.5, z, 16, 7, 9);
+      for (let i = -7; i <= 7; i++)
+        hard.box(i === 0 ? dark : 0x747d79, hx + i, 3, z, 0.96, 6, 9.12);
+      hard.box(red, hx, 6.42, z, 16.1, 0.47, 9.28);
+      signboard("HANGAR     05", hx, 6.34, z + 4.7 * sign, 6, 1, sign);
+    } else {
+      building(-sign * 4, -sign * 39, 11, 7, 6.9, sign, "shop");
+      building(sign * 11, -sign * 38, 12, 8, 4.5, sign, "store");
+    }
+  }
+  if (!forest) {
+    for (let sign of [-1, 1]) {
+      hard.box(0xddd8bc, sign * 4.85, 0.008, 0, 0.13, 0.012, 2 * Z);
+      for (let z = -Z; z < Z; z += 0.54)
+        concrete.box(0xa49d94, sign * 5.59, 0.055, z, 1.27, 0.13, 0.525);
+    }
+    for (let z = -Z; z < Z; z += 4)
+      hard.box(0xdac393, 0, 0.009, z, 0.13, 0.016, 2);
+  }
+  hard.finish(s);
+  brick.finish(s);
+  concrete.finish(s);
+  return {
+    s,
+    m,
+    install: populate(m, s, sun),
+    update(cam) {
+      dome.position.copy(cam.position);
+    },
+    dispose() {
+      s.traverse((o) => {
+        if (o.geometry?.userData.shared) return;
+        o.geometry?.dispose();
+        o.material?.map?.dispose();
+        o.material?.dispose();
+      });
+      for (const image of images) image.dispose();
+      sun.shadow.dispose();
+    },
+  };
+}

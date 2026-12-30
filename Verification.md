@@ -1,3 +1,11 @@
+# Tacticals 5.2 verification
+
+[Run log](results/districts.txt) · [Browser test](district-test.js) · [Reload frame](results/reload.jpg)
+
+- All 35 simulation checks passed, including full free-for-all and 6v6 matches on each of the five maps, spawn navigation, recoil, movement, equipment and streaks.
+- Headless Chromium entered both new maps, rendered 12 combatants per match, exercised reloads and returned to the lobby. The sampled Pine Ridge frame used 54 draw calls and 382,506 triangles. Mill Creek used 61 draw calls and 376,635 triangles.
+- These counts come from the test camera at spawn. The test environment uses software rendering. A sustained 60 FPS on physical phones and desktops remains unverified.
+
 # Tacticals 5.1 verification
 
 [Run log](results/attachments.txt) · [Reaction regression test](reactions-test.js) · [Model checks](asset-test.js)

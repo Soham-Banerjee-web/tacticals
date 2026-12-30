@@ -1,8 +1,19 @@
-# Tacticals 5.1
+# Tacticals 5.2
 
 [Play the game](https://soham-banerjee-web.github.io/tacticals/) · [Browse the deployed assets](https://github.com/Soham-Banerjee-web/tacticals/tree/main/docs/assets)
 
 The loading screen counts completed asset slots. **Continue while loading** opens the menu immediately. The menu also opens automatically after eight seconds on slow networks. Choose a map and select **Instant Play**. The first frame uses the built-in models. Each downloaded model replaces its own fallback as soon as it is ready. A missing file, failed network request or denied microphone permission does not block solo play.
+
+## Field maps
+
+- [Pine Ridge Airfield](https://soham-banerjee-web.github.io/tacticals/?map=3) opens on the access road. The wooded ridges on either side provide flanking routes. Tree trunks, boulders, log piles and ranger buildings provide cover. The tower and hangars are outside the perimeter.
+- [Mill Creek](https://soham-banerjee-web.github.io/tacticals/?map=4) is a street fight between two gas stations. Use the trucks, pumps and side alleys to break lines of sight. Buildings are exterior cover.
+- Both maps have original layouts. Select a map before starting Instant Play or hosting a room. Everyone in the room should use the current build. The map query overrides the saved map selection on load. The three earlier arenas remain available.
+- The compass shows heading and sector. Desktop team matches show squad health and distance when space permits. Motion follows camera turns with damped lag that fades out during ADS. Reloads rock the magazine, seat it and cycle the bolt. Headphones make it easier to hear where footsteps and shots are coming from.
+
+| Pine Ridge Airfield | Mill Creek |
+|---|---|
+| ![Pine Ridge access road](results/pine-ridge.jpg) | ![Mill Creek main street](results/mill-creek.jpg) |
 
 ## Attachments and reactions
 
@@ -134,6 +145,7 @@ The build command bundles scripts, artwork, fonts and notices into one HTML file
 
 ## Implementation
 
+- **src/districts.js** defines the two new layouts and the forest height function. **src/highlands.js** draws the terrain, foliage and architecture. The build embeds the WebP files in **src/terrain/**.
 - **src/sim.js** holds the match rules, arena geometry, bot navigation and collision queries. The simulation advances at 90 Hz with a bounded accumulator.
 - **src/scenery.js** builds the arenas with merged static geometry, cached shadows and a mirrored water camera. The reflection target is 384 × 216 and updates every third frame.
 - **src/models.js** and **src/render.js** handle procedural weapons, camos, shared character geometry, first-person optics, instanced effects and six-part constraint ragdolls. Splatter and fragment particles are visual effects. Radial damage uses distance and line of sight.

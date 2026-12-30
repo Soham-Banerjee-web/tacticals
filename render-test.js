@@ -35,7 +35,7 @@ try {
     const selector = document.getElementById("match");
     selector.value = "tdm";
     selector.onchange();
-    for (let i of [0, 1, 2]) {
+    for (let i of [0, 1, 2, 3, 4]) {
       t.begin(i, { ...t.kit(), w: 3, gren: 1 });
       let sim = t.sim,
         a = sim.players[0],

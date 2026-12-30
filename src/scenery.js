@@ -1,3 +1,4 @@
+import { highlands } from "./highlands.js";
 import * as T from "three";
 import { Batch, V, G, mesh, PI, tex, grit, basic } from "./models.js";
 import { scatter } from "./debris.js";
@@ -25,6 +26,7 @@ gl_FragColor=vec4(c,1.);
 const vert =
   "varying vec3 wp; void main(){vec4 p=modelMatrix*vec4(position,1.);wp=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}";
 export function scenery(id, renderer, lite = false) {
+  if (id >= 3) return highlands(layout(id), lite, populateCover);
   seed = 130 + id;
   const m = layout(id),
     { X, Z } = m,

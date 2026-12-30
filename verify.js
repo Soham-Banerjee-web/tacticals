@@ -19,6 +19,7 @@ try {
   await run("render-test.js");
   await run("asset-test.js");
   await run("reactions-test.js");
+  await run("district-test.js");
   await run("touch-test.js");
   await run("room-test.js");
   await run("webrtc-test.js");

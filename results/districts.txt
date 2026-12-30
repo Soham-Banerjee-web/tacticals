@@ -1,0 +1,65 @@
+PASS Hit zones and multipliers
+PASS Fire, ADS, recoil control, attachments and reload
+PASS Hip fire stays unzoomed, interrupts sprint and preserves explicit ADS
+PASS Completed slide rises smoothly and stays standing
+PASS Auto-stand waits for slide clearance and respects manual crouch
+PASS Sliding into prone, then stand
+PASS Prone against a tight corner cannot leave the arena
+PASS Climb highrise steps and cross elevated bridge
+PASS Knife lunge rejects weapon switch mid-melee, then permits swap
+PASS Front strike 100 and melee range limit
+PASS Frag cooked in hand self-detonates once and resets on respawn
+PASS Frag bounces off wall, blast damage falls off
+PASS Thermite sticks to player, follows movement and burns for five seconds
+PASS Thermite sticks to floor
+PASS Thermite sticks to wall
+PASS Recon, airstrike and drone unlocks, impacts and charge consumption
+PASS Cycle weapons without replenishing magazines
+PASS Jumping against a low rooftop parapet stays in bounds
+   151.1 s, 627 shots, 68 eliminations
+PASS Full six-combatant match on Killhouse
+   108.4 s, 687 shots, 55 eliminations
+PASS Full six-combatant match on Highrise Rooftop
+   194.4 s, 1680 shots, 62 eliminations
+PASS Full six-combatant match on Desert Canal Outpost
+   254.3 s, 1603 shots, 65 eliminations
+PASS Full six-combatant match on Pine Ridge Airfield
+   162.7 s, 900 shots, 50 eliminations
+PASS Full six-combatant match on Mill Creek
+PASS Tactical sprint stamina, slide roll and friction, hold C, prone rear limb and recovery
+PASS Wall behind hips prevents prone, tap C reduces spread
+PASS Jump, landing camera dip and scaled fall damage
+PASS MK-62 continuous burst, looping horizontal pattern, prone and attachment control
+PASS Human seats 2 through 12 on every map, no bot fill and no 13th player
+   147.5s, 44–50 {"cover":967,"flank":293,"heard":524,"grenades":17,"crouch":234,"strafe":14266}
+PASS Full Canal 6v6 with controlled LMG opening, five eliminations, airstrike and bot finish
+   172.9s, 38–50 {"cover":1230,"flank":323,"heard":1429,"grenades":29,"crouch":223,"strafe":16460}
+PASS 6v6 Recruit on Killhouse
+   121.5s, 42–50 {"cover":827,"flank":272,"heard":1368,"grenades":43,"crouch":164,"strafe":9190}
+PASS 6v6 Regular on Highrise Rooftop
+   78.1s, 40–50 {"cover":600,"flank":148,"heard":513,"grenades":10,"crouch":100,"strafe":5557}
+PASS 6v6 Veteran on Desert Canal Outpost
+   198.4s, 24–50 {"cover":1130,"flank":454,"heard":372,"grenades":33,"crouch":304,"strafe":22751}
+PASS 6v6 Recruit on Pine Ridge Airfield
+   151.1s, 42–50 {"cover":1157,"flank":299,"heard":2015,"grenades":40,"crouch":121,"strafe":7584}
+PASS 6v6 Regular on Mill Creek
+PASS Identical snapped cover and clear routes from every spawn on all five maps
+35 checks passed
+Tacticals • http://localhost:8290
+{
+  actors: 12,
+  map: 3,
+  calls: 54,
+  tris: 382506,
+  pines: 133,
+  ground: 6035
+}
+{
+  actors: 12,
+  map: 4,
+  calls: 61,
+  tris: 376635,
+  pines: 95,
+  ground: 3705
+}
+PASS playable woodland and town, 6v6 roster, reload renders and lobby return

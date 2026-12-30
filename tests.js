@@ -258,7 +258,7 @@ check("Jumping against a low rooftop parapet stays in bounds", () => {
 let seed = 7041;
 Math.random = () =>
   (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-for (let i = 0; i < 3; i++)
+for (let i = 0; i < maps.length; i++)
   check("Full six-combatant match on " + maps[i], () => {
     let s = new Match(i, kit());
     s.players[0].bot = true;
@@ -365,7 +365,7 @@ check(
 check(
   "Human seats 2 through 12 on every map, no bot fill and no 13th player",
   () => {
-    for (let i = 0; i < 3; i++)
+    for (let i = 0; i < maps.length; i++)
       for (let n = 2; n <= 12; n++) {
         const s = new Match(i, kit(), Array.from({ length: n - 1 }, kit), {
           mode: "tdm",
@@ -443,11 +443,11 @@ check(
     complete(s);
   },
 );
-for (let i = 0; i < 3; i++)
+for (let i = 0; i < maps.length; i++)
   check(
-    "6v6 " + ["Recruit", "Regular", "Veteran"][i] + " on " + maps[i],
+    "6v6 " + ["Recruit", "Regular", "Veteran"][i % 3] + " on " + maps[i],
     () => {
-      const s = new Match(i, kit(), null, { mode: "tdm", difficulty: i });
+      const s = new Match(i, kit(), null, { mode: "tdm", difficulty: i % 3 });
       assert.equal(s.players.filter((p) => p.team === 0).length, 6);
       assert.equal(s.players.filter((p) => p.team === 1).length, 6);
       s.damage(s.players[0], s.players[2], 120, eye(s.players[2]), "head");
@@ -456,13 +456,13 @@ for (let i = 0; i < 3; i++)
     },
   );
 check(
-  "Identical snapped cover and clear routes from every spawn on all three maps",
+  "Identical snapped cover and clear routes from every spawn on all five maps",
   () => {
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < maps.length; i++) {
       const m = layout(i);
       assert.deepEqual(m, layout(i));
       const props = m.boxes.filter((b) => b.key);
-      assert.equal(props.length, 8);
+      assert.equal(props.length, [8, 8, 8, 10, 12][i]);
       for (const o of props) {
         assert.equal(o.base, floor(m, o.x, o.z));
         for (const [x, z] of m.spawns)

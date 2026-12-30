@@ -31,3 +31,16 @@ See the [game documentation](README.md#art-and-sources) for original procedural 
 | [(PBR) Mini Red Dot](https://sketchfab.com/3d-models/pbr-mini-red-dot-3527f5608bca4a90869e7a1c385c3d29) | Eric Wallbank (https://sketchfab.com/Ericwallbank) |
 | [PSO-1/ПСО-1 Sniper Scope Lowpoly Gameready](https://sketchfab.com/3d-models/pso-1-1-sniper-scope-lowpoly-gameready-423a3bd9e2344f26b3aff82e0ae185d7) | valterjherson1 (https://sketchfab.com/valterjherson1) |
 | [Solozero Bullseye Optic \| CoD:MWII](https://sketchfab.com/3d-models/solozero-bullseye-optic-codmwii-557706291f9841509445a5135886cc0d) | Vladislav (https://sketchfab.com/228vlad2228) |
+
+## Pine Ridge and Mill Creek
+
+The sky and grass textures come from the supplied [Postwar City](https://sketchfab.com/3d-models/postwar-city-exterior-scene-30b694d1a4074855a1116a15a0f75731) and the stone texture from [Lakeside](https://sketchfab.com/3d-models/lakeside-exterior-scene-07dfe01fb78c441db081646ff4c1d9e0), both by [Aurélien Martel](https://sketchfab.com/aurelien_martel). The embedded licenses specify [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Textures were extracted, resized and encoded as WebP, with the sky and grass reoriented for use in new scenes.
+
+The terrain and structures also use downsampled diffuse textures from [Poly Haven](https://polyhaven.com/license) under CC0.
+
+- [Asphalt 02](https://polyhaven.com/a/asphalt_02)
+- [Bark Brown 02](https://polyhaven.com/a/bark_brown_02)
+- [Brown Brick 02](https://polyhaven.com/a/brown_brick_02)
+- [Forest Ground 04](https://polyhaven.com/a/forest_ground_04)
+- [Mossy Rock](https://polyhaven.com/a/mossy_rock)
+- [Rocky Terrain 02](https://polyhaven.com/a/rocky_terrain_02)

@@ -3,7 +3,7 @@ import { V, tex } from "./models.js";
 import { cast, ground } from "./sim.js";
 const R = Math.random;
 export function scatter(scene, map, rand) {
-  const style = [0x827969, 0x837c77, 0xb69c79][map.id];
+  const style = [0x827969, 0x837c77, 0xb69c79, 0x645e4d, 0x585453][map.id];
   const rock = new T.DodecahedronGeometry(1, 0);
   const blades = [];
   for (let i = 0; i < 10; i++) {

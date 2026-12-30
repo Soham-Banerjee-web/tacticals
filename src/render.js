@@ -19,7 +19,16 @@ import {
   PI,
 } from "./models.js";
 import { scenery } from "./scenery.js";
-import { eye, dir, dist, clear, ground, clamp, vec } from "./sim.js";
+import {
+  reloadTimes,
+  eye,
+  dir,
+  dist,
+  clear,
+  ground,
+  clamp,
+  vec,
+} from "./sim.js";
 const $ = (id) => document.getElementById(id),
   R = Math.random;
 const v = (p) => V(p.x, p.y, p.z);
@@ -190,6 +199,7 @@ export class View {
       if (o.isInstancedMesh) o.dispose();
     });
     this.world?.dispose();
+    this.handMotion = null;
     this.current = id;
     this.world = scenery(id, this.r, this.lite);
     const s = this.world.s;
@@ -258,7 +268,14 @@ export class View {
     );
     if (id === 1) c.position.y += 2;
     if (id === 2) c.position.x *= 0.47;
-    c.lookAt(X * 0.18, thumb ? 1.2 : 2.6, -Z * 0.28);
+    if (id >= 3) {
+      c.position.set(
+        Math.sin(t * 0.12) * 3,
+        (id === 3 ? 4.7 : 3.7) + Math.sin(t * 0.23),
+        Z * 0.86 - 6 * Math.sin(t * 0.125),
+      );
+    }
+    c.lookAt(id >= 3 ? -1 : X * 0.18, thumb ? 1.2 : 2.6, -Z * 0.28);
     c.updateProjectionMatrix();
     w.update(c, t, thumb);
     r.render(w.s, c);
@@ -735,30 +752,72 @@ export class View {
         p.motion,
       reload = animateReload(g, p, true),
       slash = p.slash ? Math.sin((p.slash / 0.31) * PI) : 0;
+    // Camera input stays immediate. The receiver follows it with a short damped lag.
+    const m = (this.handMotion ??= { yaw: p.yaw, pitch: p.pitch, x: 0, y: 0 });
+    const drift = (1 - ads) * (p.pose === 2 ? 0.14 : 1);
+    const sx = clamp(
+        Math.atan2(Math.sin(p.yaw - m.yaw), Math.cos(p.yaw - m.yaw)),
+        -0.12,
+        0.12,
+      ),
+      sy = clamp(p.pitch - m.pitch, -0.095, 0.095);
+    m.yaw = p.yaw;
+    m.pitch = p.pitch;
+    m.x = (m.x + sx * 0.48) * Math.exp(-dt * 12);
+    m.y = (m.y + sy * 0.46) * Math.exp(-dt * 13);
+    const sway = clamp(m.x, -0.075, 0.075) * drift,
+      tilt = clamp(m.y, -0.06, 0.06) * drift;
+    const breath = Math.sin(t * 2.7) * 0.0032 * drift * (1 - p.motion);
+    const phase = p.reload ? 1 - p.reload / reloadTimes[p.k.w] : 0;
+    const magazine = Math.sin(PI * clamp((phase - 0.18) / 0.5, 0, 1));
+    const seat = Math.exp(-Math.pow((phase - 0.61) / 0.038, 2));
+    const bolt = Math.exp(-Math.pow((phase - 0.8) / 0.052, 2));
+    const turn =
+      (0.028 * Math.sin(p.seq) + 0.013 * Math.sin(2 * p.seq)) *
+      drift *
+      p.motion;
     hc.fov = 58;
     hc.updateProjectionMatrix();
     let sight = g.userData.sight;
     let y = sight?.y ?? [0.114, 0.142, 0.142, 0.142][p.k.optic];
     g.position.set(
-      (0.186 + bob - 0.137 * reload) * (1 - ads) - (sight?.x || 0) * ads,
-      (sight ? -0.272 : -0.192) * (1 - ads) -
+      (0.178 + bob - 0.035 * reload + sway * 0.55 + 0.032 * magazine) *
+        (1 - ads) -
+        (sight?.x || 0) * ads,
+      (sight ? -0.246 : -0.192) * (1 - ads) -
         y * ads +
         Math.abs(bob) -
-        reload * -0.22 -
+        reload * -0.144 +
+        breath -
+        tilt * 0.6 +
+        0.028 * seat -
+        0.032 * bolt -
         slash * 0.43 -
         (p.cook ? 0.18 : 0),
-      -0.406 + 0.044 * this.kick - 0.095 * ads - 0.187 * reload,
+      -0.372 + 0.036 * this.kick - 0.129 * ads - 0.157 * reload + 0.048 * bolt,
     );
     g.rotation.set(
-      0.035 * (1 - ads) + 0.034 * this.kick + 0.133 * reload,
-      0.105 * (1 - ads) + 0.45 * reload,
-      -0.09 * (1 - ads) - 0.77 * reload - 0.51 * slash,
+      0.048 * (1 - ads) +
+        0.042 * this.kick +
+        0.265 * reload +
+        0.105 * magazine +
+        0.047 * seat -
+        tilt +
+        breath,
+      0.118 * (1 - ads) + 0.31 * reload + 0.125 * magazine + sway + 0.22 * turn,
+      -0.065 * (1 - ads) -
+        0.51 * reload -
+        0.18 * magazine +
+        0.32 * bolt -
+        0.51 * slash -
+        turn +
+        sway * 0.4,
     );
     let run = p.sprint * (1 - ads);
-    g.rotation.x += 0.93 * run;
+    g.rotation.x += (0.93 + 0.059 * Math.sin(2 * p.seq)) * run;
     g.rotation.y += 0.19 * run;
     g.rotation.z -= 0.32 * run;
-    g.position.x += 0.057 * run;
+    g.position.x += (0.057 + 0.017 * Math.sin(p.seq)) * run;
     g.position.y += 0.035 * run - p.dip * 0.33;
     g.position.z += 0.083 * run;
     this.knife.visible = p.slash > 0;

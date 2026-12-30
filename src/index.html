@@ -175,6 +175,30 @@ button:disabled{opacity:.4;cursor:default}
 #hudTools #hudDock{margin-left:0}
 #touch #taim[aria-pressed="true"]{border-color:var(--y);box-shadow:0 0 0 2px #ffc23b88,inset 0 0 12px #ffbb3480}
 @media(max-width:480px){#hudTools .sens{grid-template-columns:1fr;gap:12px}.sens label{grid-template-columns:7.1em 1fr 3em}}
+
+#maps{width:100%;gap:.42vw}
+#maps .map{min-width:0}
+#maps .map span{left:.45em;bottom:.52em;font-size:clamp(11px,1.08vw,16px);overflow-wrap:normal}
+#maps .map.on{flex:1.28}
+#maps .map:nth-child(n+4){order:-1}
+@media(max-height:560px),(max-width:740px){#maps .map span{font-size:clamp(9px,1.32vw,12px);left:.34em}#lobby #maps .map{height:clamp(46px,14vh,76px)}}
+#hud{background:radial-gradient(ellipse at 50% 47%,transparent 50%,#06090949 100%),linear-gradient(#050a1038,transparent 16%)}
+#bearing{position:absolute;top:1.1%;left:50%;width:min(43%,475px);translate:-50% 0;text-align:center;line-height:1}
+#heading{width:100%;height:clamp(19px,4.4vh,33px);display:block;mask-image:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent)}
+#zone{font-size:clamp(10px,1.73vh,15px);letter-spacing:.13em;color:#ffca66;text-shadow:0 1px 3px #000}
+#hud #score{top:calc(2% + clamp(32px,6.7vh,54px));font-size:clamp(12px,1.96vh,16px);letter-spacing:.075em;border-top:0;background:linear-gradient(90deg,transparent,#0007 16%,#0007 84%,transparent);padding:.2em 1.65em}
+#radar{box-shadow:0 1px 7px #0006;outline:1px solid #0006;outline-offset:2px}
+#hud #ammo,#hud #status{font-size:clamp(14px,2.1vh,18px)}
+#hud #ammo strong{font-size:clamp(28px,5vh,42px)}
+#hud #bars{font-size:clamp(11px,1.8vh,15px);bottom:max(24%,104px)}
+#hud #status{width:min(18vw,180px)}
+#hud .tag{font-size:12px;min-width:42px;padding:0 3px;text-shadow:0 1px 3px black;background:linear-gradient(transparent,#13171860);letter-spacing:.07em}
+#hud .tag i{height:2px}
+#squad{position:absolute;left:4%;bottom:21%;display:flex;flex-direction:column;gap:6px;max-width:14vw}
+#squad span{font:12px UI,sans-serif;letter-spacing:.09em;color:#b1e6f8}
+#squad i{display:block;width:104px;max-width:100%;height:3px;margin-top:1px;background:linear-gradient(to right,#64c1db var(--hp),#13181980 var(--hp))}
+@media(pointer:coarse),(max-width:800px),(max-height:520px){#squad{display:none}#hud #bars{bottom:4%;right:22%}#hud #status{width:21vw}}
+@media(max-aspect-ratio:4/5){#bearing{width:47%;left:53%}#zone{font-size:9px}#hud #score{font-size:10px;left:53%;padding:4px}#hud #bars{bottom:15%;right:4%}#hud #status{width:32vw}}
 </style></head><body aria-busy="true">
 <div id="boot"><section role="status"><b>TACTICALS</b><div><i id="bootBar"></i></div><small id="bootCount" style="float:right">0 / 14</small><small id="bootLabel">Starting renderer</small><button id="skipLoad">Continue while loading</button></section></div>
 <canvas id="screen"></canvas>
@@ -198,7 +222,7 @@ button:disabled{opacity:.4;cursor:default}
 </section>
 <section id="hud" class="full" hidden>
 <div id="fps" style="position:absolute;right:8%;top:4%;color:white;background:#000a;padding:5px" hidden></div><div id="tags"></div><div id="scope" hidden></div><div id="hurt"></div>
-<div id="cross"></div><div id="mark"></div><div id="score" role="button" aria-label="Scoreboard" tabindex="0"></div><span id="voiceFlag" hidden></span><div id="feed"></div><div id="dead"></div><div id="progress"></div>
+<div id="bearing"><canvas id="heading" width="900" height="62"></canvas><div id="zone"></div></div><div id="squad"></div><div id="cross"></div><div id="mark"></div><div id="score" role="button" aria-label="Scoreboard" tabindex="0"></div><span id="voiceFlag" hidden></span><div id="feed"></div><div id="dead"></div><div id="progress"></div>
 <div id="banner"></div><div id="message"></div><div id="status"></div><div id="ammo"></div><div id="bars"></div><canvas id="radar" width="220" height="220"></canvas>
 <button id="pause" aria-label="Pause" data-i="pause"></button>
 <div id="touch" hidden><div id="stick"><i></i></div></div></section>

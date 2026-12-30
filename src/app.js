@@ -68,12 +68,12 @@ click("fullscreen", async () => {
 });
 let settings = { mode: "ffa", difficulty: 1 };
 let k = kit(),
-  map = 0;
+  map = 3;
 try {
   let saved = JSON.parse(localStorage.tacticals);
   if (saved) {
     k = { ...kit(), ...saved.k };
-    map = saved.map;
+    if (Number.isInteger(saved.map) && maps[saved.map]) map = saved.map;
     if (saved.settings) settings = saved.settings;
   }
 } catch {}
@@ -139,7 +139,7 @@ try {
   );
   throw e;
 }
-const images = ["MAPIMG0", "MAPIMG1", "MAPIMG2"];
+const images = ["MAPIMG0", "MAPIMG1", "MAPIMG2", "MAPIMG3", "MAPIMG4"];
 function save() {
   try {
     localStorage.tacticals = JSON.stringify({ k, map, settings });
@@ -165,6 +165,8 @@ maps.forEach((name, i) => {
   b.onclick = () => choose(i);
   $("maps").append(b);
 });
+const requested = new URLSearchParams(location.search).get("map");
+if (requested && maps[+requested]) map = +requested;
 choose(map);
 function setup() {
   settings.mode = $("match").value;
@@ -747,7 +749,8 @@ function connect(host, code, name, limit = 4) {
     } else if (
       msg.type === "start" &&
       mode !== "play" &&
-      [0, 1, 2].includes(msg.map) &&
+      Number.isInteger(msg.map) &&
+      !!maps[msg.map] &&
       Array.isArray(msg.guests) &&
       msg.guests.length <= 11 &&
       Number.isInteger(msg.slot) &&
@@ -1138,17 +1141,72 @@ function feedback(e) {
   } else if (
     self ||
     ["shot", "boom", "ignite", "step", "land"].includes(e.type)
-  )
+  ) {
+    const ear = sim.players[id],
+      at = e.o || e.pos || p,
+      dx = at.x - ear.x,
+      dz = at.z - ear.z;
+    const pan = self
+      ? 0
+      : (dx * Math.cos(ear.yaw) + dz * Math.sin(ear.yaw)) /
+        Math.max(0.5, Math.hypot(dx, dz));
     sound(
-      e.type,
-      self
-        ? 1
-        : Math.min(0.7, 4 / Math.max(1, dist(e.pos || p, sim.players[id]))),
+      e.type === "step" && sim.m.id === 3 ? "litter" : e.type,
+      self ? 1 : Math.min(0.7, 4 / Math.max(1, dist(at, ear))),
+      pan * 0.92,
+      p.k.w,
     );
+  }
+}
+function compass(p, m) {
+  const ctx = $("heading").getContext("2d"),
+    a = ((((p.yaw * 180) / Math.PI) % 360) + 360) % 360;
+  ctx.clearRect(0, 0, 900, 62);
+  ctx.textAlign = "center";
+  ctx.shadowColor = "#000";
+  ctx.shadowBlur = 4;
+  const cardinal = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  for (let i = Math.floor(a / 5) * 5 - 70; i < a + 70; i += 5) {
+    const x = 450 + (i - a) * 6.7,
+      d = (i + 360) % 360;
+    if (Math.abs(x - 450) < 38) continue;
+    ctx.fillStyle = d % 15 ? "#fffa" : "#fff";
+    ctx.fillRect(x, 3, 2, d % 15 ? 8 : 15);
+    if (!(d % 15)) {
+      ctx.font = d % 45 ? "23px UI" : "bold 28px UI";
+      ctx.fillText(d % 45 ? d : cardinal[d / 45], x, 47);
+    }
+  }
+  ctx.fillStyle = "#ffcb64";
+  ctx.font = "bold 32px UI";
+  ctx.fillText(String(Math.round(a) % 360).padStart(3, "0"), 450, 47);
+  ctx.beginPath();
+  ctx.moveTo(441, 2);
+  ctx.lineTo(459, 2);
+  ctx.lineTo(450, 14);
+  ctx.fill();
+  const zone =
+    m.id === 3
+      ? Math.abs(p.x) > 10
+        ? p.x < 0
+          ? "West Woods"
+          : "East Woods"
+        : Math.abs(p.z) < 12
+          ? "Checkpoint"
+          : "Access Road"
+      : m.id === 4
+        ? Math.abs(p.x) < 6
+          ? "Main Street"
+          : p.x * p.z < 0
+            ? "Fuel Station"
+            : "Motel"
+        : null;
+  txt("zone", maps[m.id] + (zone ? "  /  " + zone : ""));
 }
 function hud(dt) {
   const p = sim.players[id],
     m = sim.m;
+  compass(p, m);
   flash = Math.max(0, flash - dt);
   hurt = Math.max(0, hurt - dt * 1.7);
   msgTime -= dt;
@@ -1159,6 +1217,25 @@ function hud(dt) {
   if ((hudTime -= dt) > 0) return;
   hudTime = 0.065;
   if (room && paused) refreshBoard();
+  if (sim.teams && !touch) {
+    const squad = $("squad");
+    if (squad.childElementCount !== 5)
+      squad.replaceChildren(
+        ...Array.from({ length: 5 }, () => {
+          const span = document.createElement("span");
+          span.append(document.createTextNode(""), document.createElement("i"));
+          return span;
+        }),
+      );
+    let i = 0;
+    for (const a of sim.players)
+      if (sim.allies(p, a)) {
+        const row = squad.children[i++];
+        row.firstChild.nodeValue =
+          a.name + "   " + (a.hp ? Math.round(dist(p, a)) + " m" : "×");
+        row.style.setProperty("--hp", a.hp + "%");
+      }
+  } else if ($("squad").childElementCount) $("squad").replaceChildren();
   const s = Math.max(0, Math.ceil(300 - sim.t));
   txt(
     "score",

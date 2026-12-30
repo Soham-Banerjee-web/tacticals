@@ -25,6 +25,11 @@ export function animateReload(root, p, first = false) {
     rack = hold(0.69, 0.79, 0.81, 0.87),
     latch = hold(0.1, 0.25, 0.62, 0.72),
     reach = hold(0.61, 0.76, 0.83, 0.95);
+  // Arc the magazine out to the support side and rock it back into the well.
+  const rock = p.k.w === 0 && !p.k.sak;
+  const rotate = hold(0.17, 0.33, 0.51, 0.65);
+  const seat = hold(0.57, 0.615, 0.625, 0.67);
+  const outward = (rock ? 0.089 : 0.065) * drop;
   function move(key, x, y, z, rx = 0, rz = 0) {
     const node = rig[key];
     if (!node) return;
@@ -34,28 +39,29 @@ export function animateReload(root, p, first = false) {
   }
   move(
     "Magazine",
-    -0.056 * drop,
-    -0.225 * drop,
+    -outward,
+    -0.226 * drop + 0.012 * seat,
     0.03 * drop,
-    0.23 * drop,
+    (rock ? 0.36 : 0.16) * rotate,
     -0.15 * drop,
   );
   move(
     "Belt",
-    -0.056 * drop,
-    -0.225 * drop,
+    -outward,
+    -0.226 * drop + 0.012 * seat,
     0.03 * drop,
-    0.23 * drop,
+    (rock ? 0.36 : 0.16) * rotate,
     -0.15 * drop,
   );
   move("Cover", 0, 0, 0, -1.25 * latch);
   move("Bolt", 0, 0, 0.073 * rack);
   move(
     "SupportArm",
-    -0.056 * drop - 0.03 * reach,
-    -0.092 * grab - 0.225 * drop + 0.058 * reach,
+    -outward - 0.03 * reach,
+    -0.092 * grab - 0.226 * drop + 0.058 * reach + 0.012 * seat,
     0.18 * grab + 0.249 * reach + 0.073 * rack,
-    0.09 * drop,
+    0.1 * rotate,
+    -0.085 * rotate,
   );
   if (first && t > rig.last)
     for (const [mark, key] of [

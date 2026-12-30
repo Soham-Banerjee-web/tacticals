@@ -3,6 +3,7 @@ import { build } from "esbuild";
 const js = await build({
   entryPoints: ["src/app.js"],
   bundle: true,
+  loader: { ".webp": "dataurl" },
   minify: true,
   write: false,
   legalComments: "inline",
@@ -25,7 +26,7 @@ for (let [key, path] of Object.entries(assets))
 html = html.replace("GAME_JS", () =>
   js.outputFiles[0].text.replace(/<\/script/gi, "<\\/script"),
 );
-for (let i = 0; i < 3; i++)
+for (let i = 0; i < 5; i++)
   if (fs.existsSync("src/" + i + ".jpg"))
     html = html.replace("MAPIMG" + i, () =>
       fs.readFileSync("src/" + i + ".jpg").toString("base64"),
