@@ -15,6 +15,7 @@ export function animateReload(root, p, first = false, stroke = 0) {
     }
     rigs.set(root, rig);
   }
+  root.reloadPose = null;
   if (!p.reload && !rig.last) {
     if (rig.Bolt)
       rig.Bolt.o.position.z =
@@ -69,6 +70,41 @@ export function animateReload(root, p, first = false, stroke = 0) {
     0.1 * rotate,
     -0.085 * rotate,
   );
+  if (root.grips) {
+    const n = root.grips.nodes;
+    // Follow the actual moving part in weapon space, including the AK magazine arc.
+    const mag = root.worldToLocal(
+      n.MagazineSocket.getWorldPosition(n.MagazineSocket.position.clone()),
+    );
+    mag.x -= 0.032;
+    mag.z += 0.064;
+    mag.y += 0.005;
+    const handle = n.RightHandGrip.position
+      .clone()
+      .set(-0.044, 0.065, 0.02 + 0.073 * rack);
+    if (rig.Bolt?.o.geometry) {
+      const bolt = rig.Bolt.o;
+      if (!bolt.geometry.boundingBox) bolt.geometry.computeBoundingBox();
+      bolt.geometry.boundingBox.getCenter(handle);
+      root.worldToLocal(bolt.localToWorld(handle));
+      handle.x -= 0.039;
+      handle.z += 0.066;
+    }
+    const target = n.LeftHandGrip.position.clone();
+    target.x -= 0.027;
+    target.y += 0.007;
+    target.z += 0.064;
+    target.lerp(mag, grab).lerp(handle, reach);
+    root.reloadPose = { point: target, amount: 1, grab };
+    if (rig.SupportArm) {
+      const v = rig.SupportArm.o.position;
+      rig.SupportArm.o.rotation.set(0, 0, 0);
+      v.copy(target).sub(n.LeftHandGrip.position);
+      v.x += 0.027;
+      v.y -= 0.007;
+      v.z -= 0.064;
+    }
+  }
   if (first && t > rig.last)
     for (const [mark, key] of [
       [0.22, "eject"],

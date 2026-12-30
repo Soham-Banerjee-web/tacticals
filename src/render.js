@@ -1,3 +1,4 @@
+import { carry, hinge } from "./grips.js";
 import { collapse } from "./collapse.js";
 import { Traces } from "./debris.js";
 import { impact, anatomy, restore, animateBody } from "./motion.js";
@@ -112,10 +113,16 @@ function gesture(r, t) {
   const u = (t + r.phase) % 13;
   const wave = (a, b) =>
     u < a || u > b ? 0 : Math.sin((PI * (u - a)) / (b - a)) ** 2;
-  const inspect = wave(4, 7),
+  const cycle = Math.floor((t + r.phase) / 13);
+  if (cycle !== r.cycle) {
+    r.cycle = cycle;
+    r.detail = Math.random();
+  }
+  r.adjust = wave(8.3, 10.4) * (0.45 + 0.55 * r.detail);
+  const inspect = wave(4, 7) * (0.68 + 0.32 * r.detail),
     look = wave(0.2, 3.8) - wave(8, 11);
   r.head.rotateY(0.66 * look + 0.18 * inspect);
-  r.head.rotateX(-0.37 * inspect);
+  r.head.rotateX(-0.37 * inspect - 0.21 * r.adjust);
   r.spine.rotateY(0.18 * look - 0.24 * inspect);
   r.spine.rotateZ(0.07 * Math.sin(t * 1.1 + r.phase));
   return inspect;
@@ -367,6 +374,7 @@ export class View {
       );
       root.rotation.y = PI + 0.3 + 0.06 * Math.sin(t + i);
       root.updateMatrixWorld(true);
+      if (carry(root, gun, { adjust: rig?.adjust }, check)) return;
       gun.scale.setScalar(scale);
       gun.rotation.set(0.32 * check, root.rotation.y, 0.35 * check, "YXZ");
       if (hand) hand.getWorldPosition(gun.position);
@@ -387,6 +395,8 @@ export class View {
       r.setClearColor(0x131d22);
       r.clear();
     }
+    if (!lobby && !this.inspectOperator && g.parent !== s) s.add(g);
+    g.matrixAutoUpdate = true;
     g.rotation.set(
       0.09 * Math.cos(t * 0.35),
       PI / 2 + this.angle + 0.48 * Math.sin(t * 0.55),
@@ -440,15 +450,18 @@ export class View {
       root.scale.setScalar(scale);
       root.position.set(0, -0.89 * scale, 0);
       root.updateMatrixWorld(true);
-      g.scale.setScalar(scale);
-      g.rotation.set(
-        -0.06 + 0.34 * check,
-        root.rotation.y,
-        0.44 * check,
-        "YXZ",
-      );
-      if (hand) hand.getWorldPosition(g.position);
-      else g.position.copy(V(0.15, 1.25, -0.29).applyMatrix4(root.matrixWorld));
+      if (!carry(root, g, { adjust: this.display.rig?.adjust }, check)) {
+        g.scale.setScalar(scale);
+        g.rotation.set(
+          -0.06 + 0.34 * check,
+          root.rotation.y,
+          0.44 * check,
+          "YXZ",
+        );
+        if (hand) hand.getWorldPosition(g.position);
+        else
+          g.position.copy(V(0.15, 1.25, -0.29).applyMatrix4(root.matrixWorld));
+      }
     } else {
       const size =
         (box ? Math.min(1, 0.77 / (box.max.z - tip)) : 1) * (this.zoom || 1);
@@ -970,15 +983,15 @@ export class View {
     for (const arm of g.children) {
       if (!arm.isSkinnedMesh) continue;
       const support = arm.name === "SupportArm";
-      for (let i = 1; i < arm.skeleton.bones.length; i++) {
+      for (let i = 1; i <= 4; i++) {
         const release =
           Math.exp(-(((phase - 0.135 - i * 0.009) / 0.067) ** 2)) +
           Math.exp(-(((phase - 0.68 - i * 0.01) / 0.05) ** 2));
         arm.skeleton.bones[i].rotation.z = support
-          ? -0.47 * release
+          ? (g.grips?.afg ? 0.16 : 0.09) - 0.47 * release
           : i === 1
-            ? 0.31 * this.kick
-            : 0;
+            ? 0.31 * this.kick - 0.04
+            : -(g.grips?.rake || 0.09);
       }
     }
     const magazine = Math.sin(PI * clamp((phase - 0.18) / 0.5, 0, 1));
@@ -1052,6 +1065,27 @@ export class View {
     g.rotation.x += 0.22 * inspect - 0.48 * draw;
     align(g, gunKey(p.k), p.k.optic, ads, this.kick);
     if (scoped) return;
+    for (const arm of g.children) {
+      if (!arm.sleeve) continue;
+      const { joint, side, axis } = arm.sleeve;
+      const wrist = joint.position
+        .clone()
+        .add(arm.position)
+        .applyQuaternion(g.quaternion)
+        .add(g.position);
+      const elbow = hinge(
+        V(side * 0.22, -0.18, 0.06),
+        wrist,
+        V(side * 0.6, -1, 0.1),
+        0.32,
+        0.31,
+      );
+      const direction = elbow
+        .sub(wrist)
+        .normalize()
+        .applyQuaternion(g.quaternion.clone().invert());
+      joint.quaternion.setFromUnitVectors(axis, direction);
+    }
     this.knife.visible = p.slash > 0;
     this.knife.position.set(
       0.35 - 0.68 * (1 - p.slash / 0.31),

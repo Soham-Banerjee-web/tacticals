@@ -118,13 +118,8 @@ try {
         unit.held.parent === unit.socket && /righthand/i.test(unit.socket.name),
         "hand parent",
       );
-      check(
-        unit.socket
-          .getWorldPosition(unit.g.position.clone())
-          .distanceTo(unit.held.getWorldPosition(unit.g.position.clone())) <
-          0.0001,
-        "hand offset",
-      );
+      if (mode === "local")
+        check(unit.held.fitError < 0.005, "two-arm contact");
       if (mode === "public")
         check(
           unit.asset.axis === "-Z" && unit.asset.skin,

@@ -1,3 +1,4 @@
+import { arms, sockets, carry } from "./grips.js";
 import { gearFinish, anatomy, restore, animateBody } from "./motion.js";
 import { attachmentPack, mount } from "./fittings.js";
 import { rayBox } from "./sim.js";
@@ -443,7 +444,13 @@ export function equipped(a, k, hands, parts) {
   if (k.mods[2] && magazine) magazine.scale.y *= 1.32;
   root.add(gun);
   fittings(root, k, a, parts);
-  if (hands) addArms(root, V(), a.box.min.z * 0.51);
+  const fit = sockets(root, gunKey(k), a, k);
+  if (hands)
+    addArms(
+      root,
+      fit.nodes.RightHandGrip.position,
+      fit.nodes.LeftHandGrip.position.z,
+    );
   return root;
 }
 // Rigid multipart characters and carried weapons share one draw per mesh,
@@ -551,7 +558,9 @@ export class Crowd {
       rigid = [];
     g.add(body);
     const mixer = new T.AnimationMixer(body);
-    const hand = find(body, /(righthand|handr|weaponr|rhand|rightwrist)$/);
+    const hand =
+      arms(body).right?.hand ||
+      find(body, /(righthand|handr|weaponr|rhand|rightwrist)$/);
     const socket = hand || G();
     if (!hand) {
       socket.position.set(0.18, 1.28, -0.28);
@@ -685,12 +694,26 @@ export class Crowd {
       for (const m of rigid) this.submit(m);
       if (!q.hp) return;
       this.count++;
-      if (!actor.held || actor.gun !== gun || actor.pack !== this.pack) {
+      const signature = [
+        q.k.optic,
+        q.k.brake,
+        q.k.barrel,
+        +q.k.mods[0],
+        +q.k.mods[1],
+      ].join("/");
+      if (
+        !actor.held ||
+        actor.gun !== gun ||
+        actor.pack !== this.pack ||
+        actor.signature !== signature
+      ) {
+        actor.signature = signature;
         actor.pack = this.pack;
         actor.held?.removeFromParent();
         const held = (actor.held = clone(gun?.root || this.simple));
         actor.gun = gun;
         mount(held, q.k, gun, this.pack);
+        if (gun) sockets(held, gunKey(q.k), gun, q.k);
         actor.pieces = [];
         held.traverse((m) => {
           if (m.isMesh) {
@@ -704,15 +727,17 @@ export class Crowd {
       // Cancel arbitrary bind-pose roll and bone scale while keeping the grip
       // locked to the animated hand. World pitch/yaw follows the simulation.
       const tilt = animateReload(actor.held, q);
-      const matrix = actor.held.matrix;
-      matrix.copy(socket.matrixWorld).invert();
-      this.pose
-        .makeRotationFromEuler(
-          new T.Euler(q.pitch, -q.yaw, -0.47 * tilt, "YXZ"),
-        )
-        .setPosition(point(socket));
-      matrix.multiply(this.pose);
-      actor.held.updateMatrixWorld(true);
+      if (!carry(g, actor.held, q, 0, tilt)) {
+        const matrix = actor.held.matrix;
+        matrix.copy(socket.matrixWorld).invert();
+        this.pose
+          .makeRotationFromEuler(
+            new T.Euler(q.pitch, -q.yaw, -0.47 * tilt, "YXZ"),
+          )
+          .setPosition(point(socket));
+        matrix.multiply(this.pose);
+        actor.held.updateMatrixWorld(true);
+      }
       for (const m of actor.pieces) this.submit(m);
     } else if (visible && q.hp) {
       const gunRoot = gun?.root || this.simple;

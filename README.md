@@ -1,5 +1,7 @@
 # Tacticals 8.0
 
+[Operator IK development notes and test captures](Operator-IK.md)
+
 [Play](https://soham-banerjee-web.github.io/tacticals/) · [Verification](Verification.md) · [Mobile screenshot](results/arctic-touch.jpg) · [Captured reload](results/reload.mp4) · [Credits](CREDITS.md)
 
 ## Field update

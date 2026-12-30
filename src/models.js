@@ -721,7 +721,7 @@ export function glovedHand(b, x, y, z, s) {
 export function addArms(g, grip, reach) {
   for (const side of [-1, 1]) {
     const b = new KitBatch();
-    sleeves(b, grip, reach, side);
+    sleeves(b, grip, reach, side, g.grips?.nodes.LeftHandGrip.position);
     // The four digit pairs are authored immediately after the palm in glovedHand.
     const counts = b.a.map((part) => part.attributes.position.count);
     const merged = b.finish(g, false);
@@ -735,12 +735,19 @@ export function addArms(g, grip, reach) {
       weights = new Float32Array(p.count * 4);
     let start = 0;
     counts.forEach((n, i) => {
-      const finger = i >= 1 && i <= 8 ? Math.ceil(i / 2) : 0;
+      const finger = i >= 12 ? 5 : i >= 1 && i <= 8 ? Math.ceil(i / 2) : 0;
       if (finger > bones.length - 1) {
         const joint = new T.Bone(),
           knuckle = start + n;
-        joint.name = "Finger" + finger;
-        joint.position.fromBufferAttribute(p, knuckle);
+        joint.name = finger === 5 ? "Wrist" : "Finger" + finger;
+        if (finger === 5) {
+          joint.position.copy(b.wrist);
+          hand.sleeve = {
+            joint,
+            side,
+            axis: b.elbow.clone().sub(b.wrist).normalize(),
+          };
+        } else joint.position.fromBufferAttribute(p, knuckle);
         root.add(joint);
         bones.push(joint);
       }
@@ -759,15 +766,19 @@ export function addArms(g, grip, reach) {
     g.add(hand);
   }
 }
-function sleeves(b, grip, reach, side) {
+function sleeves(b, grip, reach, side, support) {
   for (const s of side ? [side] : [-1, 1]) {
     const left = s < 0,
       z = left ? (reach ?? -0.247) : (grip?.z ?? 0.098),
       x = left ? -0.047 : 0.027,
-      y = left ? (grip?.y === 0 ? 0.02 : -0.055) : (grip?.y ?? -0.144);
+      y = left
+        ? (support?.y ?? (grip?.y === 0 ? 0.02 : -0.055))
+        : (grip?.y ?? -0.144);
     glovedHand(b, x, y, z, -s);
     const start = V(x, y - 0.018, z + 0.046),
       end = V(s * (left ? 0.228 : 0.218), left ? -0.255 : -0.307, z + 0.43);
+    b.wrist = start;
+    b.elbow = end;
     const axis = end.clone().sub(start),
       len = axis.length();
     const rot = new T.Quaternion().setFromUnitVectors(
