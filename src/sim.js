@@ -453,6 +453,7 @@ export function recoil(p, shot) {
   const w = weapons[p.k.w],
     k =
       w.kick *
+      tuneWeapon(p.k).kick *
       (p.k.mods[0] ? 0.68 : 1) *
       (p.pose === 2 ? 0.05 : p.pose === 1 && !p.slide ? 0.74 : 1);
   const i = shot % 12,
@@ -472,13 +473,95 @@ export function spread(p, level = levels[1]) {
   return (
     (p.bot ? level.spread : (1 - p.ads) * 0.022 + 0.001) *
     (p.k.mods[1] ? 0.66 : 1) *
+    tuneWeapon(p.k).cone *
     (p.pose === 2 ? 0.27 : p.pose === 1 && !p.slide ? 0.65 : 1)
   );
 }
+// Shared stat model. Distances in metres, durations in seconds, angles in radians.
+export function tuneWeapon(k) {
+  const base = weapons[k.w],
+    [brake, grip, mag, quick] = k.mods;
+  const heavy = k.barrel === 1,
+    short = k.barrel === 2,
+    steady = k.stockType === 1,
+    light = k.stockType === 2;
+  const reload =
+    reloadTimes[k.w] * (mag ? 1.13 : 1) * (k.skill === 1 ? 0.81 : 1);
+  const speed =
+    1 -
+    0.04 * grip -
+    0.04 * mag -
+    0.06 * heavy +
+    0.04 * short +
+    0.07 * light -
+    0.035 * steady -
+    0.05 * !!k.overkill;
+  const ads =
+    base.ads *
+    (quick ? 1.52 : 1) *
+    (heavy ? 0.92 : short ? 1.08 : 1) *
+    (light ? 1.11 : steady ? 0.93 : 1) *
+    (k.optic >= 2 ? 0.87 : 1) *
+    (k.skill === 1 ? 0.93 : 1);
+  const range =
+    [31, 19, 80, 43][k.w] *
+    (heavy ? 1.31 : short ? 0.74 : 1) *
+    (brake ? 0.94 : 1);
+  const kick =
+    (heavy ? 0.85 : short ? 1.15 : 1) *
+    (steady ? 0.88 : light ? 1.17 : 1) *
+    (quick ? 1.06 : 1) *
+    (brake && k.brake ? 1.09 : 1);
+  const cone =
+    (k.laser === 1 ? 0.7 : k.laser === 2 ? 0.86 : 1) *
+    (short ? 0.9 : 1) *
+    (k.skill === 2 ? 1.1 : 1);
+  const delay =
+    (k.laser === 2 ? 0.64 : k.laser === 1 ? 1.18 : 1) *
+    [0.11, 0.065, 0.21, 0.16][k.w] *
+    (k.skill === 2 ? 0.65 : 1);
+  const sway =
+    (light ? 1.4 : steady ? 0.7 : 1) *
+    (quick ? 1.23 : 1) *
+    (brake && k.brake ? 0.72 : 1);
+  return { speed, ads, kick, range, cone, delay, sway, reload };
+}
+export function stats(k) {
+  const t = tuneWeapon(k),
+    p = { k, ads: 0, pose: 0 };
+  return [
+    weapons[k.w].dmg,
+    weapons[k.w].rpm,
+    100 * (1 - spread(p)),
+    4.7 * t.speed,
+    t.range,
+    1000 * recoil(p, 0).y,
+    1000 / t.ads,
+    t.reload,
+    cap(p),
+    1000 * t.delay,
+    1000 * spread(p),
+    3.2 * t.sway,
+    1000 * Math.abs(recoil(p, 0).x),
+  ];
+}
+export function activate(p, i) {
+  if (!p.slots) return;
+  p.slot = i ? 1 : 0;
+  p.k = p.slots[p.slot];
+}
 export class Match {
   constructor(id, k, guest = null, settings = {}) {
-    this.teams = !guest && settings.mode === "tdm";
-    this.limit = this.teams ? 50 : 15;
+    this.teams = guest ? settings.party === true : settings.mode === "tdm";
+    this.range = !guest && settings.mode === "range";
+    this.duration = [60, 180, 300, 600].includes(settings.duration)
+      ? settings.duration
+      : 300;
+    this.limit = [10, 20, 30, 60].includes(settings.limit)
+      ? settings.limit
+      : this.teams
+        ? 50
+        : 15;
     this.level = levels[settings.difficulty] || levels[1];
     this.score = [0, 0];
     this.noises = [];
@@ -491,7 +574,15 @@ export class Match {
       strafe: 0,
     };
     const guests = Array.isArray(guest) ? guest : guest ? [guest] : [];
-    const count = guest ? guests.length + 1 : this.teams ? 12 : 6;
+    const humans = guests.length + 1;
+    const count = guest
+      ? Math.max(humans, Math.min(12, settings.fill || 0))
+      : this.range
+        ? 6
+        : this.teams
+          ? 2 * (settings.size || 6)
+          : (settings.bots || 5) + 1;
+    const teams = [0, 0];
     if (count > 12) throw new RangeError("Too many players");
     this.m = layout(id);
     this.t = 0;
@@ -521,7 +612,12 @@ export class Match {
               "RAVEN",
               "LUX",
             ])[i],
-        bot: !guest && i > 0,
+        bot: i >= humans,
+        shots: 0,
+        hits: 0,
+        dealt: 0,
+        assists: 0,
+        contributors: {},
         k: structuredClone(
           i
             ? guests[i - 1] || {
@@ -536,10 +632,29 @@ export class Match {
         kills: 0,
         deaths: 0,
       };
+      if (p.k.second) {
+        const { second, ...primary } = p.k;
+        p.slots = [
+          primary,
+          {
+            ...second,
+            gren: primary.gren,
+            operator: primary.operator,
+            overkill: primary.overkill,
+          },
+        ];
+        activate(p, 0);
+      }
+      if (guest && this.teams) {
+        p.team =
+          i < humans ? +(settings.sides?.[i] === 1) : +(teams[1] < teams[0]);
+        if (teams[p.team] >= 6) p.team = 1 - p.team;
+      }
+      const seat = this.teams ? teams[p.team]++ * 2 + p.team : i;
       this.players.push(p);
       this.spawn(
         p,
-        this.teams ? [0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13][i] : i,
+        this.teams ? [0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13][seat] : i,
       );
     }
   }
@@ -574,6 +689,9 @@ export class Match {
         }
       });
     }
+    activate(p, 0);
+    p.contributors = {};
+    p.raise = 0;
     const [x, z] = this.m.spawns[n ?? p.team];
     Object.assign(p, {
       x,
@@ -647,6 +765,10 @@ export class Match {
   damage(p, q, amt, pos, why) {
     if (this.allies(p, q) || q.hp <= 0 || (q.inv > 0 && p !== q) || this.over)
       return;
+    if (p !== q) {
+      p.dealt += Math.min(q.hp, amt);
+      q.contributors[p.id] = this.t;
+    }
     q.hp = Math.max(0, q.hp - amt);
     q.last = this.t;
     if (why !== "thermite" || q.hp <= 0 || this.t >= (q.burnFx || 0)) {
@@ -659,12 +781,19 @@ export class Match {
       if (why === "thermite") q.burnFx = this.t + 0.1;
     }
     if (q.hp) return;
+    for (const [i, time] of Object.entries(q.contributors))
+      if (+i !== p.id && this.t - time < 8) this.players[i].assists++;
     q.respawn = 2.6;
     q.deaths++;
     q.streak = 0;
     q.cook = q.slash = q.ads = q.slide = 0;
     if (p !== q) {
       p.kills++;
+      if (["head", "torso", "limb", "body", "chest", "limbs"].includes(why)) {
+        const label = p.k.w === 0 && p.k.sak ? "SAK-21" : weapons[p.k.w].name;
+        p.byWeapon ??= {};
+        p.byWeapon[label] = (p.byWeapon[label] || 0) + 1;
+      }
       if (p.hp > 0) {
         p.streak++;
         if (p.streak === 3) p.uav = 18;
@@ -700,6 +829,8 @@ export class Match {
         }
       }
     let pos = add(o, d, h.t);
+    p.shots++;
+    if (victim) p.hits++;
     p.ammo--;
     p.cd = (60 / w.rpm) * (p.bot ? this.level.pace : 1);
     p.action = 0.09;
@@ -710,7 +841,14 @@ export class Match {
       this.damage(
         p,
         victim,
-        w.dmg * part.mul * (p.bot ? this.level.damage : 1),
+        w.dmg *
+          clamp(
+            1 - Math.max(0, h.t / tuneWeapon(p.k).range - 1) * 0.3,
+            0.55,
+            1,
+          ) *
+          part.mul *
+          (p.bot ? this.level.damage : 1),
         pos,
         part.name,
       );
@@ -978,10 +1116,14 @@ export class Match {
       Math.min(1, dt * 18);
     const busy = p.slash > 0 || p.cook > 0;
     if (u.swap && !busy) {
-      p.reserves[p.k.w] = [p.ammo, p.stock];
-      p.k.w = (p.k.w + 1) % 4;
+      p.reserves[p.slots ? p.slot : p.k.w] = [p.ammo, p.stock];
+      if (p.slots) activate(p, 1 - p.slot);
+      else p.k.w = (p.k.w + 1) % 4;
       p.reload = 0;
-      [p.ammo, p.stock] = p.reserves[p.k.w] || [cap(p), 4 * cap(p)];
+      [p.ammo, p.stock] = p.reserves[p.slots ? p.slot : p.k.w] || [
+        cap(p),
+        4 * cap(p),
+      ];
       p.cd = 0.32;
       p.burst = 0;
       this.event("swap", p);
@@ -1016,17 +1158,15 @@ export class Match {
     if (u.drone && p.drone) this.strike(p, true);
     const firing = u.fire || u.hip;
     let ads = !p.slash && !p.reload && !p.cook && (u.fire || u.aim),
-      w = weapons[p.k.w];
-    p.ads = clamp(
-      p.ads + (ads ? 1 : -1) * w.ads * dt * (p.k.mods[3] ? 1.52 : 1),
-      0,
-      1,
-    );
+      w = tuneWeapon(p.k);
+    if (p.sprinting && firing) p.raise = w.delay;
+    p.raise = Math.max(0, (p.raise || 0) - dt);
+    p.ads = clamp(p.ads + (ads ? 1 : -1) * w.ads * dt, 0, 1);
     if (!p.slash && !p.cook && !p.reload) {
       if ((u.reload || !p.ammo) && p.stock && p.ammo < cap(p)) {
-        p.reload = reloadTimes[p.k.w];
+        p.reload = w.reload;
         this.event("reload", p);
-      } else if (firing && !p.cd && p.ammo) this.shoot(p);
+      } else if (firing && !p.cd && !p.raise && p.ammo) this.shoot(p);
     }
     if (!firing) p.burst = 0;
     const moving = (u.f || 0) > 0;
@@ -1056,7 +1196,8 @@ export class Match {
       len = Math.max(1, Math.hypot(x, z)),
       speed =
         ((p.pose === 2 ? 1.35 : p.pose ? 2.6 : p.sprinting ? 8.2 : 4.7) *
-          (1 - 0.48 * p.ads)) /
+          (1 - 0.48 * p.ads) *
+          w.speed) /
         len,
       yaw = p.yaw;
     if (p.slide) {
@@ -1247,7 +1388,11 @@ export class Match {
     while (this.noises.length && this.noises[0].t < this.t - 1)
       this.noises.shift();
     this.players.forEach((p) =>
-      this.act(p, p.bot ? this.bot(p, dt) : inputs[p.id] || {}, dt),
+      this.act(
+        p,
+        p.bot ? (this.range ? {} : this.bot(p, dt)) : inputs[p.id] || {},
+        dt,
+      ),
     );
     this.bombs = this.bombs.filter((b) => this.bomb(b, dt));
     this.strikes = this.strikes.filter((s) => {
@@ -1261,7 +1406,7 @@ export class Match {
       );
       return false;
     });
-    if (this.t >= 300) this.over = true;
+    if (this.t >= this.duration) this.over = true;
   }
 }
 

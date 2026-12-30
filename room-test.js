@@ -25,6 +25,7 @@ async function open() {
   await p.addInitScript(
     () => (window.requestAnimationFrame = (f) => (window.raf = f)),
   );
+  await p.route("**/assets/**", (r) => r.abort());
   await p.goto("http://localhost:8090/", { timeout: 90000 });
   return p;
 }
@@ -85,12 +86,31 @@ try {
   await size(a, 3);
   await size(j, 3);
   console.log("PASS Lobby departure and seat reuse");
+  if (process.env.TEAM) {
+    await button(a, "copyLink");
+    assert.match(await a.locator("#link7").inputValue(), /room=/);
+    await button(g, "ready7");
+    await wait(a, () => document.querySelector("#launch").disabled);
+    await button(g, "ready7");
+    await wait(a, () => !document.querySelector("#launch").disabled);
+    await a.evaluate(() => {
+      const m = document.querySelector("#partyMode");
+      m.value = "team";
+      m.onchange();
+    });
+  }
   await button(a, "launch");
   for (const p of [a, g, j])
     await wait(
       p,
       () => testGame.mode === "play" && testGame.sim.players.length === 3,
     );
+  if (process.env.TEAM)
+    for (const p of [a, g, j])
+      assert.deepEqual(
+        await p.evaluate(() => testGame.sim.players.map((q) => q.team)),
+        [0, 1, 0],
+      );
   const index = await a.evaluate(
     () => testGame.sim.players.find((p) => p.name === "SHADE").id,
   );

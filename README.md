@@ -1,6 +1,23 @@
-# Tacticals 6.0
+# Tacticals 7.0
 
 [Play](https://soham-banerjee-web.github.io/tacticals/) · [Verification](Verification.md) · [Mobile screenshot](results/arctic-touch.jpg) · [Captured reload](results/reload.mp4) · [Credits](CREDITS.md)
+
+| 6.0 lobby | 7.0 lobby |
+|---|---|
+| ![Before](results/lobby6.jpg) | ![After](results/command.jpg) |
+| ![Gunsmith](results/workbench.jpg) | ![Secondary equipped](results/reserve.jpg) |
+
+## From lobby to match
+
+1. **Loadout** opens ten named presets. Choose a primary and a compact KRISS Vector reserve. **Overkill** opens all reserve classes at a 5% movement penalty. Both guns share the operator and grenade selection.
+2. **Gunsmith** compares the selected build with the base weapon. Hover a part to compare with the equipped build, or tap to change the draft. Scroll through the options. Each weapon can take five upgrades. Speed, recoil, spread, handling, damage falloff and reload timing use the simulation formulas. Accuracy is a spread index, not a predicted hit rate. The stock, barrel, laser and weapon perk choices tune gameplay without separate replacement meshes.
+3. **Arsenal** changes finishes. Dark Matter responds to shots and streaks. **Operators** previews the three existing characters. **Test in range** starts an unranked trial on the selected map. **Equip loadout** saves your changes in this browser.
+4. **Rules** sets the score, clock, bot count or team size. **Instant Play** opens a solo flyover countdown. Press **Q** or the swap icon to switch. Switching cancels a reload. Each slot keeps its ammunition until respawn. Select your level to review recent completed matches and weapon eliminations. XP and builds are local to this origin and browser profile.
+5. **Friends** opens private play. Refresh every client to version 7 before joining. The invite URL contains the room code, so only share it with invited players.
+
+[Operator preview](results/operator.jpg) · [7.0 test log](results/command-tests.txt)
+
+## Earlier comparisons
 
 | Pine Ridge in 5.2 | Pine Ridge in 6.0 on High |
 |---|---|
@@ -52,7 +69,7 @@ Tap the ADS icon or right-click once to aim, then again to release. A completed 
 
 Open the **keyboard icon** in the lobby for the field manual and HUD editor. Touch controls use the same SVGs in the manual, editor and game. Hold the upper-left three-round icon to hip-fire without automatic zoom. Drag that button or swipe the screen with your other thumb to look around. The large amber target on the right still fires with automatic ADS. Both buttons can be moved and resized in the HUD editor. Tap the circular arrow with the cartridge to reload. On desktop press **R**. Reloading starts automatically at zero rounds if you have reserve ammunition.
 
-- In **Gunsmith → Operator**, select **Ranger**, **Nikto** or **Velikan**. Drag the preview to rotate. The selected outfit is visible to friends. Bots cycle through all three, with the same hitboxes and ten animation clips. First-person arms use the shared glove and sleeve rig.
+- In **Operators**, select **Ranger**, **Nikto** or **Velikan**. Drag the preview to rotate. The selected outfit is visible to friends. Bots cycle through all three, with the same hitboxes and ten animation clips. First-person arms use the shared glove and sleeve rig.
 - Choose **Assault Rifle → Rifle model** for the AK-47 or SAK-21. Both use the same rifle stats. SMG equips the KRISS Vector and Sniper Rifle equips Locus Demonic. LMG keeps the MK-62. Choose Matte for the model's supplied colors. Click any gun or attachment option to return to the weapon preview. **Equip loadout** returns to the lobby.
 - Each weapon reload uses the simulation clock. The left hand travels to the magazine, the magazine comes out and goes back, then the bolt cycles. The MK-62 opens its feed cover and changes the belt. Switching guns cancels the action.
 - Killhouse has a perimeter canopy. Highrise has a circling helicopter with a spinning rotor. The Canal has layered ridges and waterside vegetation. The maps retain the same collision and spawn layouts.
@@ -104,10 +121,10 @@ Drag **Fire** with one finger while steering with another. **Controls → Custom
 1. Choose the map. Open Gunsmith to equip a weapon, optic, attachments, camo and grenade.
 2. Select **Create Room**. Enter an optional callsign and set **Room capacity** to a whole number from **2 through 12**. The default is 4. Your own seat counts, so 6 lets five guests join.
 3. Select **Create Room** again. Share the four letters with your friends privately. Each guest selects **Join Room**, enters their callsign and code, then selects **Connect**.
-4. Watch the roster and occupied seats. Select **Start match** once everyone you want is in the room. Two players are enough, even if you set a higher limit.
+4. Use **Invite link** to prefill the guest code, or **Copy code**. Watch the roster and occupied seats. Select **Start match** once everyone you want is in the room. Two players are enough, even if you set a higher limit.
 5. Keep the host tab active. Leaving before launch frees a seat. Once play begins the roster locks. Remaining players can keep playing after a guest leaves, provided the host and at least one guest remain. Closing the host ends the room. Start a new room to change capacity or play another round.
 
-Rooms use human-only Free-for-All, with a five-minute limit and a target of 15 eliminations. Fewer deaths break tied scores. Friends can choose their own loadouts. Names are limited to 14 letters, digits, hyphens or underscores. Duplicate callsigns receive a suffix.
+Select Free-for-All or Team Deathmatch. Toggle bot fill to occupy spare seats. In team rooms the host can switch a guest between Blue and Red before launch. A group can play on Blue against bots by leaving extra seats. All humans must be ready. The host’s score and duration settings apply. Fewer deaths break tied scores. Friends can choose their own loadouts. Names are limited to 14 letters, digits, hyphens or underscores. Duplicate callsigns receive a suffix.
 
 ### Connecting over the internet
 
@@ -128,7 +145,7 @@ Open [the local lobby](http://localhost:8090/) on the host. On each other device
 
 ## Bot Mode
 
-Select **Free-for-All** for one player against five bots, or **Team Deathmatch** for six per side including you. The team target is 50 eliminations with friendly fire disabled. Both modes have a five-minute clock. Select Recruit, Regular or Veteran and choose **Instant Play**. Difficulty affects reaction delay, hearing, spread, damage and grenade use. Bots investigate noise, flank, seek cover, strafe and crouch.
+Default settings use **Free-for-All** for one player against five bots, or **Team Deathmatch** for six per side including you. The team target is 50 eliminations with friendly fire disabled. Both modes have a five-minute clock. Select Recruit, Regular or Veteran and choose **Instant Play**. Difficulty affects reaction delay, hearing, spread, damage and grenade use. Bots investigate noise, flank, seek cover, strafe and crouch.
 
 Killhouse has close lanes around cargo. Highrise Rooftop has staircases and an elevated crossing. Desert Canal Outpost has long sightlines, three crossings and reflective water. Select a map to change the flythrough.
 
@@ -142,7 +159,7 @@ Click inside the game to capture the mouse. On touch devices use landscape orien
 | C, Z, Space | Tap C to crouch or slide while sprinting forward. Hold C or press Z for prone. Space jumps or stands. |
 | Left mouse, right mouse | Fire with automatic aiming down sights, toggle manual aim |
 | Mouse | Look and correct recoil |
-| R, Q | Reload, cycle weapons |
+| R, Q | Reload, swap equipped slots |
 | F or V | Melee within 2.2 m. A frontal hit deals 100 damage and a backstab is lethal. |
 | G | Hold a frag to cook its 3.5 s fuse, release to throw. Thermite ignites on contact for five seconds. |
 | 4, 5 | Aim at the intended area and call a precision airstrike or tactical drone strike |

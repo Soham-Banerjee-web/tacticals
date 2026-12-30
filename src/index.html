@@ -210,6 +210,64 @@ button:disabled{opacity:.4;cursor:default}
 @media(max-aspect-ratio:4/5){#hud #score{max-width:33%;font-size:10px;white-space:normal}#maps .map,#maps .map.on{flex-basis:28%}#hud #ammo{font-size:11px}#hud #ammo strong{font-size:21px}}
 #hud :is(#listen,#inspectGun,#comms){pointer-events:auto;border-radius:50%;background:#10182780;border:1px solid #ffffff88;display:grid;place-items:center}#hud button[aria-pressed=true]{color:#ffcb46}
 #hudTools .sens{gap:5px}#hudTools input{accent-color:#ffcb46}
+#operator{display:none}
+#home{background:linear-gradient(90deg,#050e14fa 0%,#061217c9 26%,transparent 63%),linear-gradient(0deg,#070d13eb,transparent 24%,transparent 76%,#070f17d1)}
+#home.workshop{background:linear-gradient(90deg,#061116df,transparent 49%,#09111882)}
+#home nav{gap:1.35vw;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
+#home header{gap:2.3vw}
+#home nav button{font-size:clamp(12px,1.28vw,19px);white-space:nowrap;flex:none}
+#rotate{position:absolute;left:53%;right:0;top:12%;bottom:9%;cursor:grab;touch-action:none}
+.workshop #rotate,.workshop #profile{display:none}
+#profile{position:absolute;top:14%;right:var(--pad);background:#071117a6;padding:7px 13px;border-left:2px solid var(--y);text-align:left;display:block;font-size:clamp(12px,1.4vw,18px);letter-spacing:.08em}
+#profile i{height:2px;background:#5c6f78;display:block;margin-top:3px}
+#profile em{display:block;height:2px;background:var(--y)}
+#kitTag{background:#0e171dbd;padding:6px 14px}
+#kitTag b{font-size:clamp(14px,1.55vw,23px)}
+#kitTag small{font-size:11px}
+#lobby .kicker{cursor:pointer}
+#lobby .kicker:after{content:' /  RULES  +';color:#dce7ec;font-size:.82em}
+#bench{width:29vw;top:13%;bottom:9%;left:3vw;gap:1vh;justify-content:start}
+#groups{touch-action:pan-y;overflow-y:auto;flex:1;padding-right:5px}
+#bench h2{font-size:clamp(21px,3.3vh,36px);display:block}
+#bench input,#bench select,#content select{font-size:16px;letter-spacing:.06em;padding:7px;background:#16262d;width:100%;border:var(--line);color:white;height:auto}
+#bench .options{gap:4px}
+#bench .options button{background:#283942ac;border:1px solid #7681894d;text-align:left;font-size:clamp(12px,1.03vw,17px);padding:.45em;min-height:30px}
+#bench .options .on{color:#ffcc5e;border-color:#ffbe42;background:#4d3918a6}
+#bench #save{min-height:33px;height:5.5vh;font-size:16px}
+#stats{width:23%;left:auto;right:2%;top:14%;bottom:10%;overflow:auto;touch-action:pan-y;background:#091318ca;text-align:left;padding:1.25vw;line-height:1.15;border-top:2px solid var(--y);font-size:clamp(12px,1vw,17px);letter-spacing:.035em}
+#stats div{display:flex;justify-content:space-between;margin:.74em 0 .25em;gap:4px}
+#stats u{font-size:.86em;color:#a8bdc4;text-decoration:none}
+#stats i{display:block;height:3px;background:#435258}
+#stats em{display:block;background:var(--y);height:100%;transition:width .28s}
+#stats b{font-size:1.18em}
+#stats small{font-size:.85em}
+#stats p,#bench p{font-size:clamp(12px,1vw,16px)}
+#zoom{position:absolute;left:34%;width:39%;bottom:11%;text-align:center;font-size:14px}
+#zoom button{padding:6px 10px;background:#101d23d9;border:var(--line)}
+#zoom span{display:block;color:var(--y);min-height:1.5em}
+#smith:not([hidden]),#lobby:not([hidden]){animation:fieldIn .26s ease-out}
+@keyframes fieldIn{from{opacity:.2;transform:translateY(8px)}}
+#content .rule{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6px}
+#content input[type=checkbox]{width:22px;height:22px;accent-color:var(--y)}
+#intro7{position:absolute;inset:0;display:grid;place-content:center;background:linear-gradient(90deg,#02080ccd,#04111966);text-align:center;pointer-events:none;z-index:5}
+#intro7 strong{font:clamp(32px,6vw,80px) Title}
+#intro7 span{font:clamp(15px,2vw,24px) UI;letter-spacing:.12em}
+@media(max-aspect-ratio:4/5){
+#home header{gap:8px}#home .brand{display:none}#home #lobby{width:69vw;top:12%;gap:1.7vh;bottom:9%;justify-content:end}
+#home h1{font-size:11vw}#home .subtitle{font-size:9px}
+#home #kitTag{bottom:8%;right:3%;font-size:10px}#home #kitTag b{font-size:11px}
+#home #profile{top:10%;left:3%;right:auto}
+#home #bench{width:52%;top:43%;bottom:8%;left:3%}#home #stats{width:40%;top:43%;right:3%;bottom:8%;padding:8px}
+#home #zoom{top:35%;bottom:auto;left:3%;width:94%}
+#rotate{left:40%;top:9%;bottom:57%}
+}
+@media(max-height:550px){#stats div{margin:.55em 0 .15em}#home #bench h2{font-size:17px}#home #zoom{font-size:12px}#zoom button{padding:5px}#profile{top:14%;padding:4px 7px}#kitTag{padding:4px 8px}#home header{gap:1.2vw}#home nav{gap:1vw}#home .right{gap:4px}}
+#modal.party7{place-items:center start;background:linear-gradient(90deg,#04090cf5,transparent 66%);backdrop-filter:none;padding-left:2vw}
+#modal.party7 .panel{width:min(42vw,520px);gap:8px;padding:16px}
+#modal.party7 #content{gap:8px}
+#modal.party7 #roster button{float:right;color:var(--y);padding:2px}
+#home:has(~#modal.party7) #lobby,#home:has(~#modal.party7) #kitTag{visibility:hidden}
+@media(max-aspect-ratio:4/5){#modal.party7{place-items:end center}#modal.party7 .panel{width:95vw;max-height:60vh}}
 </style></head><body aria-busy="true">
 <div id="boot"><section role="status"><b>TACTICALS</b><div><i id="bootBar"></i></div><small id="bootCount" style="float:right">0 / 14</small><small id="bootLabel">Starting renderer</small><button id="skipLoad">Continue while loading</button></section></div>
 <canvas id="screen"></canvas>
@@ -217,22 +275,22 @@ button:disabled{opacity:.4;cursor:default}
 <img id="operator" alt="" src="data:image/webp;base64,OPERATOR_DATA">
 <div id="shade"></div><canvas id="sparks"></canvas>
 <header><svg class="brand" viewBox="0 0 64 46"><path d="M0 2h64l-8 10H8zM10 16h19v27L19 31v-6zM54 16H35v27l10-12v-6z"/></svg>
-<nav><button class="on" id="deploy">Deploy</button><button id="arm">Gunsmith</button><button id="help" aria-label="Controls"></button></nav>
+<nav><button class="on" id="deploy">Deploy</button><button id="kits">Loadout</button><button id="ops">Operators</button><button id="arm">Gunsmith</button><button id="arsenal">Arsenal</button><button id="friends">Friends</button><button id="help" aria-label="Controls"></button></nav>
 <div class="right"><button id="graphics" aria-label="Graphics" title="Graphics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22"><path d="M2 6h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="6" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg></button><button id="sound" aria-label="Toggle sound"></button><button id="fullscreen" aria-label="Toggle fullscreen" data-i="full"></button></div></header>
-<main id="lobby">
-<div><div class="kicker">Bot mode</div><h1>TACTICALS</h1><div class="subtitle" id="rules">15 eliminations <i></i> 5 minutes <i></i> 6 players</div></div>
+<div id="rotate"></div><button id="profile"></button><main id="lobby">
+<div><button id="rulesBtn" class="kicker">Battle training</button><h1>TACTICALS</h1><div class="subtitle" id="rules">15 eliminations <i></i> 5 minutes <i></i> 6 players</div></div>
 <div class="optionset"><div class="setup">
-<label>Match setup<select id="match"><option value="ffa">Free-for-all</option><option value="tdm">Team Deathmatch · 6v6</option></select></label>
+<label>Match setup<select id="match"><option value="ffa">Free-for-all</option><option value="tdm">Team Deathmatch</option><option value="range">Training range</option></select></label>
 <label>Bot difficulty<select id="difficulty"><option value="0">Recruit</option><option value="1" selected>Regular</option><option value="2">Veteran</option></select></label></div>
 <div class="actions"><button class="gold" id="solo" data-i="play">Instant Play</button><button class="alt" id="host" data-i="plus">Create Room</button><button class="alt" id="join" data-i="users">Join Room</button></div></div>
 <div><div class="row"><span class="small">Select map</span><small id="mode" style="margin-left:auto"></small></div><div id="maps"></div></div>
 </main>
 <button id="kitTag"><div><small>Active loadout</small><b id="active"></b></div></button>
-<section class="full" id="smith" hidden><div id="bench"><h2>Gunsmith</h2><div id="groups"></div><button class="gold" id="save">Equip loadout</button></div><div id="stats"></div></section>
+<section class="full" id="smith" hidden><div id="bench"><h2>Gunsmith</h2><div id="groups"></div><button class="gold" id="save">Equip loadout</button></div><div id="stats"></div><div id="zoom"><span id="notice7"></span><button id="out7">−</button> <button id="test7">Test in range</button> <button id="in7">+</button></div></section>
 <footer><span>System online</span><span id="sector"></span></footer>
 </section>
 <section id="hud" class="full" hidden>
-<div id="fps" style="position:absolute;right:8%;top:4%;color:white;background:#000a;padding:5px" hidden></div><div id="tags"></div><div id="scope" hidden></div><div id="hurt"></div>
+<div id="intro7" hidden></div><div id="fps" style="position:absolute;right:8%;top:4%;color:white;background:#000a;padding:5px" hidden></div><div id="tags"></div><div id="scope" hidden></div><div id="hurt"></div>
 <div id="bearing"><canvas id="heading" width="900" height="62"></canvas><div id="zone"></div></div><div id="squad"></div><div id="cross"></div><div id="mark"></div><div id="score" role="button" aria-label="Scoreboard" tabindex="0"></div><span id="voiceFlag" hidden></span><div id="feed"></div><div id="dead"></div><div id="progress"></div>
 <div id="banner"></div><div id="message"></div><div id="status"></div><div id="ammo"></div><div id="bars"></div><canvas id="radar" width="220" height="220"></canvas>
 <button id="pause" aria-label="Pause" data-i="pause"></button>

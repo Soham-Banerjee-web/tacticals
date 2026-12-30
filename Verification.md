@@ -1,3 +1,22 @@
+# 7.0 release verification
+
+[Run log](results/command-tests.txt) · [Before and after](README.md) · [Gunsmith](results/workbench.jpg) · [Switched to reserve](results/reserve.jpg)
+
+The comparison uses the same 960 × 540 touch viewport and Pine Ridge map. The 6.0 lobby comes from the HTML in eb4a3a2. The 7.0 frames come from the instrumented local build with actual GLB assets. The gameplay capture uses controlled simulation time for reproducibility.
+
+- Simulation covered free-for-all and team matches, clear routes, independent slot ammunition, interrupted reloads, modifiers, cooperative bot fill and team damage rules.
+- Chromium testing used the local signaling server and relay with three players plus a rejected fourth client. The test exercised the link field, ready gate, default Blue/Red/Blue assignment, input replication, disconnects and seat reuse. Voice used simulated microphone sources. Bot fill was tested in simulation separately. Public matchmaking, real microphones and adverse network conditions need hardware tests.
+- Touch tests covered concurrent movement and drag firing, toggle ADS, sensitivity, orientation and HUD position restoration.
+- The profile stores completed-match XP, history and weapon eliminations in local storage. It has no online identity or cloud save. Private invite links require the guest to connect. There is no persistent friend directory, public queue, matchmaking rank, new operator skeleton, bespoke Mythic finisher, or objective mode in this release. Dark Matter builds on existing weapon materials. A separate shotgun and sidearm asset set is still needed for those classes.
+
+## Reproduction
+
+Use Node 22, npm ci and Chromium. Set CHROME to the executable path. Run node tests.js, then DEBUG_GAME=1 node build.js and node server.js. In another shell run node command-test.js, TEAM=1 node room-test.js, node touch-test.js and node asset-test.js separately. Run node voice-test.js for the transport test. Stop the local server and run node build.js without DEBUG_GAME before publishing docs. The room regression can block model downloads to reduce the cost of four browser contexts. Asset tests run separately.
+
+## Rendering measurements
+
+Chromium, SwiftShader software WebGL, six forced readbacks after warm-up at 960 × 540, with other browser checks sharing CPU time, averaged **0.126 frames/s**. Three.js reported 51 geometries and 32 textures. The browser estimated a 29.4 MB JS heap. A prior 864 × 486 sample returned 0.245 frames/s. Those samples differ in workload and cannot measure a version-to-version performance change. Synchronous readback blocks the CPU and this machine has no representative graphics hardware. No GPU byte count, phone battery measurement, thermal test or sustained hardware FPS result is available. The 60/90/120 settings are requested caps.
+
 # Tacticals 6.0 verification
 
 [Simulation and browser logs](results/field-tests.txt) · [High preset screenshot](results/forest-high.jpg) · [5.2 comparison](results/pine-ridge.jpg) · [Mobile screenshot](results/arctic-touch.jpg) · [Recorded reload](results/reload.mp4)

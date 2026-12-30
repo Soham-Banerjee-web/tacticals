@@ -4,7 +4,9 @@ import { RoomVoice } from "./voice.js";
 import { layoutController } from "./layout.js";
 import { View } from "./render.js";
 import {
-  reloadTimes,
+  tuneWeapon,
+  stats,
+  activate,
   maps,
   types,
   kit,
@@ -172,7 +174,9 @@ function choose(n) {
       child.offsetLeft - strip.clientWidth / 2 + child.offsetWidth / 2;
   txt("mode", types[n]);
   txt("sector", "Sector 0" + (n + 1) + "   /   " + maps[n]);
-  txt("active", weaponLabel(k) + "   +");
+  txt("active", weaponLabel(k) + "  /  " + weaponLabel(k.second || { w: 1 }));
+  $("kitTag").querySelector("small").textContent =
+    collection.items[collection.active].name;
   document
     .querySelectorAll(".map")
     .forEach((b, i) => b.classList.toggle("on", i === map));
@@ -187,14 +191,19 @@ maps.forEach((name, i) => {
 });
 const requested = new URLSearchParams(location.search).get("map");
 if (requested && maps[+requested]) map = +requested;
-choose(map);
 function setup() {
   settings.mode = $("match").value;
   settings.difficulty = +$("difficulty").value;
+  const team = settings.mode === "tdm",
+    size = settings.size || 6;
   $("rules").innerHTML =
-    settings.mode === "tdm"
-      ? "50 team kills <i></i> 5 minutes <i></i> 6 vs 6"
-      : "15 eliminations <i></i> 5 minutes <i></i> 6 players";
+    settings.mode === "range"
+      ? "5 stationary targets · no XP"
+      : (settings.limit || (team ? 50 : 15)) +
+        " kills <i></i> " +
+        (settings.duration || 300) / 60 +
+        " min <i></i> " +
+        (team ? size + " vs " + size : (settings.bots || 5) + 1 + " players");
   save();
 }
 $("match").value = settings.mode;
@@ -219,51 +228,406 @@ const opts = [
   ["brake", "Muzzle brake style", ["Ported", "Compact"]],
   ["gren", "Lethal", ["Frag", "Thermite"]],
 ];
-function groups() {
-  $("groups").replaceChildren();
-  for (let [key, name, items] of opts) {
-    if ((key === "sak" && k.w !== 0) || (key === "brake" && !k.mods[0]))
-      continue;
-    let el = document.createElement("div");
-    el.style.margin = "0 0 1.2vh";
-    el.innerHTML = "<small>" + name + '</small><div class="options"></div>';
-    items.forEach((item, i) => {
-      let b = document.createElement("button"),
-        active = key === "mods" ? k.mods[i] : k[key] === i;
-      b.classList.toggle("on", active);
-      b.setAttribute("aria-pressed", active);
-      b.innerHTML =
-        (key === "skin"
-          ? '<i style="background:' +
-            ["#656d6a", "#c8d0cf", "#cd692c", "#fab930", "#9652dc"][i] +
-            '"></i>'
-          : "") + item;
-      b.onclick = () => {
-        view.inspectOperator = key === "operator";
-        if (key === "mods") k.mods[i] = !k.mods[i];
-        else k[key] = i;
-        save();
-        groups();
-      };
-      el.lastChild.append(b);
-    });
-    $("groups").append(el);
-  }
-  let w = weapons[k.w];
-  $("stats").innerHTML =
-    '<b class="yellow">' +
-    (view.inspectOperator
-      ? ["Ranger", "Nikto", "Velikan"][k.operator] + " / "
-      : "") +
-    weaponLabel(k) +
-    "</b> &nbsp; / &nbsp; " +
-    w.rpm +
-    " RPM &nbsp; / &nbsp; " +
-    cap({ k }) +
-    " RDS &nbsp; / &nbsp; " +
-    Math.round(1000 / w.ads / (k.mods[3] ? 1.52 : 1)) +
-    ' MS ADS<br><span class="small">Drag to rotate</span>';
+let collection, career;
+const copy = structuredClone;
+function dual(a) {
+  const b = copy(a);
+  b.second ??= { ...kit(), w: 1 };
+  b.second.operator = b.operator;
+  b.second.gren = b.gren;
+  return b;
 }
+try {
+  collection = JSON.parse(localStorage.kits7);
+  career = JSON.parse(localStorage.career7 || "null");
+} catch {}
+if (collection?.items?.length !== 10)
+  collection = {
+    active: 0,
+    items: Array.from({ length: 10 }, (_, i) => ({
+      name: "Unit " + String(i + 1).padStart(2, "0"),
+      gear: dual(i ? kit() : k),
+    })),
+  };
+career ??= { xp: 0, history: [], mastery: {} };
+k = dual(collection.items[collection.active].gear);
+choose(map);
+let draft = copy(k),
+  index = collection.active,
+  slot = 0,
+  page = "arm",
+  title7 = "",
+  candidate = null;
+const operators = ["Ranger", "Nikto", "Velikan"],
+  finishes = [
+    "Matte",
+    "Urban digital",
+    "Tiger",
+    "Metallic gold",
+    "Dark matter",
+  ],
+  grades = ["Common", "Rare", "Epic", "Legendary", "Mythic"];
+const readGun = () => (slot ? draft.second : draft);
+const displayKit = () => candidate || readGun();
+function profile() {
+  const last = career.history[0];
+  $("profile").innerHTML =
+    "LV " +
+    (1 + Math.floor(career.xp / 1000)) +
+    " &nbsp; / &nbsp; " +
+    career.xp +
+    " XP" +
+    (last
+      ? " &nbsp; · &nbsp; " + last.kills + " K / " + last.deaths + " D"
+      : "") +
+    '<i><em style="width:' +
+    (career.xp % 1000) / 10 +
+    '%"></em></i>';
+}
+profile();
+click("profile", () =>
+  dialog(
+    "Field record",
+    "<p>Stored on this device · " +
+      career.xp +
+      " XP</p>" +
+      table([["Weapon", "Eliminations"], ...Object.entries(career.mastery)]) +
+      table([
+        ["Recent matches", "K / D"],
+        ...career.history
+          .slice(0, 8)
+          .map((r) => [maps[r.map], r.kills + " / " + r.deaths]),
+      ]),
+  ),
+);
+const names = [
+  "Damage",
+  "Rate / min",
+  "Accuracy %",
+  "Move m/s",
+  "Range m",
+  "Climb mrad",
+  "ADS ms",
+  "Reload s",
+  "Magazine",
+  "Sprint ms",
+  "Spread mrad",
+  "Sway mm",
+  "Drift mrad",
+];
+function compare() {
+  const a = readGun(),
+    b = displayKit(),
+    ref = stats(
+      candidate
+        ? a
+        : { ...kit(), mods: [false, false, false, false], optic: 0, w: b.w },
+    ),
+    next = stats(b);
+  const out = $("stats");
+  out.innerHTML =
+    "<b>" +
+    weaponLabel(b) +
+    "</b><br><small>" +
+    (candidate ? "Equipped → Preview" : "Base → Build") +
+    "</small>";
+  if (page === "ops") {
+    out.innerHTML =
+      "<small>Operator dossier</small><h2>" +
+      operators[draft.operator] +
+      "</h2><p>" +
+      [
+        "Patrol specialist in forest fatigues. A field scout with a preference for the wooded routes around Pine Ridge.",
+        "Masked assault specialist. Trained for confined streets and low-light operations.",
+        "Heavy armour silhouette and reinforced gear. Assigned to the forward station.",
+      ][draft.operator] +
+      "</p><p>Appearance only · equal health and movement</p>";
+    return;
+  }
+  next.forEach((v, i) => {
+    let delta = v - ref[i],
+      better = delta * ([5, 6, 7, 9, 10, 11, 12].includes(i) ? -1 : 1) > 0;
+    const fmt = (x) => +x.toFixed(2);
+    const col =
+      Math.abs(delta) < 0.001 ? "#d2dadd" : better ? "#78e8ad" : "#ff917a";
+    out.innerHTML +=
+      "<div><span>" +
+      names[i] +
+      '</span><span style="color:' +
+      col +
+      '"><u>' +
+      fmt(ref[i]) +
+      "</u> " +
+      fmt(v) +
+      (fmt(delta) ? " (" + (delta > 0 ? "+" : "") + fmt(delta) + ")" : "") +
+      '</span></div><i><em style="width:' +
+      Math.min(100, (70 * v) / (ref[i] || 1)) +
+      "%;background:" +
+      col +
+      '"></em></i>';
+  });
+}
+const extra = [
+  ["barrel", "Barrel", ["Standard", "Heavy", "Short"]],
+  ["stockType", "Stock", ["Standard", "Stable", "Light"]],
+  ["laser", "Laser", ["Off", "Focus", "Snap"]],
+  ["skill", "Weapon perk", ["None", "Fast mag", "Rush"]],
+];
+const countParts = (a) =>
+  a.mods.filter(Boolean).length +
+  Number(!!a.optic) +
+  extra.filter(([key]) => a[key]).length;
+function groups() {
+  candidate = null;
+  const panel = $("groups"),
+    pos = panel.scrollTop;
+  panel.replaceChildren();
+  const a = readGun();
+  $("bench").querySelector("h2").textContent = {
+    kits: "Loadout",
+    ops: "Operators",
+    arm: "Gunsmith",
+    arsenal: "Arsenal",
+  }[page];
+  $("notice7").textContent =
+    page === "ops"
+      ? "Drag to rotate"
+      : weaponLabel(a) + "  /  " + countParts(a) + " of 5 attachments";
+  const group = (name, items, active, fn, preview) => {
+    const row = document.createElement("div");
+    row.style.marginBottom = "11px";
+    row.innerHTML = "<small>" + name + '</small><div class="options"></div>';
+    items.forEach((label, i) => {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.type = "button";
+      b.classList.toggle("on", active(i));
+      b.setAttribute("aria-pressed", active(i));
+      b.onclick = () => fn(i);
+      if (preview) {
+        b.onpointerenter = (e) => {
+          if (e.pointerType === "mouse") {
+            candidate = preview(i);
+            compare();
+          }
+        };
+        b.onpointerleave = () => {
+          candidate = null;
+          compare();
+        };
+      }
+      row.lastChild.append(b);
+    });
+    panel.append(row);
+  };
+  if (page === "kits") {
+    const sel = document.createElement("select");
+    sel.ariaLabel = "Saved loadout";
+    collection.items.forEach((v, i) =>
+      sel.add(new Option(i + 1 + " / " + v.name, i)),
+    );
+    sel.value = index;
+    sel.onchange = () => {
+      index = +sel.value;
+      draft = dual(collection.items[index].gear);
+      title7 = collection.items[index].name;
+      slot = 0;
+      groups();
+    };
+    const field = document.createElement("input");
+    field.value = title7;
+    field.ariaLabel = "Loadout name";
+    field.maxLength = 21;
+    field.oninput = () => (title7 = field.value);
+    panel.append(sel, field);
+  }
+  if (page !== "ops")
+    group(
+      "Weapon slot",
+      ["01 · " + weaponLabel(draft), "02 · " + weaponLabel(draft.second)],
+      (i) => i === slot,
+      (i) => {
+        slot = i;
+        groups();
+      },
+    );
+  if (page === "ops") {
+    group(
+      "Select operator",
+      operators,
+      (i) => i === draft.operator,
+      (i) => {
+        draft.operator = draft.second.operator = i;
+        view.angle = -0.4;
+        groups();
+      },
+    );
+  } else {
+    if (page === "kits")
+      group(
+        "Carry perk",
+        ["Compact reserve", "Overkill · −5% speed"],
+        (i) => i === +!!draft.overkill,
+        (i) => {
+          draft.overkill = draft.second.overkill = !!i;
+          if (!i) draft.second.w = 1;
+          groups();
+        },
+      );
+    if (page === "arsenal")
+      group(
+        "Finish collection",
+        finishes.map((f, i) => grades[i] + " / " + f),
+        (i) => i === a.skin,
+        (i) => {
+          a.skin = i;
+          groups();
+        },
+      );
+    for (const [key, label, choices] of [...opts, ...extra]) {
+      if (
+        key === "operator" ||
+        (page === "arsenal" && key !== "w") ||
+        (page === "kits" && !["w", "gren", "sak"].includes(key)) ||
+        (key === "sak" && a.w !== 0) ||
+        (key === "brake" && !a.mods[0])
+      )
+        continue;
+      const apply = (i) => {
+        const n = copy(a);
+        if (key === "mods") n.mods[i] = !n.mods[i];
+        else n[key] = i;
+        return n;
+      };
+      if (key === "w" && slot && !draft.overkill) {
+        group(
+          "Secondary · Overkill unlocks rifles",
+          ["KRISS Vector"],
+          () => true,
+          () => {
+            page = "kits";
+            groups();
+          },
+        );
+        continue;
+      }
+      group(
+        label,
+        choices,
+        (i) => (key === "mods" ? a.mods[i] : (a[key] || 0) === i),
+        (i) => {
+          const n = apply(i);
+          if (countParts(n) > 5 && countParts(n) >= countParts(a)) {
+            txt("notice7", "Remove a part first · five slots");
+            return;
+          }
+          if (key === "gren") draft.gren = draft.second.gren = i;
+          else Object.assign(a, n);
+          groups();
+        },
+        apply,
+      );
+    }
+    if (page === "kits")
+      group(
+        "Configure",
+        ["Gunsmith", "Operator"],
+        () => false,
+        (i) => openBench(i ? "ops" : "arm"),
+      );
+  }
+  panel.scrollTop = pos;
+  compare();
+}
+function openBench(which) {
+  if (mode !== "smith") {
+    index = collection.active;
+    title7 = collection.items[index].name;
+    draft = dual(k);
+    slot = 0;
+  }
+  page = which;
+  menu(true);
+  view.inspectOperator = page === "ops";
+  view.angle = 0;
+  view.zoom = 1;
+  for (const key of ["ops", "kits", "arm", "arsenal"])
+    $(key).classList.toggle("on", key === page);
+  $("groups").scrollTop = 0;
+}
+for (const key of ["ops", "kits", "arm", "arsenal"])
+  click(key, () => openBench(key));
+click("save", () => {
+  k = dual(draft);
+  collection.active = index;
+  collection.items[index] = {
+    name: title7.trim() || "Unit " + (index + 1),
+    gear: copy(k),
+  };
+  try {
+    localStorage.kits7 = JSON.stringify(collection);
+  } catch {
+    txt("notice7", "Storage unavailable");
+    return;
+  }
+  save();
+  menu();
+});
+click("test7", () =>
+  begin(map, dual(draft), null, 0, [], { mode: "range", duration: 300 }),
+);
+function zoom7(n) {
+  view.zoom = clamp((view.zoom || 1) + n, 0.6, 1.65);
+}
+click("out7", () => zoom7(-0.1));
+click("in7", () => zoom7(0.1));
+for (const el of [$("smith"), $("rotate")])
+  el.onwheel = (e) => {
+    if (!e.target.closest("#bench,#stats")) zoom7(Math.sign(-e.deltaY) * 0.08);
+  };
+$("rotate").onpointerdown = (e) => {
+  $("rotate").setPointerCapture(e.pointerId);
+  drag = e.clientX;
+};
+$("rotate").onpointermove = (e) => {
+  if (drag !== null) {
+    view.angle += (e.clientX - drag) * 0.012;
+    drag = e.clientX;
+  }
+};
+$("rotate").onlostpointercapture = () => (drag = null);
+click("rulesBtn", () => {
+  const fields = [
+    ["duration", "Duration · seconds", [60, 180, 300, 600]],
+    ["limit", "Score limit · 0 = default", [0, 10, 20, 30, 60]],
+    ["size", "Team size", [1, 2, 3, 4, 5, 6]],
+    ["bots", "FFA bots", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]],
+  ];
+  dialog(
+    "Match rules",
+    fields
+      .map(
+        ([key, name, list]) =>
+          '<label class="rule">' +
+          name +
+          '<select id="setting' +
+          key +
+          '">' +
+          list.map((i) => "<option>" + i + "</option>").join("") +
+          "</select></label>",
+      )
+      .join("") + '<button class="gold" id="useRules">Apply</button>',
+  );
+  fields.forEach(
+    ([key], i) =>
+      ($("setting" + key).value = settings[key] ?? [300, 0, 6, 5][i]),
+  );
+  click("useRules", () => {
+    for (const [key] of fields) settings[key] = +$("setting" + key).value;
+    setup();
+    show("modal", false);
+  });
+});
 function menu(smith = false) {
   $("home").classList.toggle("workshop", smith);
   mode = smith ? "smith" : "lobby";
@@ -278,15 +642,22 @@ function menu(smith = false) {
   $("arm").classList.toggle("on", smith);
   view.inspectOperator = false;
   if (smith) groups();
-  else choose(map);
+  else {
+    choose(map);
+    view.angle = 0;
+    view.zoom = 1;
+    candidate = null;
+    for (const key of ["ops", "kits", "arm", "arsenal"])
+      $(key).classList.remove("on");
+  }
 }
-click("arm", () => menu(true));
-click("kitTag", () => menu(true));
+
+click("kitTag", () => openBench("kits"));
 click("deploy", () => menu());
-click("save", () => menu());
+
 let drag = null;
 $("smith").onpointerdown = (e) => {
-  if (e.target.closest("#bench")) return;
+  if (e.target.closest("#bench,#stats,#zoom")) return;
   drag = e.clientX;
   $("smith").setPointerCapture(e.pointerId);
 };
@@ -364,7 +735,12 @@ function lock() {
     } catch {}
   }
 }
+function clearParty() {
+  view.setParty(null);
+  $("modal").classList.remove("party7");
+}
 function closeRoom() {
+  clearParty();
   if (room) {
     const gone = room;
     room = null;
@@ -384,20 +760,28 @@ function leave() {
   view.load(map, true);
   menu();
 }
-function begin(n, hostKit, guestKit, who = 0, names = []) {
+let deployment = 0,
+  rangeBuild;
+function begin(n, hostKit, guestKit, who = 0, names = [], rules = settings) {
   $("skipLoad").click();
+  clearParty();
   setAim(false);
   id = who;
-  sim = new Match(n, hostKit, guestKit, settings);
+  sim = new Match(n, hostKit, guestKit, rules);
   sim.players.forEach((p, i) => {
     if (names[i]) p.name = names[i];
   });
+  rangeBuild = sim.range ? copy(hostKit) : null;
+  deployment = 0;
+  show("intro7", false);
   reset();
   events = [];
   feed = [];
   net = acc = flash = hurt = msgTime = hudTime = 0;
   view.load(n, true);
-  view.kick = view.shake = 0;
+  view.kickVelocity = view.kick = view.shake = 0;
+  view.cycle = 1;
+  view.handMotion = null;
   mode = "play";
   paused = false;
   show("modal", false);
@@ -411,7 +795,7 @@ function begin(n, hostKit, guestKit, who = 0, names = []) {
   if (room)
     room.voice = new RoomVoice(
       id,
-      sim.players.length,
+      sim.players.filter((p) => !p.bot).length,
       signal,
       refreshBoard,
       room.peer.options?.config,
@@ -426,7 +810,33 @@ function begin(n, hostKit, guestKit, who = 0, names = []) {
   last = performance.now() / 1000;
   lock();
 }
-click("solo", () => begin(map, k));
+function deploy() {
+  begin(map, k);
+  if (sim.range) return;
+  deployment = last + 3;
+  const intro = $("intro7");
+  intro.replaceChildren();
+  for (const label of [
+    sim.teams ? "TEAM DEATHMATCH" : "FREE-FOR-ALL",
+    maps[map],
+    weaponLabel(k) + "   /   " + weaponLabel(k.second),
+    ...[0, 1].slice(0, sim.teams ? 2 : 1).map((side) =>
+      sim.players
+        .filter((p) => !sim.teams || p.team === side)
+        .map((p) => p.name)
+        .join("   ·   "),
+    ),
+    "3",
+  ]) {
+    const item = document.createElement(
+      label === maps[map] ? "strong" : "span",
+    );
+    item.textContent = label;
+    intro.append(item);
+  }
+  show("intro7", true);
+}
+click("solo", deploy);
 function resume() {
   show("modal", false);
   paused = false;
@@ -576,6 +986,36 @@ function end() {
     (a, b) => b.kills - a.kills || a.deaths - b.deaths,
   );
   let solo = !room;
+  const me = sim.players[id],
+    xp = sim.range ? 0 : me.kills * 100 + me.assists * 40 + 50;
+  if (!sim.range) {
+    career.xp += xp;
+    career.history.unshift({
+      map: sim.m.id,
+      kills: me.kills,
+      deaths: me.deaths,
+    });
+    career.history.length = Math.min(50, career.history.length);
+    for (const [name, total] of Object.entries(me.byWeapon || {}))
+      career.mastery[name] = (career.mastery[name] || 0) + total;
+    try {
+      localStorage.career7 = JSON.stringify(career);
+    } catch {}
+    profile();
+  }
+  const report =
+    "<p>" +
+    Math.round(sim.t) +
+    " s · " +
+    Math.round(me.dealt) +
+    " damage · " +
+    me.assists +
+    " assists · " +
+    Math.round((100 * me.hits) / Math.max(1, me.shots)) +
+    "% accuracy · +" +
+    xp +
+    " XP</p>";
+
   if (room) {
     let completed = room;
     room = null;
@@ -585,7 +1025,7 @@ function end() {
     sim.teams
       ? sim.score[0] === sim.score[1]
         ? "Draw"
-        : sim.score[0] > sim.score[1]
+        : sim.score[me.team] > sim.score[1 - me.team]
           ? "Victory"
           : "Defeat"
       : rank[0].kills === rank[1].kills && rank[0].deaths === rank[1].deaths
@@ -607,12 +1047,23 @@ function end() {
         a.kills + " / " + a.deaths,
       ]),
     ]) +
+      report +
+      '<button class="alt" id="modify7">Change loadout</button>' +
       (solo ? '<button class="gold" id="again">Play again</button>' : "") +
       '<button class="alt" id="lobbyBtn">Return to lobby</button>',
     leave,
   );
+  click("modify7", () => {
+    leave();
+    openBench("kits");
+  });
   click("lobbyBtn", leave);
-  if (solo) click("again", () => begin(map, k));
+  if (solo)
+    click("again", () =>
+      rangeBuild
+        ? begin(map, rangeBuild, null, 0, [], { mode: "range", duration: 300 })
+        : deploy(),
+    );
 }
 function fail(reason) {
   if (mode === "done") return;
@@ -624,7 +1075,7 @@ function fail(reason) {
   txt("reason", reason);
   click("ok", () => show("modal", false));
 }
-const cleanKit = (a) => ({
+const cleanGun = (a) => ({
   w: [0, 1, 2, 3].includes(a?.w) ? a.w : 0,
   brake: +!!a?.brake,
   optic: [0, 1, 2, 3].includes(a?.optic) ? a.optic : 0,
@@ -634,10 +1085,26 @@ const cleanKit = (a) => ({
   sak: +!!a?.sak,
   gren: +!!a?.gren,
 });
+const cleanKit = (a) => {
+  const sanitize = (q) => {
+    const x = cleanGun(q);
+    for (const key of ["stockType", "barrel", "laser", "skill"])
+      x[key] = [1, 2].includes(q?.[key]) ? q[key] : 0;
+    if (countParts(x) > 5) return kit();
+    return x;
+  };
+  const g = sanitize(a);
+  if (a?.second) {
+    g.overkill = !!a.overkill;
+    g.second = sanitize(a.second);
+    if (!g.overkill) g.second.w = 1;
+  }
+  return g;
+};
 // Room loadouts, names and IDs arrive once at launch. Only the equipped
 // weapon index, pose, HUD and animation data change between snapshots.
 const snapshotFields =
-  "x y z h yaw pitch pose legYaw hp kills deaths ammo stock grenades streak stamina ads air drone sprint sprinting motion seq action roll dip cook reload slash slide respawn uav blocked offline grounded".split(
+  "x y z h yaw pitch pose legYaw hp kills deaths ammo stock grenades streak stamina ads air drone sprint sprinting motion seq action roll dip cook reload slash slide respawn uav blocked offline grounded slot hits dealt shots assists".split(
     " ",
   );
 function packPlayer(p) {
@@ -660,6 +1127,10 @@ function connect(host, code, name, limit = 4) {
   dialog(
     host ? "Friend room" : "Join room",
     '<p id="wait">Connecting to room service…</p><div id="code"></div><div class="row" id="occupancy"></div><div id="roster"></div>' +
+      '<div class="options"><button id="copyCode">Copy code</button><button id="copyLink">Invite link</button><button id="ready7">Unready</button></div><input id="link7" readonly hidden aria-label="Room invite">' +
+      (host
+        ? '<label class="rule">Rules<select id="partyMode"><option value="ffa">Free-for-all</option><option value="team">Team deathmatch</option></select></label><label class="rule">Fill seats with bots<input id="botFill" type="checkbox"></label>'
+        : "") +
       (host
         ? '<button id="launch" class="gold" disabled>Start match</button>'
         : "") +
@@ -671,11 +1142,54 @@ function connect(host, code, name, limit = 4) {
     fail("WebRTC is unavailable in this browser.");
     return;
   }
-  function showList(list, cap, n) {
+  $("modal").classList.add("party7");
+  let ready = true,
+    teamMode = false,
+    botFill = false;
+  const link = new URL(location.href);
+  link.searchParams.set("room", code);
+  for (const [key, value] of [
+    ["copyCode", code],
+    ["copyLink", link.href],
+  ])
+    click(key, async () => {
+      const out = $("link7");
+      out.hidden = false;
+      out.value = value;
+      out.select();
+      try {
+        await navigator.clipboard.writeText(value);
+      } catch {}
+    });
+  click("ready7", () => {
+    ready = !ready;
+    txt("ready7", ready ? "Unready" : "Ready");
+    if (host) sync();
+    else room.send({ type: "ready", ready });
+  });
+  if (host) {
+    $("partyMode").onchange = () => {
+      teamMode = $("partyMode").value === "team";
+      sync();
+    };
+    $("botFill").onchange = () => {
+      botFill = $("botFill").checked;
+      sync();
+    };
+  }
+  function showList(list, cap, n, seats = [], party = false, fill = false) {
+    view.setParty(seats.map((v) => cleanKit(v.k)));
+
     txt("code", code);
     txt(
       "occupancy",
-      list.length + " / " + cap + " PLAYERS   ·   " + maps[n] + "   ·   FFA",
+      list.length +
+        " / " +
+        cap +
+        " PLAYERS   ·   " +
+        maps[n] +
+        (party ? " · Teams" : " · FFA") +
+        (fill ? " + bots" : ""),
     );
     txt(
       "wait",
@@ -687,26 +1201,94 @@ function connect(host, code, name, limit = 4) {
     list.forEach((v, i) => {
       let line = document.createElement("div");
       line.textContent = (i ? String(i + 1).padStart(2, "0") : "★") + "  " + v;
+      const info = seats[i];
+      if (info) {
+        const load = cleanKit(info.k);
+        line.textContent +=
+          "  ·  " +
+          operators[load.operator] +
+          " / " +
+          weaponLabel(load) +
+          "  ·  " +
+          (info.ready ? "Ready" : "Waiting") +
+          "  " +
+          (info.transport === "rtc"
+            ? "P2P"
+            : info.transport === "relay"
+              ? "Relay"
+              : "");
+        if (party) {
+          const side = info.team ? "Red" : "Blue";
+          if (host && i) {
+            const b = document.createElement("button");
+            b.textContent = side + " ⇄";
+            b.onclick = () => {
+              room.members[i - 1].team = 1 - info.team;
+              sync();
+            };
+            line.append(b);
+          } else line.textContent += " · " + side;
+        }
+      }
       $("roster").append(line);
     });
-    if (host) $("launch").disabled = list.length < 2;
+    if (host) {
+      const reds = seats.filter((a) => a.team).length;
+      const invalid =
+        party &&
+        ((!reds && (!fill || cap === list.length)) ||
+          reds > 6 ||
+          list.length - reds > 6);
+      $("launch").disabled =
+        list.length < 2 || invalid || seats.some((a) => !a.ready);
+      if (invalid && list.length > 1)
+        txt(
+          "wait",
+          "Assign an opponent or leave a free seat for bots. Six players per side maximum.",
+        );
+    }
   }
   function sync() {
     const names = [name, ...room.members.map((a) => a.name)];
-    showList(names, limit, map);
-    room.send({ type: "seats", names, limit, map });
+    const seats = [
+      { k, ready, team: 0 },
+      ...room.members.map((a, i) => ({
+        k: a.k,
+        ready: a.ready !== false,
+        team: a.team ?? (i + 1) % 2,
+        transport: a.transport,
+      })),
+    ];
+    showList(names, limit, map, seats, teamMode, botFill);
+    room.send({
+      type: "seats",
+      names,
+      limit,
+      map,
+      seats,
+      party: teamMode,
+      fill: botFill,
+    });
   }
   function start() {
     const peers = room.members;
-    if (!peers.length || room.started) return;
+    if (!peers.length || room.started || $("launch").disabled) return;
+    const rules = {
+      party: teamMode,
+      fill: botFill ? limit : 0,
+      sides: [0, ...peers.map((a, i) => a.team ?? (i + 1) % 2)],
+      difficulty: settings.difficulty,
+      duration: settings.duration,
+      limit: settings.limit,
+    };
     room.started = true;
     const guests = peers.map((a) => a.k),
       names = [name, ...peers.map((a) => a.name)];
     peers.forEach((a, i) => {
       a.slot = i + 1;
-      a.send({ type: "start", map, k, guests, names, slot: a.slot });
+      a.send({ type: "start", map, k, guests, names, rules, slot: a.slot });
     });
-    begin(map, k, guests, 0, names);
+    begin(map, k, guests, 0, names, rules);
   }
   if (host) click("launch", start);
   function departure(a) {
@@ -752,6 +1334,11 @@ function connect(host, code, name, limit = 4) {
       return;
     }
     if (host) {
+      if (msg.type === "ready" && !room.started) {
+        a.ready = !!msg.ready;
+        sync();
+        return;
+      }
       if (msg.type === "join") {
         a.k = cleanKit(msg.k);
         let base = cleanName(msg.name, "GUEST"),
@@ -787,6 +1374,9 @@ function connect(host, code, name, limit = 4) {
         msg.names.slice(0, 12).map((n) => cleanName(n, "GUEST")),
         msg.limit,
         msg.map,
+        Array.isArray(msg.seats) ? msg.seats.slice(0, 12) : [],
+        !!msg.party,
+        !!msg.fill,
       );
     } else if (
       msg.type === "start" &&
@@ -806,6 +1396,14 @@ function connect(host, code, name, limit = 4) {
         msg.guests.map(cleanKit),
         msg.slot,
         msg.names.map((n) => cleanName(n, "GUEST")),
+        {
+          party: msg.rules?.party === true,
+          fill: capacity(msg.rules?.fill) ? +msg.rules.fill : 0,
+          sides: msg.rules?.sides,
+          duration: msg.rules?.duration,
+          limit: msg.rules?.limit,
+          difficulty: msg.rules?.difficulty,
+        },
       );
     } else if (
       sim &&
@@ -823,11 +1421,21 @@ function connect(host, code, name, limit = 4) {
         return;
       msg.players.forEach((row, i) => {
         const p = sim.players[i];
-        p.k.w = [0, 1, 2, 3].includes(row[0]) ? row[0] : 0;
+        if (!p.slots) p.k.w = [0, 1, 2, 3].includes(row[0]) ? row[0] : 0;
         snapshotFields.forEach((f, j) => (p[f] = Number(row[j + 1]) || 0));
+        if (msg.over) {
+          p.byWeapon = {};
+          for (const gun of [...weapons.map((w) => w.name), "SAK-21"]) {
+            const total = msg.mastery?.[i]?.[gun];
+            if (Number.isSafeInteger(total) && total > 0 && total <= p.kills)
+              p.byWeapon[gun] = total;
+          }
+        }
+        activate(p, p.slot);
         if (p.offline && room.voice?.slots.has(i)) room.voice.remove(i);
       });
       Object.assign(sim, {
+        score: msg.score || sim.score,
         t: msg.t,
         bombs: msg.bombs,
         strikes: msg.strikes,
@@ -904,6 +1512,21 @@ function configureRoom(host) {
 }
 click("host", () => configureRoom(true));
 click("join", () => configureRoom(false));
+click("friends", () => dialogFriends());
+function dialogFriends() {
+  dialog(
+    "Private multiplayer",
+    '<p>Share a four-letter invitation with up to eleven friends.</p><button class="gold" id="newParty">Host room</button><button class="alt" id="joinParty">Join room</button>',
+  );
+  click("newParty", () => configureRoom(true));
+  click("joinParty", () => configureRoom(false));
+}
+const invite = new URLSearchParams(location.search).get("room");
+if (/^[A-Z]{4}$/.test(invite || "")) {
+  configureRoom(false);
+  $("entry").value = invite;
+}
+
 window.addEventListener("pagehide", closeRoom);
 document.addEventListener(
   "pointerdown",
@@ -1310,12 +1933,18 @@ function hud(dt) {
         row.style.setProperty("--hp", a.hp + "%");
       }
   } else if ($("squad").childElementCount) $("squad").replaceChildren();
-  const s = Math.max(0, Math.ceil(300 - sim.t));
+  const s = Math.max(0, Math.ceil(sim.duration - sim.t));
   txt(
     "score",
     (sim.teams
-      ? "Blue " + sim.score[0] + " — " + sim.score[1] + " Red  / 50   •   "
-      : p.kills + " / 15     •     ") +
+      ? "Blue " +
+        sim.score[0] +
+        " — " +
+        sim.score[1] +
+        " Red / " +
+        sim.limit +
+        " • "
+      : p.kills + " / " + sim.limit + " • ") +
       Math.floor(s / 60) +
       ":" +
       String(s % 60).padStart(2, "0") +
@@ -1327,7 +1956,7 @@ function hud(dt) {
   $("progress").classList.toggle("loading", !!p.reload);
   $("progress").style.setProperty(
     "--percent",
-    100 * (1 - p.reload / reloadTimes[p.k.w]) + "%",
+    100 * (1 - p.reload / tuneWeapon(p.k).reload) + "%",
   );
   txt(
     "progress",
@@ -1459,11 +2088,15 @@ function advance(dt) {
     if (net <= 0 || sim.over) {
       room.send({
         type: "state",
+        score: sim.score,
         players: sim.players.map(packPlayer),
         bombs: sim.bombs,
         strikes: sim.strikes,
         t: sim.t,
         events,
+        mastery: sim.over
+          ? sim.players.map((p) => p.byWeapon || {})
+          : undefined,
         over: sim.over,
       });
       net = 1 / 30;
@@ -1513,11 +2146,25 @@ function frame(ms) {
   if (mode === "lobby") {
     if ($("boot").hidden && now - prevFly > (view.lite ? 0.1 : 0.04)) {
       view.fly(now);
+      if (view.party?.length) view.partyFrame(now);
+      else if (view.assets.models[["soldier", "nikto", "velikan"][k.operator]])
+        view.preview(k, now, true);
       embers(now);
       prevFly = now;
     }
-  } else if (mode === "smith") view.preview(k, now);
+  } else if (mode === "smith") view.preview(displayKit(), now);
   else if (mode === "play" && (!paused || room)) {
+    if (deployment) {
+      if (now < deployment) {
+        $("intro7").lastChild.textContent = Math.ceil(deployment - now);
+        view.fly(now);
+        return;
+      }
+      show("intro7", false);
+      deployment = 0;
+      dt = 0;
+      raw = 0;
+    }
     advance(dt);
     view.play(sim, id, now, dt);
     hud(dt);

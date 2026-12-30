@@ -55,6 +55,8 @@ check("Fire, ADS, recoil control, attachments and reload", () => {
   assert.equal(p.ads, 1);
   run(s, 1, { reload: true });
   run(s, 170);
+  assert.equal(p.ammo, 29);
+  run(s, 12);
   assert.equal(p.ammo, 45);
 });
 check(
@@ -508,4 +510,45 @@ check(
     }
   },
 );
+check(
+  "Independent weapon slots, interrupted reload, attachments and re-equip",
+  () => {
+    const s = new Match(
+      1,
+      {
+        ...kit(),
+        second: { ...kit(), w: 1, optic: 3, mods: [false, true, true, false] },
+      },
+      kit(),
+    );
+    const p = s.players[0];
+    p.ammo = 8;
+    run(s, 1, { reload: true });
+    assert(p.reload > 0);
+    run(s, 1, { swap: true });
+    assert.equal(p.ammo, 48);
+    assert.equal(p.k.optic, 3);
+    assert.equal(p.reload, 0);
+    p.ammo = 17;
+    run(s, 1, { swap: true });
+    assert.equal(p.ammo, 8);
+    run(s, 1, { swap: true });
+    assert.equal(p.ammo, 17);
+  },
+);
+check("Co-op bot fill and opposed team damage", () => {
+  for (const side of [0, 1]) {
+    let s = new Match(3, kit(), [kit()], {
+      party: true,
+      sides: [0, side],
+      fill: 6,
+    });
+    let [a, b] = s.players;
+    assert.equal(s.players.filter((p) => p.bot).length, 4);
+    a.inv = b.inv = 0;
+    s.damage(a, b, 15, eye(b), "head");
+    assert.equal(b.hp, side ? 85 : 100);
+    assert(s.players.some((p) => p.team === 1));
+  }
+});
 console.log(count + " checks passed");

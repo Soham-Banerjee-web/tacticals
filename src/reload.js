@@ -1,11 +1,11 @@
-import { reloadTimes } from "./sim.js";
+import { tuneWeapon } from "./sim.js";
 import { sound } from "./audio.js";
 const smooth = (t) => {
   const a = Math.min(1, Math.max(0, t));
   return a * a * (3 - 2 * a);
 };
 const rigs = new WeakMap();
-export function animateReload(root, p, first = false) {
+export function animateReload(root, p, first = false, stroke = 0) {
   let rig = rigs.get(root);
   if (!rig) {
     rig = { last: 0 };
@@ -15,8 +15,13 @@ export function animateReload(root, p, first = false) {
     }
     rigs.set(root, rig);
   }
-  if (!p.reload && !rig.last) return 0;
-  const t = p.reload ? Math.max(0, 1 - p.reload / reloadTimes[p.k.w]) : 0;
+  if (!p.reload && !rig.last) {
+    if (rig.Bolt)
+      rig.Bolt.o.position.z =
+        rig.Bolt.p.z + [0.041, 0.028, 0.071, 0.051][p.k.w] * stroke;
+    return 0;
+  }
+  const t = p.reload ? Math.max(0, 1 - p.reload / tuneWeapon(p.k).reload) : 0;
   const range = (a, b) => smooth((t - a) / (b - a)),
     hold = (a, b, c, d) => range(a, b) * (1 - range(c, d));
   const empty = p.ammo === 0 || p.k.w >= 2;
