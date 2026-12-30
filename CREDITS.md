@@ -61,3 +61,19 @@ Both supplied files identify [CC BY 4.0](https://creativecommons.org/licenses/by
 The optional 2K colour maps for Asphalt 02, Brown Brick 02 and Forest Ground 04 use the same Poly Haven CC0 sources credited above. The images were encoded as Basis ETC1S in KTX2 with mipmaps using `basisu -ktx2 -q 160 -comp_level 1 -mipmap -y_flip`. The game keeps the embedded WebP versions for offline and low-bandwidth use.
 
 The [Basis Universal](https://github.com/BinomialLLC/basis_universal) transcoder in [docs/surfaces](docs/surfaces) comes from the Three.js r180 example distribution. See the [Apache 2.0 license](docs/surfaces/Apache-2.0.txt). The game includes the Three.js Meshopt decoder and MIT notices. The optional offline geometry packer uses meshoptimizer 0.24.0 and verifies lossless decoding of its output streams.
+
+## Operator motion capture
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+The [CMU Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu/) supplied the five performances. Bruce Hahne produced the 2010 MotionBuilder BVH conversion. We used the [pinned BVH distribution and accompanying notes](https://github.com/una-dinosauria/cmu-mocap/tree/09a07f54f3bbb58797325f009282d0b2048a2871) for the recordings below. CMU permits use in research and commercial projects. The game embeds derived curves. No original BVH files are distributed with it.
+
+| Motion | Take | First frame | Opposite contact | Last frame |
+| --- | --- | ---: | ---: | ---: |
+| Walk | 16_15 | 136 | 202 | 274 |
+| Jog | 16_36 | 88 | 133 | 181 |
+| Run | 16_55 | 36 | 75 | 112 |
+| Crouch walk | 136_09 | 429 | 508 | 589 |
+| Standing shift | 140_06 | 412 | Both boots planted | 904 |
+
+The samples use zero-based frame numbers including the calibration pose. [The conversion script](motion-capture.py) reconstructs the joints and scales each performance to a reference hip-to-ankle length of 0.86 m. It removes the original travel, aligns alternate contacts, closes the loops, filters the trajectories and limits their excursions. The shipped integer samples encode millimetres and milliradians. The runtime combines them with Tacticals' own weapon actions, contact constraints and terrain. See [Motion.md](Motion.md) for regeneration and verification.

@@ -1,5 +1,7 @@
 # Tacticals
 
+[Operator motion capture, lighting, footage and verification](Motion.md)
+
 [Mill Creek to all six maps · gameplay, visual comparisons and test results](Quality.md)
 
 [Earlier lobby, equipment, public play and reload checks](Front-end.md)

@@ -86,12 +86,28 @@ export function scopeGlass(p, visible, kick, m) {
 export function stageLamps(view, key, rim) {
   const lamp = new T.PointLight(0xff9d44, 0, 1.3, 1.7);
   view.stage.add(lamp);
-  view.previewLight = (menu) => {
+  view.previewLight = (menu, uniform) => {
     lamp.intensity = 0;
     const night = view.current === 7,
       snow = view.current === 5;
     key.color.setHex(night ? 0x98caff : snow ? 0xe7f3ff : 0xfff1d8);
     rim.color.setHex(night ? 0xfa6195 : snow ? 0x9bcfff : 0xffcc8c);
+    const portrait = menu && uniform !== undefined;
+    key.position.set(1, 3, 1);
+    rim.position.set(-2, 3, -1);
+    if (portrait) {
+      // Keep the face key above the brow line and let the back light
+      // separate the shoulder gear from the selected map's backdrop.
+      key.position.set(-1.65, 1.92, 2.55);
+      rim.position.set(2.55, 1.83, -1.92);
+      key.intensity = [2.8, 3.48, 3.86][uniform] ?? 2.8;
+      rim.intensity = [4.4, 4.95, 5.65][uniform] ?? 4.4;
+      lamp.position.set(0.24, 0.25, 0.42);
+      lamp.color.setHex(night ? 0xabe1ff : 0xc5e0ff);
+      lamp.intensity = uniform ? 0.1 : 0.051;
+      return;
+    }
+    lamp.color.setHex(0xff9d44);
     key.intensity = menu ? 2.55 : 1.88;
     rim.intensity = menu ? 3.92 : 2.44;
   };

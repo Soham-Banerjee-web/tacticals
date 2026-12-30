@@ -1,3 +1,4 @@
+import { adaptFieldLight, fieldLights } from "./actorlight.js";
 // A continuous receiver-space field avoids UV seams on the packed metal atlases.
 // The two moving gas bands and the stars use a single cached coating texture.
 export function celestial(mat, baseTexture) {
@@ -107,7 +108,8 @@ export function hardware(mat) {
 // source remains unmodified so previews, killcam POV swaps and spectators
 // cannot leak an allegiance to another player sharing that same texture.
 export class FieldLivery {
-  constructor(dynamicShadows) {
+  constructor(dynamicShadows, world) {
+    this.lights = fieldLights(world);
     this.palette = new Map();
     this.dynamicShadows = !!dynamicShadows;
   }
@@ -119,27 +121,56 @@ export class FieldLivery {
       actor.body.traverse((o) => {
         if (!o.isSkinnedMesh) return;
         o.castShadow = this.dynamicShadows;
-        if (
-          o.material?.isMeshStandardMaterial &&
-          o.geometry.attributes.surface &&
-          o.material.map
-        )
-          actor.uniforms.push({ mesh: o, original: o.material });
+        // Imported rigs may have separate skin, visor and armour materials.
+        // Preserve their original array and all non-PBR shader slots.
+        const list = Array.isArray(o.material) ? o.material : null;
+        if (list) o.material = list.slice();
+        const parts = list || [o.material];
+        parts.forEach((original, i) => {
+          if (!original?.isMeshStandardMaterial) return;
+          const packed = !!(
+            o.geometry.attributes.surface &&
+            o.geometry.attributes.thread &&
+            original.map &&
+            original.customProgramCacheKey().startsWith("tacticals-gear-")
+          );
+          actor.uniforms.push({
+            mesh: o,
+            slot: list ? i : -1,
+            original,
+            packed,
+          });
+        });
       });
     }
-    for (const { mesh, original } of actor.uniforms) {
+    for (const { mesh, slot, original, packed } of actor.uniforms) {
       if (!this.palette.has(original)) this.palette.set(original, []);
       const pair = this.palette.get(original);
-      mesh.material = pair[+ally] ??= this.create(original, ally);
+      const mat = (pair[packed ? +ally : 2] ??= this.create(
+        original,
+        ally,
+        packed,
+      ));
+      if (slot < 0) mesh.material = mat;
+      else mesh.material[slot] = mat;
     }
   }
-  create(original, ally) {
+  create(original, ally, packed) {
     const mat = original.clone();
-    mat.name = ally ? "Blue detail" : "Red detail";
+    mat.name = packed
+      ? ally
+        ? "Blue detail"
+        : "Red detail"
+      : "Field lighting";
     mat.customProgramCacheKey = () =>
-      original.customProgramCacheKey() + "/field-livery-2";
+      original.customProgramCacheKey() +
+      (packed ? "/field-livery-3" : "/field-light-1");
     mat.onBeforeCompile = (shader, r) => {
       original.onBeforeCompile(shader, r);
+      if (!packed) {
+        adaptFieldLight(shader, this.lights, false);
+        return;
+      }
       shader.uniforms.squad = {
         value: ally ? [0.025, 0.68, 0.91] : [0.93, 0.137, 0.063],
       };
@@ -182,19 +213,8 @@ export class FieldLivery {
           vec2 slopes=vec2(dFdx(shade),dFdy(shade));
           normal=normalize(normal+vec3((weave*.055+clamp(slopes,-.12,.12)*.35),0.));
         `,
-          )
-          .replace(
-            "#include <opaque_fragment>",
-            `
-          float grazing=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
-          float shadeMix=1.-smoothstep(.055,.32,dot(outgoingLight,vec3(.21,.72,.07)));
-          float distant=smoothstep(3.,24.,vViewPosition.z);
-          outgoingLight+=band*groupTape*.32;
-          outgoingLight+=mix(vec3(.093,.126,.145),squad,.071+.13*distant)*grazing*grazing*(.13+.44*shadeMix);
-          outgoingLight+=vec3(.005,.006,.007)*shadeMix;
-          #include <opaque_fragment>
-        `,
           );
+      adaptFieldLight(shader, this.lights, true);
     };
     return mat;
   }

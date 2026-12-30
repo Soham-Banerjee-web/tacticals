@@ -233,6 +233,7 @@ export function carry(root, gun, p = {}, inspection = 0, lift = 0) {
     0.065 * adjust;
   const yaw =
     (p.legYaw - p.yaw || 0) * prone +
+    (p.carryYaw || 0) +
     0.32 * (1 - ready) +
     0.31 * sprint +
     0.16 * inspection +
@@ -241,7 +242,11 @@ export function carry(root, gun, p = {}, inspection = 0, lift = 0) {
     new Euler(
       pitch,
       yaw,
-      -0.09 * (1 - ready) - 0.46 * lift + 0.32 * inspection - 0.42 * sprint,
+      (p.carryRoll || 0) -
+        0.09 * (1 - ready) -
+        0.46 * lift +
+        0.32 * inspection -
+        0.42 * sprint,
       "YXZ",
     ),
   );

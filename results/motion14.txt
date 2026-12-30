@@ -1,0 +1,186 @@
+Tacticals | Motion and character lighting | Chromium + SwiftShader
+Animation frame counts are fixed-step samples. No device frame-rate measurement is implied.
+
+CMU conversion verified against five fresh pinned BVHs, identical derived JSON
+readiness-test.js
+{
+  cases: 18,
+  frames: 7200,
+  grip: 4.468714495770547e-8,
+  shoe: 6.395778187268716e-16,
+  slide: 1.1537776118301384e-15,
+  minTransfer: 0.05878616634502419,
+  worst: 'soldier/sak/5.875'
+}
+PASS idle weight transfer, fixed boot contacts, grip targets and phase wrap
+weight-test.js
+{"frames":5292,"combinations":18,"contacts":1274,"maxSlip":4.99672175688777e-8,"ankle":5.145306140055997e-8,"wrist":4.3363540098899364e-8,"impact":0.06763174593490748,"settled":0,"brake":3.10120458661429,"turn":3.497444377010966,"peaks":{"idle":{"pelvis":0.03901281840626232,"spine":0.0880056816347672,"head":0.13101797836938256,"lift":0},"walk":{"pelvis":0.02701474204948106,"spine":0.13580950918105844,"head":0.055182864006863584,"lift":0.147256},"jog":{"pelvis":0.04996744988490007,"spine":0.17004801975912567,"head":0.08163945124754331,"lift":0.23892},"run":{"pelvis":0.030999999999999996,"spine":0.15861296875098202,"head":0.11988287083649607,"lift":0.297912},"crouch":{"pelvis":0.04653205278085203,"spine":0.04866463192093413,"head":0.029171904291629643,"lift":0.136552}},"lift":0.2998228677452516}
+layer-test.js
+{
+  terrain: false,
+  pairs: 18,
+  samples: 3240,
+  worstGrip: 9.697248407399521e-8,
+  drift: 7.018784975443282e-8,
+  phase: 0,
+  smallestResponse: 0.09642551292400607,
+  planted: 0,
+  worstPlant: 0
+}
+{
+  terrain: true,
+  pairs: 18,
+  samples: 3240,
+  worstGrip: 9.697248395050109e-8,
+  drift: null,
+  phase: 0,
+  smallestResponse: 0.09642551292399687,
+  planted: 1416,
+  worstPlant: 2.334045707751797e-8
+}
+PASS continuous lower body, firing and reload overlays, directional travel, turns, grip and stance retention
+grip-test.js
+{"directions":144,"thumbChecks":144,"maxGripError":4.8514072603275556e-8,"maxSoleError":2.128498861654094e-8,"seating":0.03909455724330845,"swing":0,"count":3888,"report":{"idle":0,"walk":0,"run":0,"sprint":0,"jump":0,"slide":0,"crawl":0,"crouch":0,"shoot":0,"reload":0,"aim":0,"inspect":0},"aim":0,"failures":0,"worst":[]}
+sleeve-test.js
+{"frames":7680,"arms":15360,"endLeaks":0,"maxReach":0.8846274868271458,"minReach":0.369489257299539,"adsError":0,"worst":0}
+Motion reel
+codec_name=h264
+width=768
+height=432
+duration=12.000000
+nb_frames=240
+Same camera, Medium. Map ID, camera setup, draw calls, triangles, player team.
+Before
+actors true/true/true
+7 0 110 486047 0
+actors true/true/true
+4 0 113 582359 0
+actors true/true/true
+5 0 61 297058 0
+actors true/true/true
+3 0 63 410924 0
+After
+actors true/true/true
+7 0 110 486047 0
+actors true/true/true
+4 0 113 582359 0
+actors true/true/true
+5 0 61 297058 0
+actors true/true/true
+3 0 63 410924 0
+Lighting material and browser checks, Low and Ultra
+PASS Mill Creek indoor lamps, imported materials, depth and cleanup
+PASS Pine Ridge Airfield indoor lamps, imported materials, depth and cleanup
+PASS Arctic Station indoor lamps, imported materials, depth and cleanup
+PASS Lakewatch indoor lamps, imported materials, depth and cleanup
+PASS Neon Exchange indoor lamps, imported materials, depth and cleanup
+PASS Ash Quarter indoor lamps, imported materials, depth and cleanup
+PASS Mill Creek team colours, reassignment, depth, shader compilation 66 calls
+PASS Neon Exchange team colours, reassignment, depth, shader compilation 65 calls
+PASS Mill Creek indoor lamps, imported materials, depth and cleanup
+PASS Pine Ridge Airfield indoor lamps, imported materials, depth and cleanup
+PASS Arctic Station indoor lamps, imported materials, depth and cleanup
+PASS Lakewatch indoor lamps, imported materials, depth and cleanup
+PASS Neon Exchange indoor lamps, imported materials, depth and cleanup
+PASS Ash Quarter indoor lamps, imported materials, depth and cleanup
+PASS Lakewatch team colours, reassignment, depth, shader compilation 127 calls
+PASS Ash Quarter team colours, reassignment, depth, shader compilation 93 calls
+PASS Mill Creek team colours, reassignment, depth, shader compilation 129 calls
+Simulations
+PASS Hit zones and multipliers
+PASS Fire, ADS, recoil control, attachments and reload
+PASS Hip fire stays unzoomed, interrupts sprint and preserves explicit ADS
+PASS Completed slide rises smoothly and stays standing
+PASS Auto-stand waits for slide clearance and respects manual crouch
+PASS Sliding into prone, then stand
+PASS Prone against a tight corner cannot leave the arena
+PASS Climb highrise steps and cross elevated bridge
+PASS Knife lunge rejects weapon switch mid-melee, then permits swap
+PASS Front strike 100 and melee range limit
+PASS Frag cooked in hand self-detonates once and resets on respawn
+PASS Frag bounces off wall, blast damage falls off
+PASS Thermite sticks to player, follows movement and burns for five seconds
+PASS Thermite sticks to floor
+PASS Thermite sticks to wall
+PASS Recon, airstrike and drone unlocks, impacts and charge consumption
+PASS Cycle weapons without replenishing magazines
+PASS Jumping against a low rooftop parapet stays in bounds
+   99.8 s, 451 shots, 42 eliminations
+PASS Full six-combatant match on Killhouse
+   104.2 s, 872 shots, 55 eliminations
+PASS Full six-combatant match on Highrise Rooftop
+   163.7 s, 1584 shots, 46 eliminations
+PASS Full six-combatant match on Desert Canal Outpost
+   228.8 s, 1758 shots, 51 eliminations
+PASS Full six-combatant match on Pine Ridge Airfield
+   233.4 s, 1376 shots, 68 eliminations
+PASS Full six-combatant match on Mill Creek
+   134.6 s, 1294 shots, 52 eliminations
+PASS Full six-combatant match on Arctic Station
+   145.5 s, 1558 shots, 61 eliminations
+PASS Full six-combatant match on Lakewatch
+   155.6 s, 963 shots, 53 eliminations
+PASS Full six-combatant match on Neon Exchange
+   167.5 s, 1477 shots, 64 eliminations
+PASS Full six-combatant match on Ash Quarter
+PASS Tactical sprint stamina, slide roll and friction, hold C, prone rear limb and recovery
+PASS Wall behind hips prevents prone, tap C reduces spread
+PASS Jump, landing camera dip and scaled fall damage
+PASS MK-62 continuous burst, looping horizontal pattern, prone and attachment control
+PASS Human seats 2 through 12 on every map, no bot fill and no 13th player
+   159.9s, 50–37 {"cover":369,"flank":293,"heard":762,"grenades":26,"crouch":498,"strafe":17780}
+PASS Full Canal 6v6 with controlled LMG opening, five eliminations, airstrike and bot finish
+   193.5s, 50–49 {"cover":497,"flank":373,"heard":1930,"grenades":34,"crouch":623,"strafe":21254}
+PASS 6v6 Recruit on Killhouse
+   130.4s, 45–50 {"cover":300,"flank":291,"heard":1630,"grenades":44,"crouch":414,"strafe":12433}
+PASS 6v6 Regular on Highrise Rooftop
+   89.0s, 50–41 {"cover":197,"flank":167,"heard":813,"grenades":9,"crouch":254,"strafe":7939}
+PASS 6v6 Veteran on Desert Canal Outpost
+   300.0s, 46–43 {"cover":728,"flank":616,"heard":705,"grenades":55,"crouch":998,"strafe":38001}
+PASS 6v6 Recruit on Pine Ridge Airfield
+   150.9s, 50–44 {"cover":384,"flank":306,"heard":2203,"grenades":48,"crouch":416,"strafe":10522}
+PASS 6v6 Regular on Mill Creek
+   69.2s, 50–44 {"cover":170,"flank":122,"heard":785,"grenades":11,"crouch":183,"strafe":4529}
+PASS 6v6 Veteran on Arctic Station
+   243.2s, 50–38 {"cover":635,"flank":482,"heard":617,"grenades":49,"crouch":769,"strafe":33832}
+PASS 6v6 Recruit on Lakewatch
+   118.5s, 45–50 {"cover":219,"flank":246,"heard":1471,"grenades":32,"crouch":282,"strafe":9615}
+PASS 6v6 Regular on Neon Exchange
+   78.0s, 46–50 {"cover":158,"flank":162,"heard":945,"grenades":20,"crouch":214,"strafe":5546}
+PASS 6v6 Veteran on Ash Quarter
+PASS Identical snapped cover and clear routes from every spawn on all nine maps
+PASS Independent weapon slots, interrupted reload, attachments and re-equip
+PASS Co-op bot fill and opposed team damage
+45 checks passed
+Touch emulation
+PASS Fire layout after page restart
+PASS upper-left hip-fire, joystick, independent aim drag, tap and cancellation
+PASS simultaneous joystick and six Fire drag steps, ADS, shots, finger release, cancel, no pointer lock. Yaw increments [ 0.0516, 0.0441, 0.0417, 0.0351, 0.031, 0.0271 ]
+PASS sensitivity save, reset and cancel, measured look and ADS swipes, tap ADS stays active through firing, second tap releases
+PASS floating movement, reserve tile, 2/3/4 finger layouts
+PASS orientation restore
+Room simulation, local signalling and simulated audio
+PASS Capacity 13 rejected, four-letter code, capacity 3 including host, solo start disabled
+PASS Three seats occupied via relay
+PASS Additional connection rejected without disturbing roster
+PASS Lobby departure and seat reuse
+PASS Guest 2 input synchronized to host and guest 1
+PASS human elimination replay snapshots and private health
+PASS denied mic, simulated Chrome mic, remote audio and scoreboard mute / unmute
+PASS Late join rejected after match launch
+PASS leave stopped microphone, closed senders and removed two receivers
+PASS One disconnected player removed while others continue
+PASS Host disconnect returns remaining player to lobby
+Public matchmaking simulation, local signalling
+PASS cancel before matchmaking completes
+PASS simultaneous queue, automatic host selection, no private invitation, unique callsigns
+PASS countdown resets when guest leaves
+PASS host departure before launch elects a new host
+PASS automatic 6v6 deployment, 2 humans, 10 bots, no automatic microphone request relay
+PASS next lobby opens independently while existing match inputs and state remain live
+PASS host loss during active play exits cleanly
+Release smoke test
+PASS standalone sniper, PSO-1, gold, thermite
+PASS hosted build, 15 assets, six maps, room setup and public opt-in
+PASS settings and HUD sensitivity sync, operator, barrel and foregrip saved
+PASS bot Veteran 6v6, combat HUD, pause and leave

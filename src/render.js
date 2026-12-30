@@ -183,27 +183,7 @@ function flash(g, x, y, z, size) {
 import { graphics, tune } from "./graphics.js";
 import { align, alignmentError } from "./alignment.js";
 // A separate clock per operator prevents synchronised party gestures.
-function gesture(r, t, variant = 0) {
-  if (!r) return 0;
-  r.phase ??= Math.random() * 13;
-  const u = (t + r.phase) % 13;
-  const wave = (a, b) =>
-    u < a || u > b ? 0 : Math.sin((PI * (u - a)) / (b - a)) ** 2;
-  const cycle = Math.floor((t + r.phase) / 13);
-  if (cycle !== r.cycle) {
-    r.cycle = cycle;
-    r.detail = Math.random();
-  }
-  r.adjust = wave(8.3, 10.4) * (0.45 + 0.55 * r.detail);
-  const inspect = wave(4, 7) * (0.68 + 0.32 * r.detail),
-    look = wave(0.2, 3.8) - wave(8, 11);
-  r.spine.rotateX(0.035 * variant * r.adjust);
-  r.head.rotateY((0.66 - 0.09 * variant) * look + 0.18 * inspect);
-  r.head.rotateX(-0.37 * inspect - 0.21 * r.adjust);
-  r.spine.rotateY(0.18 * look - 0.24 * inspect);
-  r.spine.rotateZ(0.07 * Math.sin(t * 1.1 + r.phase));
-  return inspect;
-}
+import { readyPose } from "./readiness.js";
 export class View {
   constructor() {
     let probe = document.createElement("canvas").getContext("webgl2"),
@@ -334,7 +314,7 @@ export class View {
     this.collapses = [];
     this.traces = new Traces(s, this.world.m, dot);
     this.crowd = new Crowd(s);
-    this.livery = new FieldLivery(this.daylight);
+    this.livery = new FieldLivery(this.daylight, this.world);
     for (let key in this.assets.models) this.install(key);
     this.instances = this.rig.joints.map((p) => {
       let o = p.children[0],
@@ -442,7 +422,7 @@ export class View {
     });
   }
   partyFrame(t) {
-    this.previewLight(true);
+    this.previewLight(true, this.partyKits[0]?.operator ?? 0);
     this.pad.visible = false;
     if (this.held) this.held.visible = false;
     if (this.display) this.display.root.visible = false;
@@ -459,7 +439,7 @@ export class View {
       restore(rig);
       mixer.setTime(t + i * 0.4);
       animateBody(rig, null, null, t + i, 0.016, false);
-      const check = gesture(rig, t, this.partyKits[i]?.operator);
+
       if (rig) rig.enter ??= t;
       const entrance = rig ? Math.max(0, 1 - (t - rig.enter) / 0.65) ** 2 : 0;
       root.scale.setScalar(scale);
@@ -468,9 +448,17 @@ export class View {
         -0.86 * scale,
         0,
       );
-      root.rotation.y = PI + 0.3 + 0.06 * Math.sin(t + i);
+      root.rotation.y = PI + 0.32;
       root.updateMatrixWorld(true);
-      if (carry(root, gun, { adjust: rig?.adjust }, check)) return;
+      const { posture, check } = readyPose(
+        root,
+        rig,
+        gun,
+        t,
+        this.partyKits[i]?.operator,
+        i,
+      );
+      if (carry(root, gun, posture, check)) return;
       gun.scale.setScalar(scale);
       gun.rotation.set(0.32 * check, root.rotation.y, 0.35 * check, "YXZ");
       if (hand) hand.getWorldPosition(gun.position);
@@ -482,7 +470,10 @@ export class View {
     c.position.set(0, 0, 0);
   }
   preview(k, t, lobby = false) {
-    this.previewLight(true);
+    this.previewLight(
+      true,
+      lobby || this.inspectOperator ? k.operator : undefined,
+    );
     this.pad.visible = false;
     const { r, handcam: c, stage: s } = this,
       g = this.gun(k, false),
@@ -529,13 +520,8 @@ export class View {
       restore(this.display.rig);
       mixer.setTime(t);
       animateBody(this.display.rig, null, null, t, 0.016, false);
-      const check = gesture(this.display.rig, t, k.operator);
       root.visible = true;
-      root.rotation.y =
-        PI +
-        0.32 +
-        this.angle +
-        0.12 * Math.sin(t * (0.51 + k.operator * 0.11));
+      root.rotation.y = PI + 0.4 + this.angle;
       // Keep the boots clear of the navigation. The equipment camera stays
       // independent of the world FOV and render scale.
       const distance = Math.max(
@@ -546,23 +532,30 @@ export class View {
         distance *
         (portrait
           ? lobby
-            ? Math.min(0.203, c.aspect * 0.465)
+            ? Math.min(0.207, c.aspect * 0.472)
             : 0.16
           : lobby
-            ? Math.min(0.253, c.aspect * 0.248)
-            : Math.min(0.239, c.aspect * 0.216)) *
+            ? Math.min(0.277, c.aspect * 0.25)
+            : Math.min(0.245, c.aspect * 0.216)) *
         (this.zoom || 1);
       root.scale.setScalar(scale);
       root.position.set(
         0,
-        -(lobby ? (portrait ? 0.955 : 0.96) : 0.91) * scale,
+        -(lobby ? (portrait ? 0.955 : 0.923) : 0.91) * scale,
         0,
       );
       root.updateMatrixWorld(true);
       this.pad.visible = true;
       this.pad.position.set(0, root.position.y, -0.085 * scale);
-      this.pad.scale.set(1.6 * scale, 0.235 * scale, 1);
-      if (!carry(root, g, { adjust: this.display.rig?.adjust }, check)) {
+      this.pad.scale.set(1.2 * scale, 0.2 * scale, 1);
+      const { posture, check } = readyPose(
+        root,
+        this.display.rig,
+        g,
+        t,
+        k.operator,
+      );
+      if (!carry(root, g, posture, check)) {
         g.scale.setScalar(scale);
         g.rotation.set(
           -0.06 + 0.34 * check,
@@ -599,14 +592,14 @@ export class View {
         : innerWidth * (lobby ? 0.061 : -0.012),
       portrait
         ? innerHeight * (lobby ? 0.105 : 0.272)
-        : innerHeight * (lobby ? 0.048 : this.inspectOperator ? 0.104 : 0),
+        : innerHeight * (lobby ? 0.063 : this.inspectOperator ? 0.104 : 0),
       innerWidth,
       innerHeight,
     );
     workbench(this, g, k, c, t, lobby);
     this.flame.visible = this.knife.visible = false;
     const exposure = s.environmentIntensity;
-    s.environmentIntensity = exposure * 1.65;
+    s.environmentIntensity = exposure * (asset ? 1.23 : 1.65);
     const isolate = !lobby && !this.inspectOperator;
     if (isolate) {
       const key = innerWidth + "/" + innerHeight;

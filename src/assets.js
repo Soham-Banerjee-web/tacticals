@@ -1,5 +1,6 @@
 import { celestial, hardware } from "./finish.js";
 import { restoreLegs, stride } from "./stride.js";
+import { locomotion, upperMotion } from "./layers.js";
 import { arms, sockets, carry } from "./grips.js";
 import { gearFinish, anatomy, restore, animateBody } from "./motion.js";
 import { attachmentPack, mount, fitBarrel } from "./fittings.js";
@@ -635,76 +636,16 @@ export class Crowd {
         clips = asset.clips;
       g.visible = !!(visible && q.hp);
       if (!g.visible) return;
-      const moving = q.motion > 0.19;
-      const stance = q.slide
-        ? clips.slide
-        : q.pose === 2
-          ? clips.crawl
-          : q.pose === 1
-            ? clips.crouch
-            : !q.grounded
-              ? clips.jump
-              : null;
-      const clip =
-        stance ||
-        (q.reload ? clips.reload : shot > t ? clips.shoot : null) ||
-        (moving
-          ? q.sprint > 0.35
-            ? clips.sprint || clips.run
-            : clips.walk || clips.run
-          : null) ||
-        clips.idle;
-      if (clip && actor.clip !== clip) {
-        actor.action?.fadeOut(0.09);
-        const act = mixer.clipAction(clip).reset();
-        const once = clip === clips.reload;
-        act.setLoop(once ? T.LoopOnce : T.LoopRepeat, once ? 1 : Infinity);
-        act.clampWhenFinished = !!once;
-        if (clip === clips.reload) act.setDuration(Math.max(0.1, q.reload));
-        act.fadeIn(0.09).play();
-        actor.action = act;
-        actor.clip = clip;
-      }
-      if (actor.action && (clip === clips.crawl || clip === clips.crouch))
-        actor.action.timeScale = moving ? 1 : 0;
       const dx = q.x - (actor.lastX ?? q.x),
         dz = q.z - (actor.lastZ ?? q.z);
       actor.lastX = q.x;
       actor.lastZ = q.z;
-      if (
-        actor.action &&
-        moving &&
-        [
-          clips.walk,
-          clips.sprint,
-          clips.run,
-          clips.crawl,
-          clips.crouch,
-        ].includes(clip)
-      ) {
-        const speed = Math.hypot(dx, dz) / Math.max(dt, 0.001);
-        const forward = dx * Math.sin(q.yaw) - dz * Math.cos(q.yaw);
-        const lateral = dx * Math.cos(q.yaw) + dz * Math.sin(q.yaw);
-        if (speed > 0.01) {
-          actor.reverse = forward < -0.35 * Math.hypot(dx, dz);
-          actor.strafe = lateral / Math.hypot(dx, dz);
-        }
-        actor.speed =
-          (actor.speed ?? speed) +
-          (Math.min(10, speed) - (actor.speed ?? speed)) * Math.min(1, dt * 10);
-        const pace = q.pose === 2 ? 1.35 : q.pose ? 2.6 : q.sprinting ? 8 : 4.5;
-        actor.action.timeScale =
-          (actor.reverse ? -1 : 1) *
-          Math.max(0.42, Math.min(1.5, actor.speed / pace));
-      }
       restoreLegs(actor);
       restore(actor.rig);
+      const moving = locomotion(actor, q, t, dt, shot, dx, dz);
       mixer.update(dt);
       animateBody(actor.rig, q, this.sim, t, dt, moving);
-      if (actor.rig && moving && !stance) {
-        actor.rig.spine.rotateZ(-0.075 * (actor.strafe || 0) * q.motion);
-        actor.rig.spine.rotateY(0.045 * Math.sin(q.seq * 2) * q.motion);
-      }
+      upperMotion(actor, q);
       g.position.copy(q);
       g.rotation.set(0, -(q.pose === 2 ? q.legYaw : q.yaw), 0);
       if (clips.crawl && clips.crouch) {

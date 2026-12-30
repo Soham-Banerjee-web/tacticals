@@ -125,7 +125,9 @@ export function animateBody(r, q, sim, t, dt, moving) {
   r.scale.copy(spine.scale);
   const breath =
     (moving ? 0.004 : 0.017) * Math.sin(t * 2.84 + (q?.id || 0) * 1.75);
-  spine.scale.multiply(V(1 + breath * 0.55, 1 + breath * 0.25, 1 + breath));
+  // Uniform inflation avoids shearing the entire shoulder hierarchy when
+  // both arm chains rotate against the breathing thorax.
+  spine.scale.multiplyScalar(1 + breath * 0.48);
   if (sim && t >= r.nextScan) {
     r.nextScan = t + 0.16;
     r.az = r.el = 0;
@@ -150,14 +152,20 @@ export function animateBody(r, q, sim, t, dt, moving) {
   // from the head to keep the gaze stable through reloads and footfalls.
   if (q && q.pose !== 2) {
     const sprint = q.sprint || 0;
+    const weight = q.k?.w === 3 ? 1.24 : q.k?.w === 1 ? 0.82 : 1;
+    const air =
+      q.grounded === false ? clamp(-(q.vy || 0) * 0.015, -0.054, 0.075) : 0;
+    r.airLean =
+      (r.airLean || 0) + (air - (r.airLean || 0)) * (1 - Math.exp(-13 * dt));
     const pitch = clamp(q.pitch || 0, -0.74, 0.74);
     const recoil = clamp((q.action || 0) / 0.09, 0, 1);
     const reload = q.reload ? 1 : 0;
     r.lean =
       (r.lean || 0) +
-      (-0.077 * sprint +
+      (-0.077 * sprint * weight -
+        r.airLean +
         0.21 * pitch +
-        0.038 * recoil -
+        (0.038 * recoil) / weight -
         0.043 * reload -
         (r.lean || 0)) *
         blend;
