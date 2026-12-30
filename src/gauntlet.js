@@ -307,7 +307,10 @@ export function assignHandWeights(
 export function articulate(palm, side, grip, phase, kick = 0, adjust = 0) {
   const support = side < 0,
     grab = phase?.grab || 0,
-    open = support ? (phase?.open || 0) + adjust * 0.22 : phase?.release || 0;
+    open = support
+      ? (phase?.open || 0) * (1 + (grip?.performance?.release || 0)) +
+        adjust * 0.22
+      : phase?.release || 0;
   const reach = phase?.reach || 0,
     lid = phase?.lid || 0;
   // The same metacarpal orientation works for the magazine and foregrip.
@@ -336,7 +339,10 @@ export function articulate(palm, side, grip, phase, kick = 0, adjust = 0) {
     const a = palm.children[j],
       c = a.children[0],
       d = c.children[0];
-    const pull = !support && j === 0 ? Math.min(1, kick * 1.3) : 0;
+    const pull =
+      !support && j === 0
+        ? Math.min(1, kick * 1.3 + (grip?.performance?.curl || 0))
+        : 0;
     const fit = !support && j === 0 ? grip?.indexFit : null;
     const release = open * (1 - 0.07 * j);
     c.rotation.z = d.rotation.z = 0;

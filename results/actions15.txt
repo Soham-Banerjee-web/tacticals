@@ -1,0 +1,386 @@
+Paired weapon rigs
+{"pairs":18,"frames":2658,"worstFit":6.66567163919406e-8,"worstAim":0,"changes":18,"captured":3705,"poses":{"ar":[0.98,0.317,-0.35],"sak":[0.76,0.417,-0.48],"smg":[0.436,0.627,-0.567],"sniper":[-0.135,0.687,0.225],"lmg":[-0.013,0.607,0.145],"minimi":[0.032,0.557,0.055]},"worst":"minimi/2/141"}
+
+Grip validation
+{"directions":144,"thumbChecks":144,"maxGripError":4.8514072603275556e-8,"maxSoleError":2.128498861654094e-8,"seating":0.03909455724330845,"swing":0,"count":3888,"report":{"idle":0,"walk":0,"run":0,"sprint":0,"jump":0,"slide":0,"crawl":0,"crouch":0,"shoot":0,"reload":0,"aim":0,"inspect":0},"aim":0,"failures":0,"worst":[]}
+
+Lobby
+{
+  cases: 18,
+  frames: 7200,
+  grip: 5.4785069955719136e-8,
+  shoe: 6.283100750983786e-16,
+  slide: 1.0547118733938987e-15,
+  minTransfer: 0.044089624758768126,
+  worst: 'soldier/smg/5.875',
+  stats: {
+    sole: 1.1102230246251565e-15,
+    grip: 4.585973723508303e-16,
+    maxAngleStep: 0.0414959935921841,
+    minLift: 0.8156016298914637,
+    minClearance: 0.37172986065109215,
+    maxWristBend: 0.7362780585206348,
+    minFreeGap: 0.4091090844943166
+  }
+}
+PASS idle weight transfer, fixed boot contacts, grip targets and phase wrap
+
+Legs and upper-body blend
+{
+  terrain: false,
+  pairs: 18,
+  samples: 3240,
+  worstGrip: 9.697248407399521e-8,
+  drift: 7.018784975443282e-8,
+  phase: 0,
+  smallestResponse: 0.11379793011243915,
+  planted: 0,
+  worstPlant: 0
+}
+{
+  terrain: true,
+  pairs: 18,
+  samples: 3240,
+  worstGrip: 9.697248395050109e-8,
+  drift: null,
+  phase: 0,
+  smallestResponse: 0.11379793011243915,
+  planted: 1416,
+  worstPlant: 2.334045707751797e-8
+}
+PASS continuous lower body, firing and reload overlays, directional travel, turns, grip and stance retention
+
+Locomotion
+{"frames":5292,"combinations":18,"contacts":1274,"maxSlip":4.99672175688777e-8,"ankle":5.145306140055997e-8,"wrist":4.3363540098899364e-8,"impact":0.06763174593490748,"settled":0,"brake":3.10120458661429,"turn":3.497444377010966,"peaks":{"idle":{"pelvis":0.03901281840626232,"spine":0.0880056816347672,"head":0.13101797836938256,"lift":0},"walk":{"pelvis":0.02701474204948106,"spine":0.13580950918105844,"head":0.055182864006863584,"lift":0.147256},"jog":{"pelvis":0.04996744988490007,"spine":0.17004801975912567,"head":0.08163945124754331,"lift":0.23892},"run":{"pelvis":0.030999999999999996,"spine":0.15861296875098202,"head":0.11988287083649607,"lift":0.297912},"crouch":{"pelvis":0.04653205278085203,"spine":0.04866463192093413,"head":0.029171904291629643,"lift":0.136552}},"lift":0.2998228677452516}
+
+Sleeves
+{"frames":7680,"arms":15360,"endLeaks":0,"maxReach":0.9083176784094837,"minReach":0.3738374779135241,"adsError":0,"worst":0}
+
+Mill Creek throws
+{
+  total: 1440,
+  counts: {
+    pin: 2,
+    tick: 11,
+    throw: 2,
+    bounce: 1,
+    boom: 1,
+    ignite: 1,
+    burn: 15
+  },
+  pose: [
+    [ 'frag', -0.14599999999999996, -0.08325999963719621, -0.36 ],
+    [
+      'blast',
+      0.1438061572239003,
+      -0.1845221450459598,
+      -0.6627091516937902
+    ],
+    [ 'canister', -0.14599999999999996, -0.08325999963719621, -0.36 ],
+    [
+      'throw',
+      -0.10747339459307616,
+      -0.06473907714314008,
+      -0.4848711974997917
+    ],
+    [
+      'thermite',
+      0.14717175032182503,
+      -0.18706901868730003,
+      -0.6628320862503105
+    ]
+  ],
+  remaining: 0,
+  ar: 'local'
+}
+
+Rebound tests
+{
+  id: 4,
+  kind: 'concrete',
+  mat: 'concrete',
+  contacts: 3,
+  firstRebound: '4.615',
+  settled: true,
+  detonations: 1
+}
+{
+  id: 3,
+  kind: 'grass',
+  mat: 'grass',
+  contacts: 2,
+  firstRebound: '2.308',
+  settled: true,
+  detonations: 1
+}
+{
+  id: 5,
+  kind: 'snow',
+  mat: 'snow',
+  contacts: 2,
+  firstRebound: '2.308',
+  settled: true,
+  detonations: 1
+}
+{
+  id: 4,
+  kind: 'metal',
+  mat: 'metal',
+  contacts: 4,
+  firstRebound: '5.390',
+  settled: true,
+  detonations: 1
+}
+
+Weapon audio
+PASS six weapon transients and tails, suppressed profile, casing dimensions, gas density and multi-directional hit feedback
+
+Throw audio
+PASS grenade pin/throw/bounce/ignite/burn/boom PCM nonzero, unclipped and directional
+
+Simulation including legacy regression maps
+PASS Hit zones and multipliers
+PASS Fire, ADS, recoil control, attachments and reload
+PASS Hip fire stays unzoomed, interrupts sprint and preserves explicit ADS
+PASS Completed slide rises smoothly and stays standing
+PASS Auto-stand waits for slide clearance and respects manual crouch
+PASS Sliding into prone, then stand
+PASS Prone against a tight corner cannot leave the arena
+PASS Climb highrise steps and cross elevated bridge
+PASS Knife lunge rejects weapon switch mid-melee, then permits swap
+PASS Front strike 100 and melee range limit
+PASS Frag cooked in hand self-detonates once and resets on respawn
+PASS Frag bounces off wall, blast damage falls off
+PASS Thermite sticks to player, follows movement and burns for five seconds
+PASS Thermite sticks to floor
+PASS Thermite sticks to wall
+PASS Recon, airstrike and drone unlocks, impacts and charge consumption
+PASS Cycle weapons without replenishing magazines
+PASS Jumping against a low rooftop parapet stays in bounds
+   114.7 s, 597 shots, 52 eliminations
+PASS Full six-combatant match on Killhouse
+   108.3 s, 885 shots, 54 eliminations
+PASS Full six-combatant match on Highrise Rooftop
+   209.8 s, 1863 shots, 64 eliminations
+PASS Full six-combatant match on Desert Canal Outpost
+   194.5 s, 1462 shots, 45 eliminations
+PASS Full six-combatant match on Pine Ridge Airfield
+   221.2 s, 1156 shots, 68 eliminations
+PASS Full six-combatant match on Mill Creek
+   117.6 s, 1184 shots, 52 eliminations
+PASS Full six-combatant match on Arctic Station
+   127.9 s, 1440 shots, 53 eliminations
+PASS Full six-combatant match on Lakewatch
+   138.4 s, 876 shots, 45 eliminations
+PASS Full six-combatant match on Neon Exchange
+   177.9 s, 1529 shots, 63 eliminations
+PASS Full six-combatant match on Ash Quarter
+PASS Tactical sprint stamina, slide roll and friction, hold C, prone rear limb and recovery
+PASS Wall behind hips prevents prone, tap C reduces spread
+PASS Jump, landing camera dip and scaled fall damage
+PASS MK-62 continuous burst, looping horizontal pattern, prone and attachment control
+PASS Human seats 2 through 12 on every map, no bot fill and no 13th player
+   188.9s, 50–43 {"cover":527,"flank":342,"heard":1156,"grenades":36,"crouch":709,"strafe":19406}
+PASS Full Canal 6v6 with controlled LMG opening, five eliminations, airstrike and bot finish
+   171.5s, 44–50 {"cover":421,"flank":347,"heard":1802,"grenades":35,"crouch":529,"strafe":18020}
+PASS 6v6 Recruit on Killhouse
+   123.3s, 50–45 {"cover":266,"flank":274,"heard":1434,"grenades":40,"crouch":377,"strafe":12026}
+PASS 6v6 Regular on Highrise Rooftop
+   89.1s, 48–50 {"cover":222,"flank":152,"heard":723,"grenades":3,"crouch":265,"strafe":7635}
+PASS 6v6 Veteran on Desert Canal Outpost
+   300.0s, 39–46 {"cover":765,"flank":575,"heard":757,"grenades":52,"crouch":1018,"strafe":37876}
+PASS 6v6 Recruit on Pine Ridge Airfield
+   148.2s, 44–50 {"cover":387,"flank":291,"heard":2048,"grenades":50,"crouch":409,"strafe":8193}
+PASS 6v6 Regular on Mill Creek
+   64.5s, 50–39 {"cover":142,"flank":123,"heard":683,"grenades":7,"crouch":159,"strafe":4123}
+PASS 6v6 Veteran on Arctic Station
+   265.5s, 50–49 {"cover":632,"flank":552,"heard":528,"grenades":53,"crouch":790,"strafe":38280}
+PASS 6v6 Recruit on Lakewatch
+   126.8s, 39–50 {"cover":299,"flank":275,"heard":1673,"grenades":39,"crouch":310,"strafe":8741}
+PASS 6v6 Regular on Neon Exchange
+   83.3s, 50–46 {"cover":210,"flank":167,"heard":1227,"grenades":12,"crouch":220,"strafe":4492}
+PASS 6v6 Veteran on Ash Quarter
+PASS Identical snapped cover and clear routes from every spawn on all nine maps
+PASS Independent weapon slots, interrupted reload, attachments and re-equip
+PASS Co-op bot fill and opposed team damage
+45 checks passed
+
+Build and launch
+PASS standalone sniper, PSO-1, gold, thermite
+PASS hosted build, 15 assets, six maps, room setup and public opt-in
+PASS settings and HUD sensitivity sync, operator, barrel and foregrip saved
+PASS bot Veteran 6v6, combat HUD, pause and leave
+
+Loading sequence
+Captured home
+Captured portrait
+Captured deploy
+Captured equip
+Captured play
+
+Screen sizes and overflow reports
+320 560 []
+390 844 []
+740 700 []
+780 390 []
+1280 720 []
+1366 768 []
+720 960 []
+896 414 []
+390 700 []
+926 428 []
+
+Touch after deployment
+layout { x: 791, y: 235, id: 1 } {
+  x: 631.4541625976562,
+  y: 216.45416259765625,
+  width: 91.4666748046875,
+  height: 91.4666748046875
+} [ 860, 420 ]
+PASS Fire layout after page restart {
+  x: 631.4541625976562,
+  y: 216.45416259765625,
+  width: 91.4666748046875,
+  height: 91.4666748046875
+} {
+  x: 631.4541625976562,
+  y: 216.45416259765625,
+  width: 91.4666748046875,
+  height: 91.4666748046875
+}
+PASS upper-left hip-fire, joystick, independent aim drag, tap and cancellation
+{
+  yaw: 0.3677780172040812,
+  pitch: 0.13215760813855404,
+  ammo: 27,
+  walk: 0.999949317843832,
+  fire: false,
+  lock: false,
+  ads: 0.7999999999999999
+} [
+  [ 'pointerdown', 2, 'stick' ],
+  [ 'pointerdown', 3, 'thip' ],
+  [ 'pointerdown', 4, 'screen' ],
+  [ 'pointercancel', 2, 'stick' ],
+  [ 'lostpointercapture', 2, 'stick' ],
+  [ 'pointercancel', 3, 'thip' ],
+  [ 'lostpointercapture', 3, 'thip' ],
+  [ 'pointercancel', 4, 'screen' ],
+  [ 'lostpointercapture', 4, 'screen' ],
+  [ 'pointerdown', 5, 'thip' ],
+  [ 'pointerup', 5, 'thip' ],
+  [ 'lostpointercapture', 5, 'thip' ],
+  [ 'pointerdown', 6, 'stick' ],
+  [ 'pointerdown', 7, 'tfire' ],
+  [ 'pointerup', 7, 'tfire' ],
+  [ 'lostpointercapture', 7, 'tfire' ]
+]
+PASS simultaneous joystick and six Fire drag steps, ADS, shots, finger release, cancel, no pointer lock. Yaw increments [ 0.0516, 0.0441, 0.0417, 0.0351, 0.031, 0.0271 ]
+After Fire {
+  hp: 125,
+  aim: true,
+  paused: false,
+  actions: [
+    [ 'pointerdown', 11, 'taim' ],
+    [ 'pointerup', 11, 'taim' ],
+    [ 'lostpointercapture', 11, 'taim' ],
+    [ 'pointerdown', 12, 'screen' ],
+    [ 'pointerup', 12, 'screen' ],
+    [ 'lostpointercapture', 12, 'screen' ],
+    [ 'pointerdown', 13, 'tfire' ],
+    [ 'pointerup', 13, 'tfire' ],
+    [ 'lostpointercapture', 13, 'tfire' ]
+  ]
+}
+PASS sensitivity save, reset and cancel, measured look and ADS swipes, tap ADS stays active through firing, second tap releases
+PASS floating movement, reserve tile, 2/3/4 finger layouts
+PASS orientation restore
+
+balance
+AK-47 4 upper torso hits, 257 ms ideal
+SAK-21 4 upper torso hits, 257 ms ideal
+KRISS Vector 5 upper torso hits, 250 ms ideal
+Locus Demonic 2 upper torso hits, 1091 ms ideal
+MK-62 3 upper torso hits, 214 ms ideal
+M249 4 upper torso hits, 242 ms ideal
+PASS health, recovery, weapon stats, attachments, replay isolation
+
+world
+Mill Creek 14 spawns, 2 interiors, 3 objectives accessible
+Pine Ridge Airfield 14 spawns, 2 interiors, 3 objectives accessible
+Arctic Station 14 spawns, 2 interiors, 3 objectives accessible
+Lakewatch 14 spawns, 2 interiors, 3 objectives accessible
+Neon Exchange 14 spawns, 2 interiors, 3 objectives accessible
+Ash Quarter 14 spawns, 2 interiors, 3 objectives accessible
+
+traversal
+PASS Mill Creek forward vault and landing with indoor navigation
+PASS Pine Ridge Airfield forward vault and landing with indoor navigation
+PASS Arctic Station forward vault and landing with indoor navigation
+PASS Lakewatch forward vault and landing with indoor navigation
+PASS Neon Exchange forward vault and landing with indoor navigation
+PASS Ash Quarter forward vault and landing with indoor navigation
+PASS AK-47 sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS SAK-21 sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS KRISS Vector sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS Locus Demonic sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS MK-62 sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS M249 sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS deep mantle, headroom rejection and terrain materials
+PASS optional speech logic with mocked local and remote voices, priorities, mute and stop
+
+squad
+PASS buffered landing input and single late ledge jump
+PASS initial acceleration, counter-strafe, shot buffer and bounded slide steering
+PASS line-of-sight team reports, occlusion, bounded turning, stale contacts, tactical reload and grenade evasion
+PASS six districts, mirrored bot kit distribution and separate capture stations
+PASS all replay hits delivered once before respawn at 15/30/60/90/120 Hz
+
+objective
+hardpoint Pine Ridge Airfield 41.00 [ 0, 10 ]
+hardpoint Mill Creek 43.00 [ 9, 10 ]
+hardpoint Arctic Station 50.00 [ 6, 10 ]
+hardpoint Lakewatch 21.00 [ 0, 10 ]
+hardpoint Neon Exchange 41.00 [ 10, 4 ]
+hardpoint Ash Quarter 40.00 [ 7, 10 ]
+domination Pine Ridge Airfield 17.00 [ 4, 10 ]
+domination Mill Creek 18.00 [ 9, 10 ]
+domination Arctic Station 20.00 [ 7, 10 ]
+domination Lakewatch 21.00 [ 6, 10 ]
+domination Neon Exchange 17.00 [ 10, 9 ]
+domination Ash Quarter 17.00 [ 8, 10 ]
+
+room
+PASS Capacity 13 rejected, four-letter code, capacity 3 including host, solo start disabled
+PASS Three seats occupied via relay
+PASS Additional connection rejected without disturbing roster
+PASS Lobby departure and seat reuse
+PASS Guest 2 input synchronized to host and guest 1
+PASS human elimination replay snapshots and private health
+PASS denied mic, simulated Chrome mic, remote audio and scoreboard mute / unmute
+PASS Late join rejected after match launch
+PASS leave stopped microphone, closed senders and removed two receivers
+PASS One disconnected player removed while others continue
+PASS Host disconnect returns remaining player to lobby
+
+public-play
+PASS cancel before matchmaking completes
+PASS simultaneous queue, automatic host selection, no private invitation, unique callsigns
+PASS countdown resets when guest leaves
+PASS host departure before launch elects a new host
+PASS automatic 6v6 deployment, 2 humans, 10 bots, no automatic microphone request relay
+PASS next lobby opens independently while existing match inputs and state remain live
+PASS host loss during active play exits cleanly
+
+webrtc
+PASS WebRTC room handshake, input, state sync and disconnect
+
+public-rtc
+PASS public host contention and independent private signal names
+PASS public lobby rejects a third participant when transport capacity is two
+PASS live WebRTC round-trip survives public ID reuse by a new host
+
+voice
+PASS WebRTC loopback delivered Opus silence RTP to the remote track with no listener mic. Audio sink mute/unmute passed.
+PASS peer connections closed, capture and incoming tracks stopped, audio detached
+PASS denied permission and late permission result after leave

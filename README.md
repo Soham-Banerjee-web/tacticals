@@ -1,5 +1,7 @@
 # Tacticals
 
+[Weapon motion, lobby, deployment and grenade tests](Actions.md)
+
 [Operator motion capture, lighting, footage and verification](Motion.md)
 
 [Mill Creek to all six maps · gameplay, visual comparisons and test results](Quality.md)

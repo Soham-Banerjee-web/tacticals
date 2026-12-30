@@ -197,6 +197,14 @@ export function upperMotion(actor, q) {
   if (!actor.rig) return;
   const { spine, head } = actor.rig;
   const { impulse, dip, seat } = actor;
+  const capture = actor.performance;
+  if (capture) {
+    const bias = q.pose === 2 ? 0.24 : 1;
+    spine.rotateX(capture.chest * bias);
+    spine.rotateY(capture.v[5] * 0.057 * bias);
+    head.rotateY(capture.head * bias * (1 - 0.68 * capture.aim));
+    head.rotateX(-capture.chest * 0.53 * bias);
+  }
   const lean = q.slide || q.pose === 2 ? 0 : 1;
   const travel = lean * q.motion;
   const turn = lean * actor.turn * (1 - 0.55 * q.ads);

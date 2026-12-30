@@ -1,3 +1,4 @@
+import { exchange, performancePose } from "./handling.js";
 import { celestial, hardware } from "./finish.js";
 import { restoreLegs, stride } from "./stride.js";
 import { locomotion, upperMotion } from "./layers.js";
@@ -636,6 +637,13 @@ export class Crowd {
         clips = asset.clips;
       g.visible = !!(visible && q.hp);
       if (!g.visible) return;
+      q = exchange((actor.exchange ??= {}), q, gunKey(q.k), t);
+      if (q.lower && actor.gun) gun = actor.gun;
+      const age =
+        shot > 0 && t >= shot - 0.221 && t < shot + 0.25
+          ? Math.max(0, t + 0.22 - shot)
+          : q.action > 0 ? 0.09 - q.action : 1;
+      actor.performance = performancePose(q, gunKey(q.k), age);
       const dx = q.x - (actor.lastX ?? q.x),
         dz = q.z - (actor.lastZ ?? q.z);
       actor.lastX = q.x;
@@ -707,10 +715,11 @@ export class Crowd {
         actor.held,
         q,
         false,
-        Math.sin(Math.PI * Math.min(1, Math.max(0, (t + 0.22 - shot) / 0.1))) **
-          2 || 0,
+        Math.sin(
+          Math.PI * Math.min(1, Math.max(0, age / (q.k.w === 2 ? 0.46 : 0.1))),
+        ) ** 2 || 0,
       );
-      if (!carry(g, actor.held, q, 0, tilt)) {
+      if (!carry(g, actor.held, q, 0, tilt, actor.performance)) {
         const matrix = actor.held.matrix;
         matrix.copy(socket.matrixWorld).invert();
         this.pose

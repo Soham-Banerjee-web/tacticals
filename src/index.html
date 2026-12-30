@@ -15,8 +15,6 @@ svg{width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width:1.8;stro
 #screen,#home,.full,#tags,#shade,#sparks,#gun,#hurt,#scope,#touch{position:fixed;inset:0;width:100%;height:100%}
 #home{isolation:isolate;background:linear-gradient(90deg,#071114ed,#07131893 35%,transparent 71%),linear-gradient(0deg,#080e13e6,transparent 46%,#111a2020)}
 #home:before{content:"";position:absolute;inset:0;z-index:-3;background:repeating-conic-gradient(from 218deg at 99% 2%,#ffdb870d 0deg,transparent 4deg,#ffe5b021 6deg,transparent 12deg);mask-image:linear-gradient(130deg,transparent 25%,black);filter:blur(5px)}
-#operator{position:absolute;height:126%;top:10%;left:69%;transform:translateX(-50%) scaleX(-1);z-index:-2;filter:drop-shadow(0px 6px 24px #0a131783);pointer-events:none;animation:breathe 7s ease-in-out infinite}
-@keyframes breathe{50%{translate:0 -.6%;scale:1.008}}
 #shade{pointer-events:none;z-index:-1;background:linear-gradient(0deg,#040b10ed 0%,#07111566 16%,transparent 36%),linear-gradient(#050c10cb,transparent 19%),radial-gradient(ellipse,transparent 58%,#080e122e)}
 #sparks,#tags,#gun,#hurt,#scope{pointer-events:none}
 header,footer,.row{display:flex;align-items:center}
@@ -162,10 +160,6 @@ button:disabled{opacity:.4;cursor:default}
 .glyph{width:58%;height:58%;stroke-width:2;pointer-events:none;filter:drop-shadow(0 1px 1px #0007)}
 #help{min-width:32px}#help .glyph{width:1.65em;height:1.65em}#pause .glyph{width:21px;height:21px}
 .legend{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.legend span{display:flex;align-items:center;gap:8px}.legend svg{color:#ffbf3b;width:25px;height:25px}
-#boot{position:fixed;inset:0;background:radial-gradient(ellipse at 52% 40%,#233034,#070d10 70%);display:grid;place-items:center;z-index:30}
-#boot section{width:min(79vw,440px)}#boot b{font:normal clamp(42px,12vw,80px) Title}#boot div{background:#34454a;height:4px;margin:17px 0}
-#boot i{display:block;height:100%;width:0;background:var(--y);transition:width .15s}
-#boot small{color:#ffca63}#boot button{display:block;margin:28px 0 0;border:var(--line);padding:8px 16px;font-size:14px}
 #progress.loading:after{content:"";display:block;height:3px;width:128px;margin:6px auto;background:linear-gradient(to right,var(--y) var(--percent),#ffffff47 var(--percent))}
 #hudTools .sens{flex-basis:100%;display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:7px 0;border-block:1px solid #526269}
 .sens label{display:grid;grid-template-columns:auto minmax(40px,1fr) 3em;align-items:center;gap:7px;font:700 14px UI}
@@ -209,7 +203,6 @@ button:disabled{opacity:.4;cursor:default}
 @media(max-aspect-ratio:4/5){#hud #score{max-width:33%;font-size:10px;white-space:normal}#maps .map,#maps .map.on{flex-basis:28%}#hud #ammo{font-size:11px}#hud #ammo strong{font-size:21px}}
 #hud :is(#listen,#inspectGun,#comms){pointer-events:auto;border-radius:50%;background:#10182780;border:1px solid #ffffff88;display:grid;place-items:center}#hud button[aria-pressed=true]{color:#ffcb46}
 #hudTools .sens{gap:5px}#hudTools input{accent-color:#ffcb46}
-#operator{display:none}
 #home{background:linear-gradient(90deg,#050e14fa 0%,#061217c9 26%,transparent 63%),linear-gradient(0deg,#070d13eb,transparent 24%,transparent 76%,#070f17d1)}
 #home.workshop{background:linear-gradient(90deg,#061116df,transparent 49%,#09111882)}
 #home nav{gap:1.35vw;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
@@ -276,10 +269,24 @@ button:disabled{opacity:.4;cursor:default}
 COMBAT_CSS
 CONSOLE_CSS
 </style></head><body aria-busy="true">
-<div id="boot"><section role="status"><b>TACTICALS</b><div><i id="bootBar"></i></div><small id="bootCount" style="float:right">0 / 15</small><small id="bootLabel">Starting renderer</small><button id="skipLoad">Continue while loading</button></section></div>
+<div id="boot">
+  <div class="dropScene" aria-hidden="true"></div>
+  <img class="dropHero" alt="" src="data:image/webp;base64,OPERATOR_DATA">
+  <div class="dropLight" aria-hidden="true"></div>
+  <div id="dropDust" aria-hidden="true"></div>
+  <section id="dropTitle">
+    <svg viewBox="0 0 64 46" aria-hidden="true"><path d="M0 2h64l-8 10H8zM10 16h19v27L19 31v-6zM54 16H35v27l10-12v-6z"/></svg>
+    <b>Tacticals</b>
+    <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22C3 12 4 11 4 9a8 8 0 1 1 16 0c0 2 1 3-8 13Z"/><circle cx="12" cy="9" r="3"/></svg><strong id="dropMap"></strong><small id="dropType"></small></span>
+  </section>
+  <section id="dropProgress" role="status" aria-live="polite">
+    <div class="dropRow"><span id="bootLabel">Starting renderer</span><b id="bootPercent">0%</b></div>
+    <div class="dropTrack"><i id="bootBar"></i></div>
+    <div class="dropRow"><span>Assets &nbsp; <small id="bootCount"></small></span><button id="skipLoad">Continue while loading <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5L12 12L5 19M12 5L19 12L12 19"/></svg></button></div>
+  </section>
+</div>
 <canvas id="screen"></canvas>
 <section id="home">
-<img id="operator" alt="" src="data:image/webp;base64,OPERATOR_DATA">
 <div id="shade"></div><canvas id="sparks"></canvas>
 <header>
 <button id="deploy" aria-label="Return to lobby"><svg class="brand" viewBox="0 0 64 46"><path d="M0 2h64l-8 10H8zM10 16h19v27L19 31v-6zM54 16H35v27l10-12v-6z"/></svg><strong>Tacticals</strong></button>

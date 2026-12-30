@@ -106,6 +106,12 @@ try {
   );
   await p.evaluate(() => testGame.view.assets.ready);
   await tap("#solo");
+  // The interactive HUD appears after the camera handoff. Drive the
+  // paused test clock across that boundary before sending real touches.
+  assert.ok(await p.locator("#intro7").isVisible());
+  await p.evaluate(() => window.raf(performance.now() + 3150));
+  assert.ok(await p.locator("#intro7").isHidden());
+  assert.ok(await p.locator("#tfire").isVisible());
   assert.equal(await p.locator("#touch button[aria-label] svg").count(), 12);
   assert.equal(await p.locator("#touch").textContent(), "");
   const after = await p.locator("#tfire").boundingBox();

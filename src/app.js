@@ -134,34 +134,6 @@ function dialog(title, html, close = () => show("modal", false)) {
   dialogClose = close;
   click("close", close);
 }
-try {
-  const boot = $("boot");
-  const done = () => {
-    if (!boot.hidden) {
-      boot.hidden = true;
-      document.body.removeAttribute("aria-busy");
-    }
-  };
-  $("skipLoad").onclick = done;
-  view = new View();
-  view.assets.progress = (n, total, key) => {
-    $("bootBar").style.width = (100 * n) / total + "%";
-    $("bootCount").textContent = n + " / " + total;
-    $("bootLabel").textContent = "Loaded " + key;
-  };
-  view.assets.ready.finally(() => {
-    $("bootLabel").textContent = "Ready";
-    done();
-  });
-  setTimeout(done, 8000);
-} catch (e) {
-  $("boot").hidden = true;
-  dialog(
-    "WebGL 2 required",
-    "<p>Open in Chrome or Edge with hardware acceleration enabled.</p>",
-  );
-  throw e;
-}
 const images = [
   null,
   null,
@@ -173,6 +145,65 @@ const images = [
   "MAPIMG7",
   "MAPIMG8",
 ];
+const requested = new URLSearchParams(location.search).get("map");
+if (requested && +requested >= 3 && maps[+requested]) map = +requested;
+try {
+  const boot = $("boot");
+  boot.style.setProperty(
+    "--scene",
+    "url(data:image/jpeg;base64," + images[map] + ")",
+  );
+  txt("dropMap", maps[map]);
+  txt("dropType", types[map]);
+  txt("bootCount", "0 / " + Object.keys(ASSET_MANIFEST).length);
+  // Compositor animations keep moving while WebGL programs are compiling.
+  for (let i = 0; i < 36; i++) {
+    const ember = document.createElement("i");
+    ember.style.cssText = `left:${(29 * i) % 100}%;bottom:${(63 * i) % 95}%;animation-delay:-${i * 0.61}s;animation-duration:${3 + (i % 5)}s`;
+    $("dropDust").append(ember);
+  }
+  const done = () => {
+    if (!boot.hidden) {
+      boot.hidden = true;
+      $("dropDust").replaceChildren();
+      boot.style.removeProperty("--scene");
+      document.body.removeAttribute("aria-busy");
+    }
+  };
+  $("skipLoad").onclick = done;
+  view = new View();
+  view.assets.progress = (n, total, key) => {
+    $("bootBar").style.width = (100 * n) / total + "%";
+    $("bootCount").textContent = n + " / " + total;
+    txt("bootPercent", Math.floor((100 * n) / total) + "%");
+    const category =
+      {
+        weapon: "Weapons",
+        actor: "Operators",
+        prop: "Field props",
+        light: "Lighting",
+        fittings: "Attachments",
+      }[ASSET_MANIFEST[key].kind] || "Assets";
+    txt(
+      "bootLabel",
+      category +
+        (view.assets.sources[key] === "procedural"
+          ? " · Fallback"
+          : " · Ready"),
+    );
+  };
+  view.assets.ready.finally(() => {
+    $("bootLabel").textContent = "Ready";
+    done();
+  });
+} catch (e) {
+  $("boot").hidden = true;
+  dialog(
+    "WebGL 2 required",
+    "<p>Open in Chrome or Edge with hardware acceleration enabled.</p>",
+  );
+  throw e;
+}
 function save() {
   try {
     localStorage.tacticals = JSON.stringify({ k, map, settings });
@@ -205,14 +236,14 @@ function refreshBoardChoice() {
   $("battle").dataset.play = type;
   $("difficulty").disabled = settings.mode === "range" && bot;
 }
-document.querySelectorAll("[data-play]").forEach((button, i) => {
+document.querySelectorAll("button[data-play]").forEach((button, i) => {
   button.style.setProperty(
     "--scene",
     "url(data:image/jpeg;base64," + images[[3, 8, 7][i]] + ")",
   );
   button.onclick = () => {
     playType = button.dataset.play;
-    for (const node of document.querySelectorAll("[data-play]")) {
+    for (const node of document.querySelectorAll("button[data-play]")) {
       node.classList.toggle("chosen", node === button);
       node.setAttribute("aria-pressed", node === button);
     }
@@ -265,8 +296,6 @@ maps.forEach((name, i) => {
   b.onclick = () => choose(i);
   $("maps").append(b);
 });
-const requested = new URLSearchParams(location.search).get("map");
-if (requested && +requested >= 3 && maps[+requested]) map = +requested;
 function setup() {
   settings.mode = $("match").value;
   refreshBoardChoice();
@@ -1088,6 +1117,8 @@ function deploy() {
   deployment = last + 3;
   const intro = $("intro7");
   intro.replaceChildren();
+  intro.style.setProperty("--ready", 0);
+  intro.style.setProperty("--dim", 0);
   for (const label of [
     sim.mode
       ? sim.mode.toUpperCase()
@@ -2563,8 +2594,27 @@ function frame(ms) {
   } else if (mode === "play" && (!paused || room)) {
     if (deployment) {
       if (now < deployment) {
-        $("intro7").lastChild.textContent = Math.ceil(deployment - now);
-        view.fly(now);
+        const intro = $("intro7");
+        const remain = deployment - now;
+        const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        intro.lastChild.textContent = Math.ceil(remain);
+        intro.style.setProperty("--ready", 1 - remain / 3);
+        intro.style.setProperty(
+          "--dim",
+          reduced ? 0 : Math.max(0, 1 - Math.abs(remain - 0.87) / 0.17),
+        );
+        if (remain > 0.87 || reduced)
+          view.fly(now, false, reduced ? 0.57 : (3 - remain) / 2.13);
+        else {
+          // Warm the active world and actual player viewmodel before the
+          // first live shot. The match clock stays at zero throughout.
+          view.insertion = clamp((0.87 - remain) / 0.64, 0, 1);
+          try {
+            view.play(sim, id, now, dt);
+          } finally {
+            view.insertion = undefined;
+          }
+        }
         return;
       }
       show("intro7", false);

@@ -1118,12 +1118,12 @@ export class Match {
     });
     p.cook = 0;
     p.cd = 0.35;
-    this.event("throw", p);
+    this.event("throw", p, { pos: o });
   }
   bomb(b, dt) {
     let p = this.players[b.id];
     b.age += dt;
-    if (!b.stuck) {
+    if (!b.stuck && !b.rest) {
       b.v.y -= 13 * dt;
       let h = cast(this.m, b, b.v, dt, 0.085),
         q;
@@ -1142,6 +1142,10 @@ export class Match {
         }
       Object.assign(b, add(b, b.v, Math.max(0, h.t - 0.00005)));
       if (h.t < dt) {
+        const impact = Math.abs(b.v[h.axis]);
+        b.axis = h.axis;
+        b.sign = -Math.sign(b.v[h.axis]) || 1;
+        const pos = vec(b.x, b.y, b.z);
         if (b.hot) {
           b.life = 5;
           b.stuck = true;
@@ -1149,19 +1153,35 @@ export class Match {
             b.follow = q.id;
             b.off = vec(b.x - q.x, b.y - q.y, b.z - q.z);
           }
-          this.event("ignite", p, { pos: vec(b.x, b.y, b.z) });
+          this.event("ignite", p, { pos, axis: b.axis, sign: b.sign });
           return true;
         }
-        b.v[h.axis] *= -0.52;
-        b.v.x *= 0.77;
-        b.v.z *= 0.77;
-        if (h.axis === "y" && Math.abs(b.v.y) < 0.8) b.v.y = 0;
+        // Preserve tangential momentum. Soil damps the impact much more
+        // than sheet metal. A resting grenade still runs its fuse.
+        const mat = q ? "cloth" : materialAt(this.m, pos, h.box);
+        const soft = ["water", "snow", "grass", "cloth"].includes(mat);
+        if (impact > 1.3 && b.age >= (b.contact || 0)) {
+          this.event("bounce", p, { pos, material: mat, axis: b.axis, sign: b.sign });
+          b.contact = b.age + 0.078;
+        }
+        const bounce = soft ? 0.23 : mat === "metal" ? 0.57 : 0.46;
+        const friction = impact < 1.15 ? Math.exp(-dt * (soft ? 10 : 6)) : soft ? 0.56 : 0.76;
+        for (const k of ["x", "y", "z"]) b.v[k] *= k === h.axis ? -bounce : friction;
+        if (!q && b.axis === "y" && b.sign > 0 && b.v.y < 0.74) {
+          b.v.y = 0;
+          if (Math.hypot(b.v.x, b.v.z) < 0.24) {
+            b.v.x = b.v.z = 0;
+            b.rest = true;
+          }
+        }
       }
     }
     if (b.stuck) {
       const a = this.players[b.follow];
       if (a?.hp > 0) Object.assign(b, add(a, b.off, 1));
       else b.follow = null;
+      if (Math.floor((b.life - dt) * 3) !== Math.floor(b.life * 3) && b.life > 0.25)
+        this.event("burn", p, { pos: vec(b.x, b.y, b.z) });
       for (let q of this.players)
         if (q.hp > 0) {
           let o = vec(q.x, q.y + q.h * 0.5, q.z);

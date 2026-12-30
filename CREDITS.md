@@ -77,3 +77,11 @@ The [CMU Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu/) suppli
 | Standing shift | 140_06 | 412 | Both boots planted | 904 |
 
 The samples use zero-based frame numbers including the calibration pose. [The conversion script](motion-capture.py) reconstructs the joints and scales each performance to a reference hip-to-ankle length of 0.86 m. It removes the original travel, aligns alternate contacts, closes the loops, filters the trajectories and limits their excursions. The shipped integer samples encode millimetres and milliradians. The runtime combines them with Tacticals' own weapon actions, contact constraints and terrain. See [Motion.md](Motion.md) for regeneration and verification.
+
+## Weapon motion capture
+
+[Rokoko's gun motion capture collection](https://www.rokoko.com/resources/rokoko-mocap-11-free-gun-animations) supplies the two performances used for weapon handling, RifleFight and Rifle_Heavy. Rokoko permits use in games, including commercial projects. The character meshes and raw FBX files from this collection are excluded from the distribution.
+
+To reproduce the derived game data, download the collection from Rokoko, extract the Mixamo FBX files, install the project dependencies and run `node weapon-capture.js /path/to/Guns` from the repository root. The importer verifies both input hashes. Its marks use units of 1/24 second and sample the original time tracks. The source files need no frame-rate conversion. A Three.js warning about extra skin weights affects the unused example mesh.
+
+The [offline importer](weapon-capture.js) calculates shoulder-relative wrist motion, forearm and palm directions, head and trunk displacement and selected finger rotations. It removes the straight path between each pair of endpoints and stores normalised deviations plus an action progress curve. The [runtime](src/handling.js) applies them to Tacticals' own poses and contact points. The movement was adapted to the six gun meshes from these two recordings. See [Actions.md](Actions.md) for the scope of the retargeting.

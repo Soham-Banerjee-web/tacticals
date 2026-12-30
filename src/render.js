@@ -1,3 +1,4 @@
+import { exchange, performancePose, applyView } from "./handling.js";
 import { streamSurfaces } from "./stream.js";
 import { stageLamps, nearCover, scopeGlass } from "./presentation.js";
 import { workbench } from "./bench.js";
@@ -6,6 +7,7 @@ import { daylight } from "./daylight.js";
 import { carry } from "./grips.js";
 import { collapse } from "./collapse.js";
 import { Traces } from "./debris.js";
+import { Ordnance } from "./ordnance.js";
 import { impact, anatomy, restore, animateBody } from "./motion.js";
 import { animateReload, animateHands, solveSleeves } from "./reload.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
@@ -302,6 +304,7 @@ export class View {
     this.world?.dispose();
     this.inspect = 0;
     this.handMotion = null;
+    this.exchange = {};
     this.current = id;
     this.world = scenery(id, this.r, this.lite);
     const s = this.world.s;
@@ -343,6 +346,7 @@ export class View {
       s.add(a);
       return a;
     });
+    this.ordnance = new Ordnance(s, this.lights, this.lite);
     this.stageKey = "";
     $("tags").replaceChildren();
   }
@@ -361,7 +365,7 @@ export class View {
     this.held.visible = true;
     return this.held;
   }
-  fly(t, thumb = false) {
+  fly(t, thumb = false, descent = null) {
     let { r, cam: c, world: w } = this,
       { X, Z, id } = w.m;
     r.info.reset();
@@ -383,6 +387,22 @@ export class View {
       );
     }
     c.lookAt(id >= 3 ? -1 : X * 0.18, thumb ? 1.2 : 2.6, -Z * 0.28);
+    if (descent !== null) {
+      const approach = T.MathUtils.smootherstep(descent, 0, 1);
+      const swing = id === 7 || id === 3 || id === 6 ? -1 : 1;
+      c.position.set(
+        swing * (X * 0.24 * (1 - approach) + 0.9),
+        14.1 - 9.25 * approach,
+        Z * (0.39 + 0.39 * approach),
+      );
+      c.lookAt(
+        -swing * 2.6 * (1 - approach),
+        0.82 + 0.94 * approach,
+        -0.16 * Z,
+      );
+      c.rotateZ(swing * 0.044 * Math.sin(Math.PI * descent));
+      c.fov = 52 + 12 * approach;
+    }
     c.updateProjectionMatrix();
     w.update(c, t, thumb);
     this.drawWorld(w.s, c);
@@ -532,11 +552,14 @@ export class View {
         distance *
         (portrait
           ? lobby
-            ? Math.min(0.207, c.aspect * 0.472)
+            ? Math.min(
+                k.operator === 0 ? 0.185 : 0.207,
+                c.aspect * (k.operator === 0 ? 0.437 : 0.472),
+              )
             : 0.16
           : lobby
-            ? Math.min(0.277, c.aspect * 0.25)
-            : Math.min(0.245, c.aspect * 0.216)) *
+            ? Math.min(k.operator === 0 ? 0.266 : 0.277, c.aspect * 0.25)
+            : Math.min(k.operator === 0 ? 0.226 : 0.245, c.aspect * 0.216)) *
         (this.zoom || 1);
       root.scale.setScalar(scale);
       root.position.set(
@@ -591,8 +614,15 @@ export class View {
         ? innerWidth * (lobby ? 0.04 : 0)
         : innerWidth * (lobby ? 0.061 : -0.012),
       portrait
-        ? innerHeight * (lobby ? 0.105 : 0.272)
-        : innerHeight * (lobby ? 0.063 : this.inspectOperator ? 0.104 : 0),
+        ? innerHeight * (lobby ? (k.operator === 0 ? 0.073 : 0.105) : 0.272)
+        : innerHeight *
+            (lobby
+              ? k.operator === 0
+                ? 0.046
+                : 0.063
+              : this.inspectOperator
+                ? 0.104
+                : 0),
       innerWidth,
       innerHeight,
     );
@@ -721,26 +751,14 @@ export class View {
         if (this.collapses.length >= 12) this.collapses.shift().dispose();
         this.collapses.push(body);
       } else this.rag(q);
+    } else if (e.type === "throw" && e.id === id) {
+      this.ordnance.release(sim.t, id);
+    } else if (e.type === "ignite") {
+      this.ordnance.ignite(e);
     } else if (e.type === "boom") {
       let a = e.pos;
-      this.fxAdd(flash(s, a.x, a.y + 0.45, a.z, 4), 0.47, 12, true);
-      let ring = mesh(
-        s,
-        new T.RingGeometry(0.91, 1, 32),
-        new T.MeshBasicMaterial({
-          color: 0xffcc83,
-          transparent: true,
-          opacity: 0.5,
-          side: T.DoubleSide,
-        }),
-        a.x,
-        a.y + 0.06,
-        a.z,
-      );
-      ring.rotation.x = -PI / 2;
-      this.fxAdd(ring, 0.42, 14, true);
-      this.particle(a, 0xffad31, 75, 15, 0.068);
-      this.particle(a, 0x7d705d, 43, 10, 0.17);
+      this.ordnance.blast(a, e.r);
+      this.particle(a, 0x594f43, 28, 10, 0.08);
       this.shake = Math.max(
         this.shake,
         Math.max(0, 1 - dist(a, sim.players[id]) / 19),
@@ -776,41 +794,21 @@ export class View {
         this.particle(jet.position, 0xffdb9d, 2, 1, 0.124, 0.4);
       return true;
     });
-    for (let l of this.lights) l.intensity = 0;
-    for (let b of [...sim.bombs, ...sim.strikes]) {
+    this.ordnance.update(sim.bombs, dt, this.cam);
+    for (const b of sim.strikes) {
       let a = this.frags[i];
       if (!a) {
-        let g = G(),
-          o = mesh(g, new T.SphereGeometry(0.107, 8, 6), basic(0x232621)),
-          f = flash(g, 0, 0, 0, 1),
+        const g = G(),
+          f = flash(g, 0, 0, 0, 1.9),
           j = mesh(g, box, basic(0xffbd47));
         s.add(g);
-        a = { g, o, f, j };
+        a = { g, f, j };
         this.frags.push(a);
       }
       a.g.visible = true;
       a.g.position.copy(b);
-      a.o.visible = !b.wait;
-      a.f.visible = !!(b.stuck || b.wait);
-      a.j.visible = !!b.wait;
-      if (b.wait) {
-        a.j.scale.set(0.1, 2.5, 0.1);
-        a.j.position.y = b.wait * 25;
-        a.f.scale.setScalar(1.9);
-      } else if (b.stuck) {
-        let l = this.lights[i % this.lights.length];
-        l.position.copy(b);
-        l.intensity = 12 + R() * 16;
-        a.f.scale.setScalar(1.45 + R());
-        this.particle(
-          b,
-          R() < 0.5 ? 0xff7621 : 0xffda67,
-          Math.ceil(dt * 94),
-          4,
-          0.035,
-          1.9,
-        );
-      }
+      a.j.scale.set(0.1, 2.5, 0.1);
+      a.j.position.y = b.wait * 25;
       i++;
     }
     for (; i < this.frags.length; i++) this.frags[i].g.visible = false;
@@ -880,7 +878,8 @@ export class View {
   play(sim, id, t, dt) {
     let { r, cam: c, handcam: hc, world: w } = this,
       p = sim.players[id],
-      scoped = p.k.optic >= 2 && p.ads > 0.89;
+      presented = exchange((this.exchange ??= {}), p, gunKey(p.k), sim.t),
+      scoped = presented.k.optic >= 2 && presented.ads > 0.89;
     this.shake = Math.max(0, this.shake - dt * 2);
     // Closed-form damped return remains stable during long frames.
     const frequency = [38, 48, 19, 31][p.k.w],
@@ -918,7 +917,7 @@ export class View {
     c.fov =
       base +
       p.sprint * 9 * this.config.motion * 0.01 -
-      (base - [60, 52, 22, 34][p.k.optic]) * p.ads;
+      (base - [60, 52, 22, 34][presented.k.optic]) * presented.ads;
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
     if (this.crowd.actors[id]) this.crowd.actors[id].g.visible = false;
@@ -1058,11 +1057,16 @@ export class View {
     r.clear();
     w.update(c, t);
     this.drawWorld(w.s, c);
+    p =
+      this.insertion !== undefined
+        ? { ...presented, lower: false, part: this.insertion }
+        : presented;
     scopeGlass(p, scoped && !!p.hp, this.kick, this.handMotion);
     if (!p.hp) return;
     r.clearDepth();
     let g = this.gun(p.k, true),
-      ads = p.ads,
+      take = performancePose(p, gunKey(p.k), this.cycle),
+      ads = take.aim,
       bob =
         this.config.bob *
         0.01 *
@@ -1137,13 +1141,16 @@ export class View {
         tilt * 0.6 +
         0.028 * seat -
         0.032 * bolt -
-        slash * 0.43 -
-        (p.cook ? 0.18 : 0),
-      -0.372 + 0.036 * this.kick - 0.129 * ads - 0.157 * reload + 0.048 * bolt,
+        slash * 0.43,
+      -0.372 +
+        0.034 * take.spec.power * this.kick -
+        0.129 * ads -
+        0.157 * reload +
+        0.048 * bolt,
     );
     g.rotation.set(
       0.048 * (1 - ads) +
-        (0.042 / weight) * this.kick +
+        ((0.042 * take.spec.power) / weight) * this.kick +
         0.265 * reload +
         0.105 * magazine +
         0.047 * seat -
@@ -1158,38 +1165,27 @@ export class View {
         turn +
         sway * 0.4,
     );
-    let run = p.sprint * (1 - ads);
-    g.rotation.x += (1.12 - 0.19 * weight + 0.059 * Math.sin(2 * p.seq)) * run;
-    g.rotation.y += 0.19 * run;
-    g.rotation.z -= 0.32 * run;
-    g.position.x += (0.057 + 0.017 * Math.sin(p.seq)) * run;
-    g.position.y += 0.035 * run - p.dip * 0.33;
-    g.position.z += 0.083 * run;
-    if (
-      m.weapon !== undefined &&
-      (m.weapon !== gunKey(p.k) || m.slot !== p.slot)
-    )
-      m.draw = 0.29;
-    m.slot = p.slot;
-    m.weapon = gunKey(p.k);
-    m.draw = Math.max(0, (m.draw || 0) - dt);
+    g.position.y -= p.dip * 0.33;
+    applyView(g, take, this.config.motion);
     if (ads || p.reload || p.sprint || p.slash || this.kick > 0.08)
       this.inspect = 0;
     this.inspect = Math.max(0, (this.inspect || 0) - dt);
     const inspect = Math.sin((Math.PI * this.inspect) / 2.4) ** 2,
-      draw = (m.draw / 0.29) ** 2 * (1 - ads);
-    g.position.y += 0.115 * inspect - 0.31 * draw;
+      draw = take.swap;
+    g.position.y += 0.115 * inspect;
     g.position.x -= 0.105 * inspect;
     g.position.z -= 0.17 * inspect;
-    g.rotation.y += (1.04 - 0.13 * weight) * inspect - 0.33 * draw;
-    g.rotation.z += inspect * Math.cos(this.inspect * 3) * 0.52 + 0.68 * draw;
-    g.rotation.x += 0.22 * inspect - 0.48 * draw;
+    g.rotation.y += (1.04 - 0.13 * weight) * inspect;
+    g.rotation.z += inspect * Math.cos(this.inspect * 3) * 0.52;
+    g.rotation.x += 0.22 * inspect;
     g.position.y -= 0.16 * (p.vault || 0);
     g.rotation.x -= 0.32 * (p.vault || 0);
     this.clearance = nearCover(sim.m, p, c.position, g, m, dt);
     animateHands(g, p, t, dt, this.kick, inspect, draw, drift);
     align(g, gunKey(p.k), p.k.optic, ads, this.kick);
     if (scoped) return;
+    const heldGrenade = this.ordnance?.pose(g, p, sim.t, hc.aspect);
+    if (heldGrenade) this.stage.add(heldGrenade);
     solveSleeves(g, hc);
     this.knife.visible = p.slash > 0;
     this.knife.position.set(
@@ -1209,5 +1205,7 @@ export class View {
     );
     this.shotLight(p, g, this.flame);
     r.render(this.stage, hc);
+    heldGrenade?.removeFromParent();
+    this.ordnance?.relax();
   }
 }

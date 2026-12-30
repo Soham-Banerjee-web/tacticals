@@ -74,7 +74,7 @@ export function scatter(scene, map, rand) {
 }
 // The pool allocates transforms lazily. Expired entries become free slots
 // and active transforms remain densely packed for one draw per effect.
-function bucket(scene, name, geo, material, max, colored = false) {
+export function bucket(scene, name, geo, material, max, colored = false) {
   const m = new T.InstancedMesh(geo, material, max);
   m.name = name;
   m.count = 0;

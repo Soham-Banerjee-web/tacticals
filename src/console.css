@@ -190,13 +190,21 @@ dialog button:focus-visible {
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(90deg, #051322f2 3%, #112031b8 45%, #0e253622),
+    linear-gradient(90deg, #051322f5 3%, #112031b5 45%, #0e253600),
     var(--scene) center 56% / cover;
-  transition: transform 0.3s;
+  transition:
+    transform 0.3s,
+    filter 0.3s;
 }
 .playTypes button:hover:before,
 #fieldSelect:hover:before {
   transform: scale(1.08);
+}
+.playTypes button.chosen:before {
+  filter: saturate(1.24) brightness(1.18);
+}
+.playTypes button.chosen svg {
+  filter: drop-shadow(0 0 5px #f9a91288);
 }
 .playTypes button.chosen {
   color: var(--y);
@@ -258,6 +266,18 @@ dialog button:focus-visible {
   right: 6%;
   height: 0.88em;
   opacity: 0.67;
+}
+#home #lobby button {
+  transition-property: color, border-color, box-shadow, transform;
+}
+#home #lobby:has([data-play="bot"]:not(.chosen)) #solo svg {
+  position: static;
+  margin: 0;
+}
+#home #lobby:has([data-play="bot"]:not(.chosen)) #solo {
+  gap: 0.3em;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 #home #solo:hover {
   filter: brightness(1.12);
@@ -439,6 +459,28 @@ dialog button:focus-visible {
     padding-right: 7px;
   }
 }
+@media (min-aspect-ratio: 4/5) and (max-aspect-ratio: 3/2) {
+  #home .playTypes button {
+    padding-inline: 0.64em;
+    font-size: clamp(13px, 2.55vw, 29px);
+  }
+  #home #fieldSelect {
+    font-size: clamp(14px, 2.1vw, 24px);
+  }
+  #home #fieldSelect small {
+    font-size: clamp(10px, 1.45vw, 16px);
+  }
+  #home #solo {
+    font-size: clamp(17px, 3.05vw, 32px);
+  }
+  #home #profile {
+    max-width: 28vw;
+  }
+}
+#home #profile {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
 @media (max-aspect-ratio: 4/5) {
   :root {
     --cell: clamp(42px, 7.6vh, 64px);
@@ -450,6 +492,7 @@ dialog button:focus-visible {
   #home #profile {
     top: 10%;
     min-width: 40vw;
+    max-width: 45vw;
     --h: 44px;
   }
   #home #profile:after {
@@ -511,11 +554,41 @@ dialog button:focus-visible {
     font-size: 10px;
   }
   #home #solo {
-    font-size: 21px;
+    font-size: clamp(16px, 4.95vw, 21px);
+  }
+  #home #solo svg {
+    right: 3%;
+    width: 0.86em;
   }
   #home #kitTag {
-    bottom: calc(var(--foot) + var(--cell) * 2 + 10vh);
+    display: flex;
+    top: 10%;
+    right: var(--margin);
+    left: auto;
+    bottom: auto;
+    height: clamp(44px, 7vh, 52px);
+    padding-block: 0;
+    border-left: 0;
+    border-right: 2px solid var(--y);
+    background: linear-gradient(90deg, transparent, #102335dc);
+    text-align: right;
+    justify-content: flex-end;
+    padding-left: 0;
+    max-width: 45vw;
+    overflow: hidden;
     font-size: 12px;
+  }
+  #home #kitTag svg {
+    width: clamp(36px, 12vw, 77px);
+  }
+  #home #kitTag #active {
+    font-size: clamp(11px, 3.5vw, 16px);
+  }
+  #home #kitTag small {
+    font-size: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   #home #rotate {
     inset: 16% 0 33%;
@@ -1319,4 +1392,328 @@ dialog button:focus-visible {
 }
 #hud:has(#scope:not([hidden])) #cross {
   visibility: hidden;
+}
+
+/* The loading artwork uses the chosen map and the original Tacticals operator.
+   CSS motion keeps the first frame independent of WebGL and the asset server. */
+#boot {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: #142835;
+  z-index: 30;
+  --edge: max(5vw, env(safe-area-inset-left), env(safe-area-inset-right));
+}
+.dropScene,
+.dropLight,
+#dropDust {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.dropScene {
+  inset: -3%;
+  background:
+    linear-gradient(80deg, #03131bd6 1%, #07172270 40%, transparent 70%),
+    linear-gradient(165deg, #0b294290 5%, transparent 40%, #f4882b40),
+    var(--scene) center/cover;
+  animation: dropPan 18s ease-in-out alternate infinite;
+}
+.dropHero {
+  height: 143%;
+  position: absolute;
+  top: 3%;
+  left: 71%;
+  transform-origin: 50% 70%;
+  animation:
+    dropArrival 1s ease-out both,
+    dropBreath 6s ease-in-out infinite;
+}
+.dropLight {
+  background:
+    linear-gradient(0deg, #030c12fa 0%, #04131eb5 12%, transparent 44%),
+    radial-gradient(ellipse at 108% 37%, #ff972f33, transparent 41%),
+    linear-gradient(135deg, #1337564d, transparent 47%);
+}
+#dropDust i {
+  position: absolute;
+  width: 2px;
+  height: 6px;
+  background: #ffe997;
+  border-radius: 100%;
+  box-shadow: 0 0 5px 1px #ff8a12;
+  animation: lift linear infinite;
+}
+#dropDust i:nth-child(3n) {
+  height: 2px;
+}
+#dropDust i:nth-child(even) {
+  height: 10px;
+  width: 1px;
+}
+#dropTitle,
+#dropProgress {
+  position: absolute;
+  left: var(--edge);
+  color: white;
+  text-shadow: 0 3px 14px #00101b99;
+}
+#dropTitle {
+  top: 23%;
+  animation: equipIn 0.55s ease-out both;
+}
+#dropTitle > svg {
+  height: clamp(26px, 5vh, 72px);
+  width: auto;
+  display: block;
+  fill: var(--y);
+  stroke: none;
+}
+#dropTitle > b {
+  font: normal min(10vw, 17vh) / 1 Title;
+  display: block;
+  margin: 0.15em 0 0.23em;
+  letter-spacing: 0.01em;
+}
+#dropTitle span {
+  display: flex;
+  align-items: center;
+  font: clamp(13px, 2.8vh, 32px) UI;
+  gap: 0.55em;
+  letter-spacing: 0.14em;
+}
+#dropTitle span svg {
+  color: var(--y);
+  width: 1.06em;
+}
+#dropTitle small {
+  color: #dfecf8;
+  border-left: 1px solid #fff7;
+  margin-left: 0.35em;
+  padding-left: 1em;
+  font-size: 0.76em;
+}
+#dropProgress {
+  right: var(--edge);
+  bottom: max(4vh, env(safe-area-inset-bottom));
+  font-size: clamp(13px, 2.15vh, 24px);
+}
+.dropRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  letter-spacing: 0.09em;
+}
+#bootPercent {
+  font-size: 1.36em;
+  color: var(--y);
+}
+#bootCount {
+  color: #d6e5ee;
+  font-size: 1em;
+}
+.dropTrack {
+  height: clamp(4px, 0.64vh, 8px);
+  background: #e7f4ff30;
+  margin: 0.42em 0 0.3em;
+  overflow: hidden;
+  position: relative;
+}
+#bootBar {
+  height: 100%;
+  display: block;
+  background: var(--y);
+  width: 0;
+  transition: width 0.16s;
+}
+.dropTrack:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 35%, #fff9, transparent 65%);
+  animation: traceBar 1.9s ease-in-out infinite;
+}
+#boot #skipLoad {
+  padding: 0.6em 0 0.6em 0.6em;
+  min-height: 38px;
+  letter-spacing: 0.06em;
+  font-size: inherit;
+}
+#skipLoad svg {
+  color: var(--y);
+  height: 1em;
+}
+@keyframes traceBar {
+  from {
+    transform: translateX(-75%);
+  }
+  to {
+    transform: translateX(75%);
+  }
+}
+@keyframes dropPan {
+  from {
+    transform: translateX(-1.5%);
+  }
+  to {
+    transform: scale(1.1) translateX(1.5%);
+  }
+}
+@keyframes dropArrival {
+  from {
+    transform: translateX(-46%) scale(1.04);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes dropBreath {
+  50% {
+    translate: 0 -0.4%;
+    scale: 1.007;
+  }
+}
+@keyframes lift {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  38% {
+    opacity: 0.85;
+  }
+  from {
+    transform: translate(0, 20vh) rotate(39deg);
+  }
+  to {
+    transform: translate(27vh, -18vh) rotate(37deg);
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #dropTitle {
+    top: auto;
+    bottom: 26%;
+  }
+  #dropTitle > b {
+    font-size: min(18vw, 12vh);
+  }
+  .dropHero {
+    left: 58%;
+    height: 101%;
+    top: 4%;
+  }
+  .dropLight {
+    background: linear-gradient(
+      0deg,
+      #040f19 0%,
+      #03121b79 34%,
+      transparent 69%
+    );
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #boot * {
+    animation: none !important;
+    transition: none !important;
+  }
+  #boot .dropHero {
+    transform: translateX(-50%);
+  }
+  #dropDust,
+  .dropTrack:after {
+    display: none;
+  }
+}
+
+/* Let the live map and the equipped receiver stay clear of the briefing. */
+#hud:has(> #intro7:not([hidden])) > :not(#intro7, #pause) {
+  visibility: hidden;
+}
+#hud #intro7 {
+  place-content: end start;
+  text-align: left;
+  padding: 6vh max(6vw, env(safe-area-inset-left)) 9vh;
+  gap: 0.32em;
+  background:
+    linear-gradient(17deg, #02090ff5, transparent 58%),
+    linear-gradient(90deg, #0308107d, transparent 62%);
+  text-shadow: 0 2px 9px #030a0e;
+  color: #fff;
+  text-transform: uppercase;
+}
+#intro7::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #0a1017;
+  opacity: var(--dim);
+}
+#intro7 > * {
+  position: relative;
+}
+#hud #intro7 strong {
+  font: clamp(30px, min(8vw, 13vh), 88px) / 1.14 Title;
+  animation: approach15 0.52s ease-out;
+}
+#hud #intro7 span {
+  font: 700 clamp(11px, min(1.58vw, 3.5vh), 21px) / 1.3 UI;
+  letter-spacing: 0.05em;
+  max-width: min(76vw, 850px);
+}
+#hud #intro7 span:first-child {
+  color: #ffce55;
+  letter-spacing: 0.16em;
+}
+#hud #intro7 span:nth-child(3) {
+  margin: 1vh 0;
+}
+#hud #intro7 span:nth-child(n + 4):not(:last-child) {
+  color: #aee6ff;
+  font-size: clamp(10px, min(1.3vw, 3vh), 16px);
+}
+#hud #intro7 span:nth-child(5):not(:last-child) {
+  color: #ffb9a7;
+}
+#hud #intro7 span:last-child {
+  position: absolute;
+  bottom: 9vh;
+  right: max(5vw, env(safe-area-inset-right));
+  font: clamp(28px, 6vw, 76px) / 1 Title;
+  letter-spacing: 0;
+}
+#intro7::after {
+  content: "";
+  position: absolute;
+  bottom: 6vh;
+  left: max(6vw, env(safe-area-inset-left));
+  right: max(5vw, env(safe-area-inset-right));
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    #ffcd42 calc(var(--ready) * 100%),
+    #ffffff45 0
+  );
+}
+@keyframes approach15 {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 520px) {
+  #dropProgress {
+    font-size: clamp(10px, 3.2vw, 14px);
+  }
+  #dropTitle span {
+    font-size: clamp(12px, 3.9vw, 19px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hud #intro7 strong {
+    animation: none;
+  }
 }

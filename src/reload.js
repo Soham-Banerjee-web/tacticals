@@ -355,7 +355,14 @@ export function solveSleeves(g, camera) {
     const bend = hinge(
       base,
       wrist,
-      new Vector3(side * 0.59, -1, 0.03),
+      new Vector3(
+        side * 0.59 +
+          (side < 0
+            ? g.grips?.performance?.elbowL || 0
+            : g.grips?.performance?.elbowR || 0),
+        -1,
+        0.03,
+      ),
       upperArm * reach,
       forearm * reach,
     );

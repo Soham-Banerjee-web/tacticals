@@ -206,9 +206,17 @@ export function solve(limb, wrist, pole, orientation) {
   hand.updateWorldMatrix(false, true);
   return at(hand).distanceTo(wrist);
 }
-export function carry(root, gun, p = {}, inspection = 0, lift = 0) {
+export function carry(
+  root,
+  gun,
+  p = {},
+  inspection = 0,
+  lift = 0,
+  take = null,
+) {
   const rig = arms(root);
   if (!gun.grips || !rig.left || !rig.right) return false;
+  if (p.guardSolve) return p.guardSolve(root, gun, rig, p, inspection);
   if (gun.parent !== rig.right.hand) rig.right.hand.add(gun);
   const { nodes: n, weight, rake } = gun.grips;
   const world = root.matrixWorld,
@@ -217,16 +225,24 @@ export function carry(root, gun, p = {}, inspection = 0, lift = 0) {
     scale = root.getWorldScale(V());
   const R = at(rig.right.upper).applyMatrix4(inv),
     L = at(rig.left.upper).applyMatrix4(inv);
-  const ads = p.ads || 0,
-    sprint = p.sprint || 0,
+  gun.grips.performance = take;
+  const ads = take?.aim ?? (p.ads || 0),
+    sprint = take?.run ?? (p.sprint || 0),
     prone = p.pose === 2 ? 1 : 0;
   const ready = 1 - (1 - ads) * (1 - prone) * (1 - (p.pose === 1 ? 0.44 : 0));
   const kick = clamp((p.action || 0) / 0.09, 0, 1);
   const adjust = p.adjust || 0;
+  const [armPitch, armYaw, armRoll] = take?.spec.shoulder || [
+    0.48, 0.31, -0.42,
+  ];
+  const swap = take?.swap || 0;
+  const v = take?.v;
   const pitch =
     clamp(p.pitch || 0, -0.76, 0.76) * 0.84 -
     (0.31 * (1 - ready)) / weight +
-    0.48 * sprint +
+    armPitch * sprint -
+    0.63 * swap +
+    (v ? v[4] * 0.092 + v[2] * 0.043 : 0) +
     0.5 * inspection +
     0.31 * lift +
     (0.047 * kick) / weight +
@@ -235,7 +251,9 @@ export function carry(root, gun, p = {}, inspection = 0, lift = 0) {
     (p.legYaw - p.yaw || 0) * prone +
     (p.carryYaw || 0) +
     0.32 * (1 - ready) +
-    0.31 * sprint +
+    armYaw * sprint -
+    0.126 * swap +
+    (v ? v[5] * 0.064 : 0) +
     0.16 * inspection +
     0.15 * lift;
   const orientation = Q().setFromEuler(
@@ -246,7 +264,9 @@ export function carry(root, gun, p = {}, inspection = 0, lift = 0) {
         0.09 * (1 - ready) -
         0.46 * lift +
         0.32 * inspection -
-        0.42 * sprint,
+        -armRoll * sprint +
+        0.31 * swap +
+        (v ? v[6] * 0.109 : 0),
       "YXZ",
     ),
   );
@@ -254,6 +274,11 @@ export function carry(root, gun, p = {}, inspection = 0, lift = 0) {
   stock.y +=
     -0.019 + 0.104 * ready + 0.024 * adjust - 0.079 * sprint - 0.092 * lift;
   stock.z -= 0.052 - 0.028 * ready - 0.018 * kick;
+  if (v) {
+    stock.x += v[1] * 0.016;
+    stock.y += v[2] * 0.02 - 0.086 * swap;
+    stock.z += v[3] * 0.027 + 0.016 * swap;
+  }
   const pos = stock
     .clone()
     .sub(n.ShoulderStock.position.clone().applyQuaternion(orientation));
@@ -284,13 +309,13 @@ export function carry(root, gun, p = {}, inspection = 0, lift = 0) {
   const rightError = solve(
     rig.right,
     right.clone().applyMatrix4(matrix),
-    V(0.7, -1, 0.25).applyQuaternion(rot),
+    V(0.7 + (take?.elbowR || 0), -1, 0.25).applyQuaternion(rot),
     q.clone().multiply(handBasis(1, rake)),
   );
   const leftError = solve(
     rig.left,
     left.clone().applyMatrix4(matrix),
-    V(-0.65, -1, 0.2).applyQuaternion(rot),
+    V(-0.65 + (take?.elbowL || 0), -1, 0.2).applyQuaternion(rot),
     q.clone().multiply(handBasis(-1, rake, local?.grab || 0)),
   );
   flexGlove(rig.right, gun, matrix, right, kick);

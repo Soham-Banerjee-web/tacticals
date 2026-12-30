@@ -129,10 +129,13 @@ export function combatAudio(e, sim, id) {
       (pos.z - ear.z) * Math.sin(listener.yaw)) /
     Math.max(0.5, Math.hypot(pos.x - ear.x, pos.z - ear.z));
   const footsteps = ["step", "land", "vault", "slide"].includes(e.type);
-  if (!self && !footsteps && !["shot", "boom", "ignite"].includes(e.type))
-    return;
+  const projectile = ["boom", "ignite", "bounce", "burn"].includes(e.type)
+    || (e.type === "tick" && !!e.pos);
+  if (!self && !footsteps && !projectile && !["shot", "throw", "pin"].includes(e.type)) return;
   const d = dist(at, ear);
   if (footsteps && !self && d > 24) return;
+  if (["bounce", "throw", "pin", "tick"].includes(e.type) && d > 14) return;
+  if (e.type === "burn" && d > 22) return;
   const suppress = e.type === "shot" && p.k.mods[0] && p.k.brake === 2;
   if (e.type === "shot") {
     setSpace(sim.m.id, indoors(sim.m, listener));
@@ -162,8 +165,8 @@ export function combatAudio(e, sim, id) {
       );
     }
   }
-  const occluded = !self && !clear(sim.m, ear, at);
-  const range = self && e.type !== "boom" && e.type !== "ignite" ? 0 : d;
+  const occluded = (!self || projectile) && !clear(sim.m, ear, at);
+  const range = self && !projectile ? 0 : d;
   const level =
     (suppress ? 0.44 : 1) *
     (footsteps && p.pose && !p.slide ? 0.56 : 1) *
@@ -181,7 +184,7 @@ export function combatAudio(e, sim, id) {
     level,
     range ? pan(at) * 0.94 : 0,
     weapon,
-    footsteps ? footMaterial(sim.m, p) : suppress ? "suppressed" : null,
+    footsteps ? footMaterial(sim.m, p) : suppress ? "suppressed" : e.material || null,
     cutoff,
     range / 343,
   );
@@ -237,7 +240,7 @@ export function sound(
     channel.connect(output);
     output = channel;
   }
-  function voice(f, to, len, amp, delay = 0, n = false) {
+  function voice(f, to, len, amp, delay = 0, n = false, hold = 0) {
     let t = ctx.currentTime + arrival + delay,
       g = ctx.createGain(),
       s = n ? ctx.createBufferSource() : ctx.createOscillator(),
@@ -252,6 +255,7 @@ export function sound(
     g.gain.setValueAtTime(0.0001, t);
     if (key === "weather") g.gain.linearRampToValueAtTime(amp * v, t + 0.5);
     else g.gain.linearRampToValueAtTime(amp * v, t + 0.004);
+    if (hold) g.gain.linearRampToValueAtTime(amp * v * .76, t + hold);
     g.gain.exponentialRampToValueAtTime(0.0001, t + len);
     a.connect(g);
     g.connect(output);
@@ -373,12 +377,45 @@ export function sound(
       }
       break;
     }
-    case "boom":
-      voice(90, 26, 0.79, 0.58);
-      voice(1400, 63, 0.98, 1.1, 0, true);
+    case "pin":
+      voice(720, 4300, .138, .29, .04, true);
+      voice(4900, 1120, .08, .37, .21, true);
+      voice(2130, 1920, .171, .038, .227);
+      voice(3200, 2870, .114, .017, .243);
       break;
+    case "throw":
+      voice(480,2400,.182,.31,0,true);
+      voice(3500,890,.1,.19,.078,true);
+      voice(1620,1270,.133,.041,.091);
+      break;
+    case "bounce": {
+      const soft = ["grass","snow","cloth","water"].includes(material);
+      const metal = material === "metal";
+      voice(soft ? 310 : metal ? 1940 : 1090, 200, .143, .29, 0, true);
+      voice(255,65,.142,.093);
+      if (!soft) voice(metal ? 1330 : 776, metal ? 1190 : 612, metal ? .29 : .116, .031);
+      break;
+    }
+    case "boom": {
+      const shift=.93+Math.random()*.15;
+      voice(3600*shift,530,.11,.85,0,true);
+      voice(107*shift,26,.76,.56,.009);
+      voice(1180*shift,63,1.12,1.07,.01,true,.044);
+      voice(244,52,1.4,.59,.09,true,.179);
+      if (v>.25) for(let i=0;i<6;i++)
+        voice(1900+3400*Math.random(),370,.09,.13,.13+i*.066+.06*Math.random(),true);
+      break;
+    }
     case "ignite":
-      voice(3500, 500, 0.86, 0.46, 0, true);
+      voice(410,73,.23,.15);
+      voice(3900,500,.73,.57,.014,true,.11);
+      break;
+    case "burn":
+      // Short overlapping emissions track a moving target. No five-second
+      // source remains scheduled when a player leaves the room or dies.
+      voice(840+320*Math.random(),530,.455,.166,0,true,.309);
+      voice(4800,2720,.432,.052,.02,true,.28);
+      for(let i=0;i<3;i++)voice(2700+Math.random()*2600,810,.067,.18,.105*i+Math.random()*.09,true);
       break;
     case "slash":
       voice(440, 4400, 0.21, 0.51, 0, true);
@@ -407,7 +444,6 @@ export function sound(
       break;
     case "reload":
     case "swap":
-    case "pin":
       voice(6400, 1300, 0.16, 0.41, 0, true);
       voice(2500, 430, 0.18, 0.46, 0.2, true);
       break;

@@ -39,21 +39,43 @@ window.checkPose=async()=>{
  const all={};
  await Promise.all([...operators,...guns].map(async key=>{
    const m=ASSET_MANIFEST[key];
-   all[key]=await loadAndNormalizeModel(m.local,m.target,m.forward??'auto',m.kind);
+   all[key]=await loadAndNormalizeModel(m.local,m.target,'auto',m.kind);all[key].local=true;
  }));
  const parts=await attachmentPack(await(await fetch('./assets/attachments.glb')).arrayBuffer());
  let grip=0,shoe=0,slide=0,cases=0,frames=0,worst='',minTransfer=1;
  const v=()=>new T.Vector3();
+ const stats={sole:0,grip:0,maxAngleStep:0,minLift:1,minClearance:2,maxWristBend:0,minFreeGap:2};
  for(const [operator,name] of operators.entries()){
    const {root,clips}=all[name], rig=anatomy(root);
    const mixer=new T.AnimationMixer(root); mixer.clipAction(clips.idle).play();
    const ankle=['Left','Right'].map(side=>root.getObjectByName(side+'Boot'));
    const hip=root.getObjectByName('Hips');
+   const palms=['Left','Right'].map(side=>root.getObjectByName(side+'Palm'));
+   const wrist=root.getObjectByName('RightHand'), elbow=root.getObjectByName('RightElbow');
+   const local=node=>root.worldToLocal(node.getWorldPosition(v()));
+   // Independently sample the two lowest sole vertices in the animated skin.
+   const soles=[];
+   root.traverse(mesh=>{
+     if(!mesh.isSkinnedMesh)return;
+     const {skinIndex,position}=mesh.geometry.attributes;
+     for(const foot of ankle){
+       const id=mesh.skeleton.bones.indexOf(foot);
+       if(id===-1)continue;
+       let lowest=Infinity,vertex;
+       for(let i=0;i<position.count;i++){
+         if(skinIndex.getX(i)!==id)continue;
+         const y=v().fromBufferAttribute(position,i).y;
+         if(y<lowest){lowest=y;vertex=i}
+       }
+       soles.push(()=>root.worldToLocal(mesh.localToWorld(mesh.getVertexPosition(vertex,v()))).y);
+     }
+   });
+   if(soles.length!==2)throw Error('Missing boots');
    for(const [i,key] of guns.entries()){
      const k={...kit(),operator,w:[0,0,1,2,3,3][i],sak:+(i===1),minimi:+(i===5)};
      k.mods[1]=i%2===1;
      const gun=equipped(all[key],k,false,parts);
-     let anchor, min=10,max=-10;
+     let anchor, previous, min=10,max=-10;
      for(let j=0;j<400;j++){
        const t=j/16;
        restore(rig); mixer.setTime(t);
@@ -72,13 +94,31 @@ window.checkPose=async()=>{
        for(let x=0;x<2;x++)slide=Math.max(slide,current[x].distanceTo(anchor[x]));
        const lateral=root.worldToLocal(hip.getWorldPosition(v())).x;
        min=Math.min(min,lateral);max=Math.max(max,lateral);
+       const n=gun.grips.nodes;
+       stats.sole=Math.max(stats.sole,...soles.map(read=>Math.abs(read())));
+       stats.grip=Math.max(stats.grip,local(palms[1]).distanceTo(local(n.RightHandGrip)));
+       const rotation=root.getWorldQuaternion(new T.Quaternion()).invert()
+         .multiply(gun.getWorldQuaternion(new T.Quaternion()));
+       if(previous)stats.maxAngleStep=Math.max(stats.maxAngleStep,previous.angleTo(rotation));
+       previous=rotation;
+       if(operator===0){
+         const direction=v().set(0,0,-1).applyQuaternion(rotation);
+         const stock=local(n.ShoulderStock),muzzle=local(n.MuzzleSocket);
+         const face=local(rig.head);face.y+=.095;
+         const line=new T.Line3(stock,muzzle);
+         stats.minClearance=Math.min(stats.minClearance,line.closestPointToPoint(face,true,v()).distanceTo(face));
+         stats.minLift=Math.min(stats.minLift,direction.y);
+         stats.minFreeGap=Math.min(stats.minFreeGap,local(palms[1]).y-local(palms[0]).y);
+         const reach=local(wrist).sub(local(elbow)).normalize();
+         stats.maxWristBend=Math.max(stats.maxWristBend,reach.angleTo(local(palms[1]).sub(local(wrist))));
+       }
        frames++;
      }
      gun.removeFromParent();
      minTransfer=Math.min(minTransfer,max-min);cases++;
    }
  }
- return {cases,frames,grip,shoe,slide,minTransfer,worst};
+ return {cases,frames,grip,shoe,slide,minTransfer,worst,stats};
 }`,
   },
   banner: { js: readFileSync("src/manifest.js", "utf8") },
@@ -107,6 +147,14 @@ try {
   assert.equal(report.cases, 18);
   assert(report.grip < 0.002 && report.shoe < 0.002 && report.slide < 0.002);
   assert(report.minTransfer > 0.025);
+  const s = report.stats;
+  assert(s.sole < 0.002 && s.grip < 0.002, "sole or palm disconnected");
+  assert(s.maxWristBend < 0.83, "wrist over-flexed");
+  assert(s.maxAngleStep < 0.15, "abrupt orientation change");
+  assert(
+    s.minLift > 0.72 && s.minClearance > 0.2 && s.minFreeGap > 0.28,
+    "guard pose obstructed",
+  );
   console.log(
     "PASS idle weight transfer, fixed boot contacts, grip targets and phase wrap",
   );
