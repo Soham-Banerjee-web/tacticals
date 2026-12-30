@@ -48,3 +48,10 @@ The terrain and structures also use downsampled diffuse textures from [Poly Have
 ## Field environments
 
 Lakewatch uses the boat and Ash Quarter uses a car from Aurélien Martel’s Lakeside and Postwar City scenes credited above. Neon Exchange incorporates two advertising panel meshes from [Cyberpunk City](https://sketchfab.com/3d-models/cyberpunk-city-3f24e5c5bf924f46b30d9a392afa9624) by [mortalityrexotable](https://sketchfab.com/mortalityrexotable), supplied under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The selected meshes were transformed, quantized, resized and given new materials. Layouts and other structures were authored for Tacticals.
+
+## 8.0 additions
+
+- The M249 variant uses [LMG by DJMaesen](https://sketchfab.com/3d-models/lmg-8c24d7374ea64bdab1c30f49c69d5ed8). The supplied mesh was rescaled, simplified, regrouped by moving part and given a texture atlas and sockets.
+- The suppressor uses Silencer 1 from [Free weapon accessories by LQC](https://sketchfab.com/3d-models/free-weapon-accessories-d492ba2aaa304510a5eab5c62d16709b). The supplied mesh was extracted, scaled and added to the existing pack with resized color, normal and material maps.
+
+Both supplied files identify [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) in their metadata.

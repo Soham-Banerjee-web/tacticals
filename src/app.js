@@ -1,9 +1,11 @@
+import { align, alignmentError } from "./alignment.js";
 import { buttonIcon, actionsList, glyph } from "./controls.js";
 import { loadAndNormalizeModel, mapAnimations } from "./assets.js";
 import { RoomVoice } from "./voice.js";
 import { layoutController } from "./layout.js";
 import { View } from "./render.js";
 import {
+  spec,
   tuneWeapon,
   stats,
   activate,
@@ -75,7 +77,8 @@ try {
   let saved = JSON.parse(localStorage.tacticals);
   if (saved) {
     k = { ...kit(), ...saved.k };
-    if (Number.isInteger(saved.map) && maps[saved.map]) map = saved.map;
+    if (saved.map >= 3 && Number.isInteger(saved.map) && maps[saved.map])
+      map = saved.map;
     if (saved.settings) settings = saved.settings;
   }
 } catch {}
@@ -142,9 +145,9 @@ try {
   throw e;
 }
 const images = [
-  "MAPIMG0",
-  "MAPIMG1",
-  "MAPIMG2",
+  null,
+  null,
+  null,
   "MAPIMG3",
   "MAPIMG4",
   "MAPIMG5",
@@ -157,13 +160,14 @@ function save() {
     localStorage.tacticals = JSON.stringify({ k, map, settings });
   } catch {}
 }
-const weaponLabel = (k) => (k.w === 0 && k.sak ? "SAK-21" : weapons[k.w].name);
+const weaponLabel = (k) => (k.w === 0 && k.sak ? "SAK-21" : spec(k).name);
 function choose(n) {
+  if (!Number.isInteger(n) || n < 3 || !maps[n]) n = 3;
   map = n;
   view.load(n);
   save();
   const strip = $("maps"),
-    child = strip.children[n];
+    child = strip.children[n - 3];
   if (
     child &&
     (child.offsetLeft < strip.scrollLeft ||
@@ -179,9 +183,10 @@ function choose(n) {
     collection.items[collection.active].name;
   document
     .querySelectorAll(".map")
-    .forEach((b, i) => b.classList.toggle("on", i === map));
+    .forEach((b, i) => b.classList.toggle("on", i + 3 === map));
 }
 maps.forEach((name, i) => {
+  if (i < 3) return;
   let b = document.createElement("button");
   b.className = "map";
   b.style.backgroundImage = "url(data:image/jpeg;base64," + images[i] + ")";
@@ -190,7 +195,7 @@ maps.forEach((name, i) => {
   $("maps").append(b);
 });
 const requested = new URLSearchParams(location.search).get("map");
-if (requested && maps[+requested]) map = +requested;
+if (requested && +requested >= 3 && maps[+requested]) map = +requested;
 function setup() {
   settings.mode = $("match").value;
   settings.difficulty = +$("difficulty").value;
@@ -212,20 +217,21 @@ $("match").onchange = $("difficulty").onchange = setup;
 setup();
 const opts = [
   ["w", "Weapon class", weapons.map((w) => w.type)],
+  ["minimi", "LMG model", ["MK-62", "M249"]],
   ["sak", "Rifle model", ["AK-47", "SAK-21"]],
   ["operator", "Operator", ["Ranger", "Nikto", "Velikan"]],
   ["optic", "Optic", ["Iron sights", "Mini Red Dot", "PSO-1", "Bullseye"]],
   [
     "mods",
     "Attachments",
-    ["Muzzle brake", "NORKO foregrip", "Extended mag", "Quickdraw"],
+    ["Muzzle", "NORKO foregrip", "Extended mag", "Quickdraw"],
   ],
   [
     "skin",
     "Camo",
     ["Matte", "Urban digital", "Tiger", "Metallic gold", "Dark matter"],
   ],
-  ["brake", "Muzzle brake style", ["Ported", "Compact"]],
+  ["brake", "Muzzle device", ["Ported", "Compact", "Suppressor"]],
   ["gren", "Lethal", ["Frag", "Thermite"]],
 ];
 let collection, career;
@@ -321,7 +327,13 @@ function compare() {
     ref = stats(
       candidate
         ? a
-        : { ...kit(), mods: [false, false, false, false], optic: 0, w: b.w },
+        : {
+            ...kit(),
+            mods: [false, false, false, false],
+            optic: 0,
+            w: b.w,
+            minimi: b.minimi,
+          },
     ),
     next = stats(b);
   const out = $("stats");
@@ -371,6 +383,7 @@ const extra = [
   ["barrel", "Barrel", ["Standard", "Heavy", "Short"]],
   ["stockType", "Stock", ["Standard", "Stable", "Light"]],
   ["laser", "Laser", ["Off", "Focus", "Snap"]],
+  ["rear", "Rear grip", ["Standard", "Rubber", "Stippled"]],
   ["skill", "Weapon perk", ["None", "Fast mag", "Rush"]],
 ];
 const countParts = (a) =>
@@ -488,7 +501,8 @@ function groups() {
       if (
         key === "operator" ||
         (page === "arsenal" && key !== "w") ||
-        (page === "kits" && !["w", "gren", "sak"].includes(key)) ||
+        (page === "kits" && !["w", "gren", "sak", "minimi"].includes(key)) ||
+        (key === "minimi" && a.w !== 3) ||
         (key === "sak" && a.w !== 0) ||
         (key === "brake" && !a.mods[0])
       )
@@ -598,6 +612,7 @@ $("rotate").onpointermove = (e) => {
 $("rotate").onlostpointercapture = () => (drag = null);
 click("rulesBtn", () => {
   const fields = [
+    ["maxHP", "Health per life", [100, 125, 150]],
     ["duration", "Duration · seconds", [60, 180, 300, 600]],
     ["limit", "Score limit · 0 = default", [0, 10, 20, 30, 60]],
     ["size", "Team size", [1, 2, 3, 4, 5, 6]],
@@ -620,7 +635,7 @@ click("rulesBtn", () => {
   );
   fields.forEach(
     ([key], i) =>
-      ($("setting" + key).value = settings[key] ?? [300, 0, 6, 5][i]),
+      ($("setting" + key).value = settings[key] ?? [125, 300, 0, 6, 5][i]),
   );
   click("useRules", () => {
     for (const [key] of fields) settings[key] = +$("setting" + key).value;
@@ -748,7 +763,54 @@ function closeRoom() {
     gone.close();
   }
 }
+import { Replay } from "./replay.js";
+const replay = new Replay();
+function skipReplay() {
+  replay.skip();
+  $("hud").classList.remove("watching");
+  show("replay", false);
+}
+click("skipReplay", skipReplay);
+function playFrame(dt) {
+  const frame = replay.next(sim, dt);
+  if (!frame) {
+    if (!$("replay").hidden) skipReplay();
+    view.play(sim, id, now, dt);
+    hud(dt);
+    return;
+  }
+  const { state, id: enemy, why } = frame;
+  const actor = state.players[enemy],
+    g = actor.k;
+  if ($("replay").hidden) {
+    $("hud").classList.add("watching");
+    show("replay", true);
+    view.handMotion = null;
+    view.shots = [];
+  }
+  const parts = [
+    ["Iron sights", "Mini dot", "PSO", "Bullseye"][g.optic],
+    ...[
+      ["Ported", "Compact", "Suppressor"][g.brake || 0],
+      "Foregrip",
+      "Extended",
+      "Quickdraw",
+    ].filter((_, i) => g.mods[i]),
+    ...extra
+      .filter(([key]) => g[key])
+      .map(([key, label, list]) => list[g[key]]),
+  ];
+  txt("killer", actor.name + "   /   " + weaponLabel(g) + "   ·   " + why);
+  txt("rig8", parts.join("  ·  "));
+  txt("time8", "Redeploy  " + Math.ceil(Math.max(0, sim.players[id].respawn)));
+  for (const e of state.events)
+    if (["shot", "hit", "death", "boom"].includes(e.type))
+      view.event(e, state, enemy);
+  view.play(state, enemy, state.t, dt);
+  $("cross").classList.toggle("aim", actor.ads > 0.6);
+}
 function leave() {
+  skipReplay();
   if (layout.editing) layout.close();
   closeRoom();
   mode = "lobby";
@@ -766,6 +828,7 @@ function begin(n, hostKit, guestKit, who = 0, names = [], rules = settings) {
   $("skipLoad").click();
   clearParty();
   setAim(false);
+  skipReplay();
   id = who;
   sim = new Match(n, hostKit, guestKit, rules);
   sim.players.forEach((p, i) => {
@@ -977,6 +1040,7 @@ function pause() {
 }
 click("pause", pause);
 function end() {
+  skipReplay();
   if (layout.editing) layout.close();
   room?.voice?.close();
   clearTouches();
@@ -1077,18 +1141,19 @@ function fail(reason) {
 }
 const cleanGun = (a) => ({
   w: [0, 1, 2, 3].includes(a?.w) ? a.w : 0,
-  brake: +!!a?.brake,
+  brake: [1, 2].includes(a?.brake) ? a.brake : 0,
   optic: [0, 1, 2, 3].includes(a?.optic) ? a.optic : 0,
   skin: [0, 1, 2, 3, 4].includes(a?.skin) ? a.skin : 0,
   mods: [0, 1, 2, 3].map((i) => !!a?.mods?.[i]),
   operator: [0, 1, 2].includes(a?.operator) ? a.operator : 0,
+  minimi: +!!a?.minimi,
   sak: +!!a?.sak,
   gren: +!!a?.gren,
 });
 const cleanKit = (a) => {
   const sanitize = (q) => {
     const x = cleanGun(q);
-    for (const key of ["stockType", "barrel", "laser", "skill"])
+    for (const key of ["stockType", "barrel", "laser", "rear", "skill"])
       x[key] = [1, 2].includes(q?.[key]) ? q[key] : 0;
     if (countParts(x) > 5) return kit();
     return x;
@@ -1278,6 +1343,7 @@ function connect(host, code, name, limit = 4) {
       fill: botFill ? limit : 0,
       sides: [0, ...peers.map((a, i) => a.team ?? (i + 1) % 2)],
       difficulty: settings.difficulty,
+      maxHP: settings.maxHP,
       duration: settings.duration,
       limit: settings.limit,
     };
@@ -1382,6 +1448,7 @@ function connect(host, code, name, limit = 4) {
       msg.type === "start" &&
       mode !== "play" &&
       Number.isInteger(msg.map) &&
+      msg.map >= 3 &&
       !!maps[msg.map] &&
       Array.isArray(msg.guests) &&
       msg.guests.length <= 11 &&
@@ -1400,6 +1467,7 @@ function connect(host, code, name, limit = 4) {
           party: msg.rules?.party === true,
           fill: capacity(msg.rules?.fill) ? +msg.rules.fill : 0,
           sides: msg.rules?.sides,
+          maxHP: msg.rules?.maxHP,
           duration: msg.rules?.duration,
           limit: msg.rules?.limit,
           difficulty: msg.rules?.difficulty,
@@ -1425,7 +1493,7 @@ function connect(host, code, name, limit = 4) {
         snapshotFields.forEach((f, j) => (p[f] = Number(row[j + 1]) || 0));
         if (msg.over) {
           p.byWeapon = {};
-          for (const gun of [...weapons.map((w) => w.name), "SAK-21"]) {
+          for (const gun of [...weapons.map((w) => w.name), "M249", "SAK-21"]) {
             const total = msg.mastery?.[i]?.[gun];
             if (Number.isSafeInteger(total) && total > 0 && total <= p.kills)
               p.byWeapon[gun] = total;
@@ -1441,6 +1509,7 @@ function connect(host, code, name, limit = 4) {
         strikes: msg.strikes,
         over: msg.over,
       });
+      replay.record(sim, id, msg.events);
       for (let e of msg.events) feedback(e);
       if (sim.over) end();
     }
@@ -1579,6 +1648,10 @@ function key(code, down) {
   if (down && actions[code]) edge[actions[code]] = true;
 }
 onkeydown = (e) => {
+  if (replay.clip && e.code === "Space") {
+    skipReplay();
+    return;
+  }
   if (layout.editing) {
     if (e.code === "Escape") layout.close();
     return;
@@ -1806,7 +1879,7 @@ function input() {
 function feedback(e) {
   let p = sim.players[e.id],
     self = e.id === id;
-  view.event(e, sim, id);
+  if (!replay.clip) view.event(e, sim, id);
   if (e.type === "hit") {
     if (e.victim === id) hurt = 0.82;
     if (self && e.victim !== id) {
@@ -1848,9 +1921,10 @@ function feedback(e) {
         Math.max(0.5, Math.hypot(dx, dz));
     sound(
       e.type === "step" && sim.m.id === 3 ? "litter" : e.type,
-      self ? 1 : Math.min(0.7, 4 / Math.max(1, dist(at, ear))),
+      (e.type === "shot" && p.k.mods[0] && p.k.brake === 2 ? 0.4 : 1) *
+        (self ? 1 : Math.min(0.7, 4 / Math.max(1, dist(at, ear)))),
       pan * 0.92,
-      p.k.w,
+      p.k.w === 3 && p.k.minimi ? 4 : p.k.w,
     );
   }
 }
@@ -1930,7 +2004,7 @@ function hud(dt) {
         const row = squad.children[i++];
         row.firstChild.nodeValue =
           a.name + "   " + (a.hp ? Math.round(dist(p, a)) + " m" : "×");
-        row.style.setProperty("--hp", a.hp + "%");
+        row.style.setProperty("--hp", (100 * a.hp) / sim.maxHP + "%");
       }
   } else if ($("squad").childElementCount) $("squad").replaceChildren();
   const s = Math.max(0, Math.ceil(sim.duration - sim.t));
@@ -1982,7 +2056,7 @@ function hud(dt) {
         ? "Sprint"
         : ["Stand", "Crouch", "Prone"][p.pose]) +
     '<i style="width:' +
-    p.hp +
+    (100 * p.hp) / sim.maxHP +
     '%"></i><small>Stamina ' +
     Math.ceil(p.stamina) +
     '%</small><div class="stam"><i style="width:' +
@@ -2082,6 +2156,7 @@ function advance(dt) {
       if (remote[j]) for (let k of oneShots) remote[j][k] = false;
     acc -= 1 / 90;
   }
+  replay.record(sim, id, sim.events);
   for (let e of sim.events) feedback(e);
   if (room) {
     events.push(...sim.events);
@@ -2166,8 +2241,7 @@ function frame(ms) {
       raw = 0;
     }
     advance(dt);
-    view.play(sim, id, now, dt);
-    hud(dt);
+    playFrame(dt);
     frames++;
     delta += raw;
     if (delta > 1.15) {
@@ -2202,6 +2276,10 @@ function frame(ms) {
 window.onresize = () => view.resize();
 if (DEBUG)
   window.testGame = {
+    align,
+    alignmentError,
+    replay,
+    playFrame,
     loadAndNormalizeModel,
     mapAnimations,
     get sim() {

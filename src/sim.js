@@ -59,6 +59,16 @@ export const weapons = [
     ads: 4,
   },
 ];
+const support = {
+  ...weapons[3],
+  name: "M249",
+  mag: 80,
+  dmg: 32,
+  rpm: 745,
+  kick: 0.0175,
+  ads: 3.65,
+};
+export const spec = (k) => (k.w === 3 && k.minimi ? support : weapons[k.w]);
 export const kit = () => ({
   w: 0,
   sak: 0,
@@ -69,8 +79,7 @@ export const kit = () => ({
   skin: 0,
   gren: 0,
 });
-export const cap = (p) =>
-  Math.ceil(weapons[p.k.w].mag * (p.k.mods[2] ? 1.5 : 1));
+export const cap = (p) => Math.ceil(spec(p.k).mag * (p.k.mods[2] ? 1.5 : 1));
 export const clamp = (x, l, h) => Math.max(l, Math.min(h, x)),
   dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z),
   vec = (x, y, z) => ({ x, y, z }),
@@ -450,7 +459,7 @@ const lmgY = [
   0.72, 0.69, 0.66, 0.65, 0.66, 0.67, 0.66,
 ];
 export function recoil(p, shot) {
-  const w = weapons[p.k.w],
+  const w = spec(p.k),
     k =
       w.kick *
       tuneWeapon(p.k).kick *
@@ -479,16 +488,19 @@ export function spread(p, level = levels[1]) {
 }
 // Shared stat model. Distances in metres, durations in seconds, angles in radians.
 export function tuneWeapon(k) {
-  const base = weapons[k.w],
+  const base = spec(k),
     [brake, grip, mag, quick] = k.mods;
   const heavy = k.barrel === 1,
     short = k.barrel === 2,
     steady = k.stockType === 1,
     light = k.stockType === 2;
   const reload =
-    reloadTimes[k.w] * (mag ? 1.13 : 1) * (k.skill === 1 ? 0.81 : 1);
+    (base === support ? 3.85 : reloadTimes[k.w]) *
+    (mag ? 1.13 : 1) *
+    (k.skill === 1 ? 0.81 : 1);
   const speed =
     1 -
+    (k.rear === 1 ? 0.04 : 0) -
     0.04 * grip -
     0.04 * mag -
     0.06 * heavy +
@@ -498,6 +510,8 @@ export function tuneWeapon(k) {
     0.05 * !!k.overkill;
   const ads =
     base.ads *
+    (brake && k.brake === 2 ? 0.9 : 1) *
+    (k.rear === 2 ? 1.15 : 1) *
     (quick ? 1.52 : 1) *
     (heavy ? 0.92 : short ? 1.08 : 1) *
     (light ? 1.11 : steady ? 0.93 : 1) *
@@ -506,12 +520,13 @@ export function tuneWeapon(k) {
   const range =
     [31, 19, 80, 43][k.w] *
     (heavy ? 1.31 : short ? 0.74 : 1) *
-    (brake ? 0.94 : 1);
+    (brake ? (k.brake === 2 ? 0.87 : 0.94) : 1);
   const kick =
+    (k.rear === 1 ? 0.87 : k.rear === 2 ? 1.09 : 1) *
     (heavy ? 0.85 : short ? 1.15 : 1) *
     (steady ? 0.88 : light ? 1.17 : 1) *
     (quick ? 1.06 : 1) *
-    (brake && k.brake ? 1.09 : 1);
+    (brake && k.brake ? (k.brake === 2 ? 1.32 : 1.09) : 1);
   const cone =
     (k.laser === 1 ? 0.7 : k.laser === 2 ? 0.86 : 1) *
     (short ? 0.9 : 1) *
@@ -530,8 +545,8 @@ export function stats(k) {
   const t = tuneWeapon(k),
     p = { k, ads: 0, pose: 0 };
   return [
-    weapons[k.w].dmg,
-    weapons[k.w].rpm,
+    spec(k).dmg,
+    spec(k).rpm,
     100 * (1 - spread(p)),
     4.7 * t.speed,
     t.range,
@@ -553,6 +568,9 @@ export function activate(p, i) {
 export class Match {
   constructor(id, k, guest = null, settings = {}) {
     this.teams = guest ? settings.party === true : settings.mode === "tdm";
+    this.maxHP = [100, 125, 150].includes(settings.maxHP)
+      ? settings.maxHP
+      : 125;
     this.range = !guest && settings.mode === "range";
     this.duration = [60, 180, 300, 600].includes(settings.duration)
       ? settings.duration
@@ -703,7 +721,7 @@ export class Match {
           : Math.atan2(-x, z),
       pitch: 0,
       h: 1.8,
-      hp: 100,
+      hp: this.maxHP,
       vy: 0,
       grounded: true,
       reserves: {},
@@ -783,14 +801,14 @@ export class Match {
     if (q.hp) return;
     for (const [i, time] of Object.entries(q.contributors))
       if (+i !== p.id && this.t - time < 8) this.players[i].assists++;
-    q.respawn = 2.6;
+    q.respawn = q.bot || q === p ? 2.6 : 5.15;
     q.deaths++;
     q.streak = 0;
     q.cook = q.slash = q.ads = q.slide = 0;
     if (p !== q) {
       p.kills++;
       if (["head", "torso", "limb", "body", "chest", "limbs"].includes(why)) {
-        const label = p.k.w === 0 && p.k.sak ? "SAK-21" : weapons[p.k.w].name;
+        const label = p.k.w === 0 && p.k.sak ? "SAK-21" : spec(p.k).name;
         p.byWeapon ??= {};
         p.byWeapon[label] = (p.byWeapon[label] || 0) + 1;
       }
@@ -809,7 +827,7 @@ export class Match {
       this.over = true;
   }
   shoot(p) {
-    let w = weapons[p.k.w],
+    let w = spec(p.k),
       o = eye(p),
       d = dir(p),
       rnd = spread(p, this.level);
@@ -834,7 +852,7 @@ export class Match {
     p.ammo--;
     p.cd = (60 / w.rpm) * (p.bot ? this.level.pace : 1);
     p.action = 0.09;
-    this.noise(p, 43);
+    this.noise(p, p.k.mods[0] && p.k.brake === 2 ? 16 : 43);
     p.inv = 0;
     this.event("shot", p, { o, pos, wall: !victim });
     if (victim)
@@ -1030,7 +1048,7 @@ export class Match {
       "recover",
     ])
       p[f] = Math.max(0, p[f] - dt);
-    if (this.t - p.last > 4) p.hp = Math.min(100, p.hp + dt * 16);
+    if (this.t - p.last > 4) p.hp = Math.min(this.maxHP, p.hp + dt * 16);
     if (p.reload > 0 && (p.reload = Math.max(0, p.reload - dt)) === 0) {
       let n = Math.min(p.stock, cap(p) - p.ammo);
       p.ammo += n;

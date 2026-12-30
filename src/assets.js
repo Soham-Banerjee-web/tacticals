@@ -9,7 +9,8 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { G, V, Batch, coating, addArms, weapon } from "./models.js";
 export const gunKeys = ["ar", "smg", "sniper", "lmg"];
-export const gunKey = (k) => (k.w === 0 && k.sak ? "sak" : gunKeys[k.w]);
+export const gunKey = (k) =>
+  k.w === 3 && k.minimi ? "minimi" : k.w === 0 && k.sak ? "sak" : gunKeys[k.w];
 export const operatorKey = (k) =>
   ["soldier", "nikto", "velikan"][k.operator] || "soldier";
 const clean = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -632,9 +633,43 @@ export class Crowd {
       }
       if (actor.action && (clip === clips.crawl || clip === clips.crouch))
         actor.action.timeScale = moving ? 1 : 0;
+      const dx = q.x - (actor.lastX ?? q.x),
+        dz = q.z - (actor.lastZ ?? q.z);
+      actor.lastX = q.x;
+      actor.lastZ = q.z;
+      if (
+        actor.action &&
+        moving &&
+        [
+          clips.walk,
+          clips.sprint,
+          clips.run,
+          clips.crawl,
+          clips.crouch,
+        ].includes(clip)
+      ) {
+        const speed = Math.hypot(dx, dz) / Math.max(dt, 0.001);
+        const forward = dx * Math.sin(q.yaw) - dz * Math.cos(q.yaw);
+        const lateral = dx * Math.cos(q.yaw) + dz * Math.sin(q.yaw);
+        if (speed > 0.01) {
+          actor.reverse = forward < -0.35 * Math.hypot(dx, dz);
+          actor.strafe = lateral / Math.hypot(dx, dz);
+        }
+        actor.speed =
+          (actor.speed ?? speed) +
+          (Math.min(10, speed) - (actor.speed ?? speed)) * Math.min(1, dt * 10);
+        const pace = q.pose === 2 ? 1.35 : q.pose ? 2.6 : q.sprinting ? 8 : 4.5;
+        actor.action.timeScale =
+          (actor.reverse ? -1 : 1) *
+          Math.max(0.42, Math.min(1.5, actor.speed / pace));
+      }
       restore(actor.rig);
       mixer.update(dt);
       animateBody(actor.rig, q, this.sim, t, dt, moving);
+      if (actor.rig && moving && !stance) {
+        actor.rig.spine.rotateZ(-0.075 * (actor.strafe || 0) * q.motion);
+        actor.rig.spine.rotateY(0.045 * Math.sin(q.seq * 2) * q.motion);
+      }
       g.position.copy(q);
       g.rotation.set(0, -(q.pose === 2 ? q.legYaw : q.yaw), 0);
       if (clips.crawl && clips.crouch) {

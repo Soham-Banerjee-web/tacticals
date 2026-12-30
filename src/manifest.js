@@ -1,5 +1,11 @@
 // Editable defaults. Local files are detected independently for every slot.
 const ASSET_MANIFEST = {
+  minimi: {
+    local: "./assets/minimi.glb",
+    kind: "weapon",
+    target: 0.85,
+    forward: "-Z",
+  },
   attachments: { local: "./assets/attachments.glb", kind: "fittings" },
   soldier: {
     local: "./assets/soldier.glb",

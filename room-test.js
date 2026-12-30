@@ -34,6 +34,11 @@ try {
     g = await open(),
     h = await open(),
     j = await open();
+  await button(a, "rulesBtn");
+  await a.evaluate(() => {
+    document.getElementById("settingmaxHP").value = "150";
+  });
+  await button(a, "useRules");
   await button(a, "host");
   await a.evaluate(() => {
     document.querySelector("#entry").value = "13";
@@ -134,6 +139,24 @@ try {
     );
   }
   console.log("PASS Guest 2 input synchronized to host and guest 1");
+  await a.evaluate(() => {
+    const t = testGame,
+      s = t.sim,
+      [p, q] = s.players;
+    for (let i = 0; i < 46; i++) t.advance(0.1);
+    s.damage(p, q, 200, { x: q.x, y: q.y + 1, z: q.z }, "torso");
+    t.advance(0.06);
+  });
+  await wait(g, () => testGame.replay.clip?.killer === 0);
+  assert(
+    await g.evaluate(
+      () =>
+        testGame.sim.maxHP === 150 &&
+        testGame.replay.clip.samples.length > 30 &&
+        testGame.replay.next(testGame.sim, 0.1).id === 0,
+    ),
+  );
+  console.log("PASS human elimination replay snapshots and private health");
   await a.keyboard.press("Tab");
   await a.evaluate(
     () =>

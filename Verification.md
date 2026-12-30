@@ -1,3 +1,26 @@
+# Tacticals 8.0 verification
+
+[Checks](results/replay8.txt) · [Aim comparison](results/ads8.mp4) · [Elimination replay](results/killcam8.jpg)
+
+## Results
+
+- The production smoke test opened an obsolete map link and checked the six choices, Pine Ridge selection, 15 loaded assets, prefilled invite, countdown and touch hip fire.
+- All 45 simulation checks passed during the health and weapon update. The suite includes full bot matches for the six remaining layouts, plus internal regression tests on the retired maps. A separate balance test covers all three HP settings, damage recovery, magazine sizes, rear grips, suppressor changes and replay isolation.
+- In the loaded GLB test, both the sight socket and a second point 20 cm along its axis projected to the center for all six weapons and four optic settings. This tests the camera transform. Individual lens edges and every frame of every animation have not been inspected. Magnified scopes use a screen mask and adjusted field of view.
+- The replay uses a rolling local history at up to 30 samples per second. Short lives yield shorter clips. Self-eliminations, simultaneous deaths or insufficient history can skip the replay. It uses a reconstructed camera from recorded state. It cannot reproduce another device's exact rendered frames, sound or every transient particle.
+- A controlled lethal hit triggered bot playback in Chromium. A three-client local relay test verified the guest received the host's elimination and could read the recorded perspective while the simulation continued. Tests also covered simulated microphone denial, mute and disconnect. Public-internet NAT traversal and physical audio devices remain untested.
+- The walking pass adjusts skeletal clip timing and adds torso movement. Lobby operators scan, shift and check their weapons. Full terrain IK, bespoke Mythic characters, selectable emotes, a killcam portrait and additional weapon families remain open. Only the M249 and suppressor from the new uploads were integrated.
+
+## Capture and reproduction
+
+The comparison shows 7.0 on the left and 8.0 on the right. Twelve frames per side were recorded through Chromium at 640 × 360 using a controlled simulation clock and 11 matching pairs with rendered scenes were encoded at 6 fps. Incomplete readbacks were excluded on both sides. These are time-stepped recordings, not real-time performance. The environments used CPU-based SwiftShader and blocking screenshot readbacks. Concurrent tasks differed. The figures cannot establish a rendering speedup. Hardware GPU memory, sustained 60 fps and physical mobile performance were not measured.
+
+Run node tests.js and node balance-test.js. For the browser checks use DEBUG_GAME=1 node build.js, then node server.js. With CHROME set, run node replay-test.js and TEAM=1 node room-test.js. The optional capture8.js expects the prior release's debug HTML in dist/before7.html and a ../recording directory. Always rebuild without DEBUG_GAME before publishing.
+
+
+The 7.0 run recorded 0.2767144767790435 capture fps
+The 8.0 run recorded 0.26788704096439336 capture fps
+
 # 7.0 release verification
 
 [Run log](results/command-tests.txt) · [Before and after](README.md) · [Gunsmith](results/workbench.jpg) · [Switched to reserve](results/reserve.jpg)

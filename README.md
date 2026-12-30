@@ -1,6 +1,23 @@
-# Tacticals 7.0
+# Tacticals 8.0
 
 [Play](https://soham-banerjee-web.github.io/tacticals/) · [Verification](Verification.md) · [Mobile screenshot](results/arctic-touch.jpg) · [Captured reload](results/reload.mp4) · [Credits](CREDITS.md)
+
+## Field update
+
+Six maps are available. Pine Ridge Airfield, Mill Creek, Arctic Station, Lakewatch, Neon Exchange and Ash Quarter retain their existing IDs 3–8. A retired selection opens Pine Ridge. Legacy layouts remain in the source for regression tests and historical match records.
+
+- Select **Gunsmith → LMG → M249** or keep the MK-62. The M249 carries 80 rounds and uses a separately animated belt, magazine, bolt and cover.
+- Enable **Muzzle** and scroll to **Muzzle device** for Ported, Compact or Suppressor. The suppressor lowers sound and bot hearing distance, with a shorter effective range and slower ADS. Rubber and stippled rear grips trade movement or recoil for stability or faster aim. Rear grips use the existing grip mesh.
+- Open **Rules → Health per life** before creating a room. The default is 125 HP. Hosts can also select 100 or 150.
+- Eligible eliminations show up to 4.8 seconds of the opponent’s recorded view. Use **Space** or **Skip** to leave playback. The respawn clock continues.
+
+| Six-map lobby | M249 |
+|---|---|
+| ![Lobby](results/lobby8.jpg) | ![M249](results/aim8.jpg) |
+
+[Before and after capture](results/ads8.mp4) · [Killcam](results/killcam8.jpg) · [Checks](results/replay8.txt)
+
+## Previous lobby releases
 
 | 6.0 lobby | 7.0 lobby |
 |---|---|
@@ -13,7 +30,7 @@
 2. **Gunsmith** compares the selected build with the base weapon. Hover a part to compare with the equipped build, or tap to change the draft. Scroll through the options. Each weapon can take five upgrades. Speed, recoil, spread, handling, damage falloff and reload timing use the simulation formulas. Accuracy is a spread index, not a predicted hit rate. The stock, barrel, laser and weapon perk choices tune gameplay without separate replacement meshes.
 3. **Arsenal** changes finishes. Dark Matter responds to shots and streaks. **Operators** previews the three existing characters. **Test in range** starts an unranked trial on the selected map. **Equip loadout** saves your changes in this browser.
 4. **Rules** sets the score, clock, bot count or team size. **Instant Play** opens a solo flyover countdown. Press **Q** or the swap icon to switch. Switching cancels a reload. Each slot keeps its ammunition until respawn. Select your level to review recent completed matches and weapon eliminations. XP and builds are local to this origin and browser profile.
-5. **Friends** opens private play. Refresh every client to version 7 before joining. The invite URL contains the room code, so only share it with invited players.
+5. **Friends** opens private play. Refresh every client to version 8 before joining. The invite URL contains the room code, so only share it with invited players.
 
 [Operator preview](results/operator.jpg) · [7.0 test log](results/command-tests.txt)
 
@@ -72,7 +89,6 @@ Open the **keyboard icon** in the lobby for the field manual and HUD editor. Tou
 - In **Operators**, select **Ranger**, **Nikto** or **Velikan**. Drag the preview to rotate. The selected outfit is visible to friends. Bots cycle through all three, with the same hitboxes and ten animation clips. First-person arms use the shared glove and sleeve rig.
 - Choose **Assault Rifle → Rifle model** for the AK-47 or SAK-21. Both use the same rifle stats. SMG equips the KRISS Vector and Sniper Rifle equips Locus Demonic. LMG keeps the MK-62. Choose Matte for the model's supplied colors. Click any gun or attachment option to return to the weapon preview. **Equip loadout** returns to the lobby.
 - Each weapon reload uses the simulation clock. The left hand travels to the magazine, the magazine comes out and goes back, then the bolt cycles. The MK-62 opens its feed cover and changes the belt. Switching guns cancels the action.
-- Killhouse has a perimeter canopy. Highrise has a circling helicopter with a spinning rotor. The Canal has layered ridges and waterside vegetation. The maps retain the same collision and spawn layouts.
 - Friends should refresh to the same version before joining. The new room protocol sends airborne state. The existing saved HUD layouts still work.
 
 ## Swap a model without rebuilding
@@ -147,7 +163,6 @@ Open [the local lobby](http://localhost:8090/) on the host. On each other device
 
 Default settings use **Free-for-All** for one player against five bots, or **Team Deathmatch** for six per side including you. The team target is 50 eliminations with friendly fire disabled. Both modes have a five-minute clock. Select Recruit, Regular or Veteran and choose **Instant Play**. Difficulty affects reaction delay, hearing, spread, damage and grenade use. Bots investigate noise, flank, seek cover, strafe and crouch.
 
-Killhouse has close lanes around cargo. Highrise Rooftop has staircases and an elevated crossing. Desert Canal Outpost has long sightlines, three crossings and reflective water. Select a map to change the flythrough.
 
 ## Controls
 

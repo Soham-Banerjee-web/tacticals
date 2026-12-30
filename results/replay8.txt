@@ -1,0 +1,96 @@
+PASS Hit zones and multipliers
+PASS Fire, ADS, recoil control, attachments and reload
+PASS Hip fire stays unzoomed, interrupts sprint and preserves explicit ADS
+PASS Completed slide rises smoothly and stays standing
+PASS Auto-stand waits for slide clearance and respects manual crouch
+PASS Sliding into prone, then stand
+PASS Prone against a tight corner cannot leave the arena
+PASS Climb highrise steps and cross elevated bridge
+PASS Knife lunge rejects weapon switch mid-melee, then permits swap
+PASS Front strike 100 and melee range limit
+PASS Frag cooked in hand self-detonates once and resets on respawn
+PASS Frag bounces off wall, blast damage falls off
+PASS Thermite sticks to player, follows movement and burns for five seconds
+PASS Thermite sticks to floor
+PASS Thermite sticks to wall
+PASS Recon, airstrike and drone unlocks, impacts and charge consumption
+PASS Cycle weapons without replenishing magazines
+PASS Jumping against a low rooftop parapet stays in bounds
+   177.4 s, 771 shots, 69 eliminations
+PASS Full six-combatant match on Killhouse
+   135.5 s, 1071 shots, 66 eliminations
+PASS Full six-combatant match on Highrise Rooftop
+   192.0 s, 1751 shots, 56 eliminations
+PASS Full six-combatant match on Desert Canal Outpost
+   227.2 s, 1525 shots, 50 eliminations
+PASS Full six-combatant match on Pine Ridge Airfield
+   205.3 s, 1259 shots, 59 eliminations
+PASS Full six-combatant match on Mill Creek
+   136.7 s, 1197 shots, 52 eliminations
+PASS Full six-combatant match on Arctic Station
+   153.2 s, 1519 shots, 61 eliminations
+PASS Full six-combatant match on Lakewatch
+   220.7 s, 1242 shots, 66 eliminations
+PASS Full six-combatant match on Neon Exchange
+   168.0 s, 1387 shots, 62 eliminations
+PASS Full six-combatant match on Ash Quarter
+PASS Tactical sprint stamina, slide roll and friction, hold C, prone rear limb and recovery
+PASS Wall behind hips prevents prone, tap C reduces spread
+PASS Jump, landing camera dip and scaled fall damage
+PASS MK-62 continuous burst, looping horizontal pattern, prone and attachment control
+PASS Human seats 2 through 12 on every map, no bot fill and no 13th player
+   144.3s, 37–50 {"cover":837,"flank":304,"heard":575,"grenades":46,"crouch":229,"strafe":14940}
+PASS Full Canal 6v6 with controlled LMG opening, five eliminations, airstrike and bot finish
+   148.2s, 27–50 {"cover":867,"flank":284,"heard":1220,"grenades":22,"crouch":201,"strafe":15241}
+PASS 6v6 Recruit on Killhouse
+   126.0s, 47–50 {"cover":556,"flank":281,"heard":1220,"grenades":47,"crouch":177,"strafe":11404}
+PASS 6v6 Regular on Highrise Rooftop
+   76.3s, 32–50 {"cover":466,"flank":166,"heard":472,"grenades":2,"crouch":95,"strafe":5528}
+PASS 6v6 Veteran on Desert Canal Outpost
+   224.6s, 25–50 {"cover":1009,"flank":532,"heard":372,"grenades":37,"crouch":383,"strafe":27836}
+PASS 6v6 Recruit on Pine Ridge Airfield
+   141.8s, 45–50 {"cover":642,"flank":308,"heard":1726,"grenades":46,"crouch":148,"strafe":9522}
+PASS 6v6 Regular on Mill Creek
+   62.6s, 35–50 {"cover":287,"flank":136,"heard":559,"grenades":12,"crouch":74,"strafe":4474}
+PASS 6v6 Veteran on Arctic Station
+   167.9s, 30–50 {"cover":588,"flank":398,"heard":159,"grenades":33,"crouch":278,"strafe":24595}
+PASS 6v6 Recruit on Lakewatch
+   130.8s, 35–50 {"cover":640,"flank":277,"heard":1753,"grenades":43,"crouch":135,"strafe":10253}
+PASS 6v6 Regular on Neon Exchange
+   85.1s, 43–50 {"cover":398,"flank":184,"heard":1215,"grenades":28,"crouch":100,"strafe":5169}
+PASS 6v6 Veteran on Ash Quarter
+PASS Identical snapped cover and clear routes from every spawn on all nine maps
+PASS Independent weapon slots, interrupted reload, attachments and re-equip
+PASS Co-op bot fill and opposed team damage
+45 checks passed
+AK-47 4 upper torso hits, 257 ms ideal
+SAK-21 4 upper torso hits, 257 ms ideal
+KRISS Vector 5 upper torso hits, 250 ms ideal
+Locus Demonic 2 upper torso hits, 1091 ms ideal
+MK-62 3 upper torso hits, 214 ms ideal
+M249 4 upper torso hits, 242 ms ideal
+PASS health, recovery, weapon stats, attachments, replay isolation
+Tacticals • http://localhost:8090
+captured lobby8
+{ worst: 0, count: 24 }
+captured aim8
+captured killcam8
+PASS six maps, ADS, M249 loadout, bot replay, live clock, skip
+Tacticals • http://localhost:8090
+PASS Capacity 13 rejected, four-letter code, capacity 3 including host, solo start disabled
+PASS Three seats occupied via relay
+PASS Additional connection rejected without disturbing roster
+PASS Lobby departure and seat reuse
+PASS Guest 2 input synchronized to host and guest 1
+PASS human elimination replay snapshots and private health
+PASS denied mic, simulated Chrome mic, remote audio and scoreboard mute / unmute
+PASS Late join rejected after match launch
+PASS leave stopped microphone, closed senders and removed two receivers
+PASS One disconnected player removed while others continue
+PASS Host disconnect returns remaining player to lobby
+PASS retired map link remapped to Pine Ridge
+{ mode: 'tap', count: '29', errors: [], maps: 6, assets: 15 }
+{ mode: 'held', count: '27', errors: [], maps: 6, assets: 15 }
+Tacticals • http://localhost:8090
+before7 0.2767144767790435 capture fps
+Tacticals 0.26788704096439336 capture fps

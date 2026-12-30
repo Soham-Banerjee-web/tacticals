@@ -104,6 +104,22 @@ function flash(g, x, y, z, size) {
   return o;
 }
 import { graphics, tune } from "./graphics.js";
+import { align, alignmentError } from "./alignment.js";
+// A separate clock per operator prevents synchronised party gestures.
+function gesture(r, t) {
+  if (!r) return 0;
+  r.phase ??= Math.random() * 13;
+  const u = (t + r.phase) % 13;
+  const wave = (a, b) =>
+    u < a || u > b ? 0 : Math.sin((PI * (u - a)) / (b - a)) ** 2;
+  const inspect = wave(4, 7),
+    look = wave(0.2, 3.8) - wave(8, 11);
+  r.head.rotateY(0.66 * look + 0.18 * inspect);
+  r.head.rotateX(-0.37 * inspect);
+  r.spine.rotateY(0.18 * look - 0.24 * inspect);
+  r.spine.rotateZ(0.07 * Math.sin(t * 1.1 + r.phase));
+  return inspect;
+}
 export class View {
   constructor() {
     let probe = document.createElement("canvas").getContext("webgl2"),
@@ -314,7 +330,15 @@ export class View {
         this.assets.models.attachments,
       );
       this.stage.add(root, gun);
-      return [{ root, gun, mixer, hand: root.getObjectByName("RightHand") }];
+      return [
+        {
+          rig: anatomy(root),
+          root,
+          gun,
+          mixer,
+          hand: root.getObjectByName("RightHand"),
+        },
+      ];
     });
   }
   partyFrame(t) {
@@ -328,18 +352,23 @@ export class View {
     c.fov = 38;
     c.updateProjectionMatrix();
     this.flame.visible = this.knife.visible = false;
-    items.forEach(({ root, gun, mixer, hand }, i) => {
+    items.forEach(({ rig, root, gun, mixer, hand }, i) => {
+      restore(rig);
       mixer.setTime(t + i * 0.4);
+      animateBody(rig, null, null, t + i, 0.016, false);
+      const check = gesture(rig, t);
+      if (rig) rig.enter ??= t;
+      const entrance = rig ? Math.max(0, 1 - (t - rig.enter) / 0.65) ** 2 : 0;
       root.scale.setScalar(scale);
       root.position.set(
-        0.18 * c.aspect + (i - (n - 1) / 2) * scale * 0.71,
+        entrance * 0.32 + 0.18 * c.aspect + (i - (n - 1) / 2) * scale * 0.71,
         -0.86 * scale,
         0,
       );
       root.rotation.y = PI + 0.3 + 0.06 * Math.sin(t + i);
       root.updateMatrixWorld(true);
       gun.scale.setScalar(scale);
-      gun.rotation.y = root.rotation.y;
+      gun.rotation.set(0.32 * check, root.rotation.y, 0.35 * check, "YXZ");
       if (hand) hand.getWorldPosition(gun.position);
       else
         gun.position.copy(V(0.15, 1.25, -0.29).applyMatrix4(root.matrixWorld));
@@ -396,6 +425,7 @@ export class View {
       restore(this.display.rig);
       mixer.setTime(t);
       animateBody(this.display.rig, null, null, t, 0.016, false);
+      const check = gesture(this.display.rig, t);
       root.visible = true;
       root.rotation.y =
         PI +
@@ -411,7 +441,12 @@ export class View {
       root.position.set(0, -0.89 * scale, 0);
       root.updateMatrixWorld(true);
       g.scale.setScalar(scale);
-      g.rotation.set(-0.06, root.rotation.y, 0, "YXZ");
+      g.rotation.set(
+        -0.06 + 0.34 * check,
+        root.rotation.y,
+        0.44 * check,
+        "YXZ",
+      );
       if (hand) hand.getWorldPosition(g.position);
       else g.position.copy(V(0.15, 1.25, -0.29).applyMatrix4(root.matrixWorld));
     } else {
@@ -774,6 +809,8 @@ export class View {
     c.fov = 76 + p.sprint * 9 - [16, 24, 54, 42][p.k.optic] * p.ads;
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
+    if (this.crowd.actors[id]) this.crowd.actors[id].g.visible = false;
+    if (this.units[id]?.tag) this.units[id].tag.hidden = true;
     this.crowd.sim = sim;
     this.crowd.start(c, sim.m);
 
@@ -866,7 +903,7 @@ export class View {
             a.tag.textContent = q.name;
             a.tag.append(document.createElement("i"));
           }
-          a.tag.lastChild.style.width = q.hp + "%";
+          a.tag.lastChild.style.width = (100 * q.hp) / sim.maxHP + "%";
         }
       }
     this.crowd.finish();
@@ -881,7 +918,7 @@ export class View {
     w.update(c, t);
     this.drawWorld(w.s, c);
     $("scope").hidden = !scoped;
-    if (!p.hp || scoped) return;
+    if (!p.hp) return;
     r.clearDepth();
     let g = this.gun(p.k, true),
       ads = p.ads,
@@ -1013,6 +1050,8 @@ export class View {
     g.rotation.y += 0.91 * inspect - 0.33 * draw;
     g.rotation.z += inspect * Math.cos(this.inspect * 3) * 0.52 + 0.68 * draw;
     g.rotation.x += 0.22 * inspect - 0.48 * draw;
+    align(g, gunKey(p.k), p.k.optic, ads, this.kick);
+    if (scoped) return;
     this.knife.visible = p.slash > 0;
     this.knife.position.set(
       0.35 - 0.68 * (1 - p.slash / 0.31),
@@ -1021,7 +1060,7 @@ export class View {
     );
     this.knife.rotation.z = 1.2 - 2.6 * slash;
     this.flame.material.color.setHex(p.k.skin === 4 ? 0xcb80ff : 0xffffff);
-    this.flame.visible = this.kick > 0.64;
+    this.flame.visible = this.kick > 0.64 && !(p.k.mods[0] && p.k.brake === 2);
     if (g.userData.muzzle) {
       g.updateMatrix();
       this.flame.position.copy(g.userData.muzzle).applyMatrix4(g.matrix);

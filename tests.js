@@ -47,7 +47,7 @@ check("Fire, ADS, recoil control, attachments and reload", () => {
   p.k.mods = [true, true, true, true];
   assert.equal(cap(p), 45);
   run(s, 2, { fire: true });
-  assert.ok(p.pitch > 0 && p.ads > 0 && q.hp < 100);
+  assert.ok(p.pitch > 0 && p.ads > 0 && q.hp < 125);
   let kick = p.pitch;
   p.pitch -= kick;
   assert.equal(p.pitch, 0);
@@ -64,7 +64,7 @@ check(
   () => {
     const { s, p, q } = setup();
     run(s, 16, { hip: true, run: true, f: 1 });
-    assert.ok(p.ammo < 30 && q.hp < 100 && !p.sprinting && p.burst > 0);
+    assert.ok(p.ammo < 30 && q.hp < 125 && !p.sprinting && p.burst > 0);
     assert.equal(p.ads, 0);
     run(s, 18, { hip: true, aim: true });
     assert.equal(p.ads, 1);
@@ -151,7 +151,7 @@ check("Front strike 100 and melee range limit", () => {
   let a = setup();
   run(a.s, 1, { melee: true });
   run(a.s, 15);
-  assert.equal(a.q.hp, 100);
+  assert.equal(a.q.hp, 125);
 });
 check("Frag cooked in hand self-detonates once and resets on respawn", () => {
   const { s, p } = setup();
@@ -162,7 +162,7 @@ check("Frag cooked in hand self-detonates once and resets on respawn", () => {
   assert.equal(s.bombs.length, 0);
   assert.equal(s.events.filter((e) => e.type === "boom").length, 1);
   run(s, 244);
-  assert.equal(p.hp, 100);
+  assert.equal(p.hp, 125);
   assert.equal(p.cook, 0);
 });
 check("Frag bounces off wall, blast damage falls off", () => {
@@ -174,8 +174,8 @@ check("Frag bounces off wall, blast damage falls off", () => {
   assert.ok(s.bombs[0].v.z < 0);
   q.z = 14;
   s.blast(p, vec(0, 1, 18), 6, 110, "frag");
-  assert.equal(p.hp, 0);
-  assert.ok(q.hp > 50 && q.hp < 100);
+  assert.ok(p.hp > 0 && p.hp < 20);
+  assert.ok(q.hp > 50 && q.hp < 125);
 });
 check(
   "Thermite sticks to player, follows movement and burns for five seconds",
@@ -191,7 +191,7 @@ check(
     q.x += 0.75;
     run(s, 1);
     assert.equal(b.x, x + 0.75);
-    assert.ok(q.hp < 100);
+    assert.ok(q.hp < 125);
     run(s, 399);
     assert.equal(q.hp, 0);
     assert.equal(s.bombs.length, 1);
@@ -330,11 +330,11 @@ check("Jump, landing camera dip and scaled fall damage", () => {
   run(s, 42);
   assert.ok(p.y > 1 && p.y < 1.16);
   run(s, 49);
-  assert.ok(p.dip > 0 && p.hp === 100);
+  assert.ok(p.dip > 0 && p.hp === 125);
   for (let y of [4, 6]) {
-    Object.assign(p, { y, fallOrigin: y, grounded: false, hp: 100, vy: 0 });
+    Object.assign(p, { y, fallOrigin: y, grounded: false, hp: 125, vy: 0 });
     run(s, 110);
-    assert.equal(p.hp, 100 - Math.round((y - 2.8) * 23));
+    assert.equal(p.hp, 125 - Math.round((y - 2.8) * 23));
     assert.ok(p.grounded);
   }
 });
@@ -453,7 +453,7 @@ for (let i = 0; i < maps.length; i++)
       assert.equal(s.players.filter((p) => p.team === 0).length, 6);
       assert.equal(s.players.filter((p) => p.team === 1).length, 6);
       s.damage(s.players[0], s.players[2], 120, eye(s.players[2]), "head");
-      assert.equal(s.players[2].hp, 100);
+      assert.equal(s.players[2].hp, 125);
       complete(s);
     },
   );
@@ -547,7 +547,7 @@ check("Co-op bot fill and opposed team damage", () => {
     assert.equal(s.players.filter((p) => p.bot).length, 4);
     a.inv = b.inv = 0;
     s.damage(a, b, 15, eye(b), "head");
-    assert.equal(b.hp, side ? 85 : 100);
+    assert.equal(b.hp, side ? 110 : 125);
     assert(s.players.some((p) => p.team === 1));
   }
 });

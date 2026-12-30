@@ -46,11 +46,11 @@ try {
         if (!ok) throw Error(what);
       };
       check(
-        Object.keys(a.sources).length === 14 &&
+        Object.keys(a.sources).length === 15 &&
           Object.entries(a.sources).every(
             ([key, x]) =>
               x ===
-              (key === "attachments" && mode === "public"
+              ((key === "attachments" || key === "minimi") && mode === "public"
                 ? "procedural"
                 : mode),
           ),
@@ -58,15 +58,15 @@ try {
       );
       check(
         document.querySelector("#boot").hidden &&
-          document.querySelector("#bootCount").textContent === "14 / 14",
+          document.querySelector("#bootCount").textContent === "15 / 15",
         "loading completion",
       );
       const keys = ["ar", "smg", "sniper", "lmg", "sak"];
       for (const [key, m] of Object.entries(a.models)) {
         if (key === "attachments") {
           check(
-            Object.values(m).filter((part) => part.isMesh).length === 6,
-            "six mounted parts",
+            Object.values(m).filter((part) => part.isMesh).length === 7,
+            "seven mounted parts",
           );
           continue;
         }
@@ -78,7 +78,7 @@ try {
           );
           continue;
         }
-        const gun = keys.includes(key);
+        const gun = key === "minimi" || keys.includes(key);
         check(
           Math.abs((gun ? m.size.z : m.size.y) - ASSET_MANIFEST[key].target) <
             1e-4,

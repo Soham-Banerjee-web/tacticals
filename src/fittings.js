@@ -1,7 +1,11 @@
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { V } from "./models.js";
 const gunKey = (k) =>
-  k.w === 0 && k.sak ? "sak" : ["ar", "smg", "sniper", "lmg"][k.w];
+  k.w === 3 && k.minimi
+    ? "minimi"
+    : k.w === 0 && k.sak
+      ? "sak"
+      : ["ar", "smg", "sniper", "lmg"][k.w];
 
 // Each node is baked in metres around its mounting face, muzzle toward -Z.
 const optics = [null, ["MiniDot", 0.036], ["PSO", 0.09], ["Bullseye", 0.047]];
@@ -10,12 +14,14 @@ const undersides = {
   sak: [0.036, -0.301],
   smg: [0.017, -0.239],
   sniper: [0.016, -0.257],
+  minimi: [0.012, -0.245],
   lmg: [0.018, -0.269],
 };
 export async function attachmentPack(data) {
   const { scene } = await new GLTFLoader().parseAsync(data, "");
   const parts = {};
   for (const key of [
+    "Suppressor",
     "Ported",
     "Compact",
     "Norko",
@@ -24,6 +30,7 @@ export async function attachmentPack(data) {
     "Bullseye",
   ]) {
     const mesh = scene.getObjectByName(key);
+    if (!mesh && key === "Suppressor") continue;
     if (!mesh?.isMesh) throw Error("Missing attachment " + key);
     mesh.geometry.userData.shared = true;
     parts[key] = mesh;
@@ -49,7 +56,14 @@ export function mount(group, k, a, parts) {
     sight.y += rise;
   }
   if (k.mods[0]) {
-    const m = add(k.brake ? "Compact" : "Ported", muzzle);
+    const m = add(
+      k.brake === 2 && parts.Suppressor
+        ? "Suppressor"
+        : k.brake
+          ? "Compact"
+          : "Ported",
+      muzzle,
+    );
     if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
     muzzle.z += m.geometry.boundingBox.min.z;
   }
