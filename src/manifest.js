@@ -1,5 +1,6 @@
 // Editable defaults. Local files are detected independently for every slot.
 const ASSET_MANIFEST = {
+  attachments: { local: "./assets/attachments.glb", kind: "fittings" },
   soldier: {
     local: "./assets/soldier.glb",
     public: "https://threejs.org/examples/models/gltf/Soldier.glb",

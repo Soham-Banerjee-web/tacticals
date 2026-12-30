@@ -1,8 +1,14 @@
-# Tacticals 5.0
+# Tacticals 5.1
 
 [Play the game](https://soham-banerjee-web.github.io/tacticals/) · [Browse the deployed assets](https://github.com/Soham-Banerjee-web/tacticals/tree/main/docs/assets)
 
 The loading screen counts completed asset slots. **Continue while loading** opens the menu immediately. The menu also opens automatically after eight seconds on slow networks. Choose a map and select **Instant Play**. The first frame uses the built-in models. Each downloaded model replaces its own fallback as soon as it is ready. A missing file, failed network request or denied microphone permission does not block solo play.
+
+## Attachments and reactions
+
+Open **Gunsmith → Optic** for **Mini Red Dot**, **PSO-1** or **Bullseye**. In **Attachments**, enable **NORKO foregrip** or **Muzzle brake**. Enabling the brake reveals **Ported** and **Compact**. These two versions have the same recoil effect. The attachments appear on the five supplied guns in the preview, first person and other players’ hands.
+
+The supplied operators breathe at rest and turn toward visible threats. Shoulder highlights and surface properties are estimated from the packed textures and mesh regions. A hit adds a short impulse to the active pose. At elimination a joint solver takes over that same skeleton, with gravity and contacts against terrain and cover. The three supplied rigs support this transition. Other rigs may use the simpler fallback body.
 
 ## Controls and animations
 
@@ -29,6 +35,7 @@ Replace one or more files in **docs/assets/** on the main branch. Keep the lower
 | smg.glb | KRISS Vector | 0.64 m long |
 | sniper.glb | Locus Demonic | 0.85 m long |
 | lmg.glb | MK-62 | 0.85 m long |
+| attachments.glb | Optics, brakes and grip | Six mesh nodes named MiniDot, PSO, Bullseye, Ported, Compact and Norko. Use metres, Y up and −Z forward with origins at the mounts. |
 | crate.glb, barrier.glb | Static cover | Fitted to the game's collision boxes |
 | barrel.glb, vehicle.glb | Static cover | Fitted to the game's collision boxes |
 | environment.hdr | Image-based lighting in combat and Gunsmith | Radiance equirectangular HDR, 1K preferred |
@@ -41,11 +48,11 @@ Replace one or more files in **docs/assets/** on the main branch. Keep the lower
 
 **Animation.** Idle, walk, run, sprint, shoot or fire, reload, crouch, crawl or prone, slide, jump, and death or die are matched by clip name. Missing clips fall back to available movements, aiming effects or the physics ragdoll. The game cannot create missing rigging or recover positions that are ambiguous in an unlabelled model. The stance, hit regions, gun stats and cover collision stay under simulation control. Each map uses the same deterministic cover positions on every device.
 
-**Loading.** The first script in the deployed HTML contains ASSET_MANIFEST, generated from **src/manifest.js**. Each entry independently tries the relative file, the public binary, then a procedural model or light. The included local files prevent missing-file probes on the published build. Intentionally deleting one may show a local 404 in developer tools before the remote fallback loads. The delivered page also works if opened directly from disk, using procedural graphics so a file URL never needs network or filesystem permissions. Serve over HTTPS or localhost for local model replacements and microphone access. Append **?procedural=1** to force the offline graphics on a web server.
+**Loading.** The first script in the deployed HTML contains ASSET_MANIFEST, generated from **src/manifest.js**. The custom attachment pack is local and falls back to procedural fittings. Each of the other entries independently tries the relative file, the public binary, then a procedural model or light. The included local files prevent missing-file probes on the published build. Intentionally deleting one may show a local 404 in developer tools before the remote fallback loads. The delivered page also works if opened directly from disk, using procedural graphics so a file URL never needs network or filesystem permissions. Serve over HTTPS or localhost for local model replacements and microphone access. Append **?procedural=1** to force the offline graphics on a web server.
 
 ## Art and sources
 
-See [model credits](CREDITS.md) for the seven adapted GLBs and their original creators. The MK-62 and four cover props use the original procedural designs. **node export-defaults.js** regenerates the earlier procedural set in **generated/**, leaving the supplied files in **docs/assets/** intact. Serve the **docs** folder over HTTP or HTTPS to use the GLBs. Opening the standalone HTML as a file uses procedural graphics.
+See [model credits](CREDITS.md) for the seven adapted operator and weapon GLBs, the attachment pack and their original creators. The MK-62 and four cover props use the original procedural designs. **node export-defaults.js** regenerates the earlier procedural set in **generated/**, leaving the supplied files in **docs/assets/** intact. Serve the **docs** folder over HTTP or HTTPS to use the GLBs. Opening the standalone HTML as a file uses procedural graphics.
 
 - [Three.js Soldier](https://threejs.org/examples/webgl_animation_skinning_blending.html) is the remote skinned character fallback, credited to Mixamo. It is fetched from Three.js only when needed.
 - [Shooter Asset Library](https://github.com/Touhid-HZ/shooter-asset-library/tree/1009454e3be1490de7e25a14191a3f3248b06a6d) distributes the CC0 Quaternius and Kenney conversions used as remote backups for the cover objects and weapons. The manifest pins the raw distribution files to that revision. These are third-party conversions.

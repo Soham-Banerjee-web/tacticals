@@ -36,7 +36,7 @@ try {
   await page
     .getByRole("button", { name: "Metallic gold", exact: true })
     .click();
-  await page.getByRole("button", { name: "Sniper scope", exact: true }).click();
+  await page.getByRole("button", { name: "PSO-1", exact: true }).click();
   await page.getByRole("button", { name: "Thermite", exact: true }).click();
   await page.screenshot({ path: "gold.jpg" });
   await page.locator("#save").click();
@@ -116,10 +116,10 @@ try {
       null,
       { timeout: 60000 },
     );
-    assert.equal(new Set(requests).size, 14);
+    assert.equal(new Set(requests).size, 15);
     assert(requests.slice(1).every((v) => v.startsWith("/tacticals/assets/")));
     console.log(
-      "PASS Production build at /tacticals/ with thirteen relative assets, capacity field, Canal and Veteran 6v6",
+      "PASS Production build at /tacticals/ with fourteen relative assets, capacity field, Canal and Veteran 6v6",
     );
   } finally {
     server.close();

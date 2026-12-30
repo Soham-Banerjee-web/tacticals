@@ -18,6 +18,7 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 1200));
   await run("render-test.js");
   await run("asset-test.js");
+  await run("reactions-test.js");
   await run("touch-test.js");
   await run("room-test.js");
   await run("webrtc-test.js");

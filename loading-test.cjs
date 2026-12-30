@@ -44,13 +44,13 @@ server.listen(8232, "127.0.0.1", async () => {
     });
     await p.goto("http://127.0.0.1:8232/tacticals/", { timeout: 90000 });
     await p.waitForFunction(
-      () => document.querySelector("#bootCount").textContent === "13 / 13",
+      () => document.querySelector("#bootCount").textContent === "14 / 14",
       null,
       { timeout: 90000 },
     );
     assert(delayed && Date.now() - delayed >= 17500);
     console.log("Late response:", Date.now() - delayed, "ms", requests.length);
-    assert.equal(requests.length, 13);
+    assert.equal(requests.length, 14);
     assert(requests.every((u) => u.includes("/tacticals/assets/")));
     assert(await p.locator("#boot").isHidden());
     assert.equal(await p.locator("#touch button svg").count(), 12);
@@ -62,7 +62,7 @@ server.listen(8232, "127.0.0.1", async () => {
     );
     assert.deepEqual(errors, []);
     console.log(
-      "PASS Slow soldier download completed, 13 local assets, icons and bot mode",
+      "PASS Slow soldier download completed, 14 local assets, icons and bot mode",
     );
   } finally {
     await b.close();

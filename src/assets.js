@@ -1,3 +1,5 @@
+import { gearFinish, anatomy, restore, animateBody } from "./motion.js";
+import { attachmentPack, mount } from "./fittings.js";
 import { rayBox } from "./sim.js";
 import { animateReload } from "./reload.js";
 import * as T from "three";
@@ -165,6 +167,7 @@ export async function loadAndNormalizeModel(
       axis = o.userData.forwardAxis;
   });
   if (kind === "prop" && skin) throw Error("Cover needs a static mesh");
+  if (kind === "actor") gearFinish(model, url, json);
   const clips = mapAnimations(gltf.animations);
   if (kind === "actor" && clips.idle) {
     const mix = new T.AnimationMixer(model);
@@ -282,17 +285,20 @@ export class Arsenal {
         .map(async ([key, spec]) => {
           if (!offline)
             for (const from of ["local", "public"]) {
+              if (!spec[from]) continue;
               let result;
               try {
                 result =
-                  spec.kind === "light"
-                    ? await lighting(spec[from], r)
-                    : await loadAndNormalizeModel(
-                        spec[from],
-                        spec.target,
-                        from === "local" ? "auto" : spec.forward,
-                        spec.kind,
-                      );
+                  spec.kind === "fittings"
+                    ? await attachmentPack(await bytes(spec[from]))
+                    : spec.kind === "light"
+                      ? await lighting(spec[from], r)
+                      : await loadAndNormalizeModel(
+                          spec[from],
+                          spec.target,
+                          from === "local" ? "auto" : spec.forward,
+                          spec.kind,
+                        );
               } catch {
                 continue;
               }
@@ -322,7 +328,8 @@ const mountMaterial = new T.MeshStandardMaterial({
   roughness: 0.46,
   vertexColors: true,
 });
-function fittings(g, k, a) {
+function fittings(g, k, a, parts) {
+  const live = mount(g, k, a, parts);
   const b = new Batch(mountMaterial),
     black = 0x21262a,
     edge = 0x4c5256;
@@ -334,43 +341,46 @@ function fittings(g, k, a) {
   );
   if (gap > 0.001)
     b.box(edge, x, y - gap / 2, z, 0.046, gap + 0.007, 0.116, 0, 0, 0, 0.004);
-  if (k.optic === 1) {
-    for (const s of [-1, 1])
-      b.box(
-        edge,
-        x + s * 0.042,
-        y + 0.049,
-        z,
-        0.011,
-        0.078,
-        0.041,
-        0,
-        0,
-        0,
-        0.003,
-      );
-    b.box(black, x, y + 0.09, z, 0.096, 0.013, 0.045);
-    b.box(black, x, y + 0.016, z, 0.092, 0.017, 0.074);
-  } else if (k.optic === 2) {
-    b.box(black, x, y + 0.025, z, 0.04, 0.039, 0.146);
-    b.cyl(black, x, y + 0.062, z, 0.033, 0.29, Math.PI / 2);
-    for (let s of [-1, 1])
-      b.cyl(edge, x, y + 0.062, z + s * 0.123, 0.044, 0.061, Math.PI / 2);
-    b.cyl(0x254656, x, y + 0.062, z + 0.154, 0.035, 0.003, Math.PI / 2);
-    b.cyl(edge, x, y + 0.1, z, 0.02, 0.031);
-  } else {
-    for (let s of [-1, 1])
-      b.box(black, x + s * 0.017, y + 0.024, z + 0.046, 0.007, 0.036, 0.018);
-    b.box(black, x, y + 0.024, z - 0.19, 0.008, 0.038, 0.018);
-    b.box(0xff962c, x, y + 0.044, z - 0.19, 0.007, 0.004, 0.01);
+  if (!live || !k.optic) {
+    if (k.optic === 1) {
+      for (const s of [-1, 1])
+        b.box(
+          edge,
+          x + s * 0.042,
+          y + 0.049,
+          z,
+          0.011,
+          0.078,
+          0.041,
+          0,
+          0,
+          0,
+          0.003,
+        );
+      b.box(black, x, y + 0.09, z, 0.096, 0.013, 0.045);
+      b.box(black, x, y + 0.016, z, 0.092, 0.017, 0.074);
+    } else if (k.optic >= 2) {
+      b.box(black, x, y + 0.025, z, 0.04, 0.039, 0.146);
+      b.cyl(black, x, y + 0.062, z, 0.033, 0.29, Math.PI / 2);
+      for (let s of [-1, 1])
+        b.cyl(edge, x, y + 0.062, z + s * 0.123, 0.044, 0.061, Math.PI / 2);
+      b.cyl(0x254656, x, y + 0.062, z + 0.154, 0.035, 0.003, Math.PI / 2);
+      b.cyl(edge, x, y + 0.1, z, 0.02, 0.031);
+    } else {
+      for (let s of [-1, 1])
+        b.box(black, x + s * 0.017, y + 0.024, z + 0.046, 0.007, 0.036, 0.018);
+      b.box(black, x, y + 0.024, z - 0.19, 0.008, 0.038, 0.018);
+      b.box(0xff962c, x, y + 0.044, z - 0.19, 0.007, 0.004, 0.01);
+    }
   }
-  if (k.mods[0]) {
+  if (!live && k.mods[0]) {
     const m = a.muzzle;
     b.cyl(black, m.x, m.y, m.z, 0.023, 0.066, Math.PI / 2);
     for (let i = -1; i <= 1; i++)
       b.box(edge, m.x, m.y, m.z + i * 0.014, 0.05, 0.013, 0.005);
   }
-  if (k.mods[1]) b.cyl(black, x, 0.001, a.box.min.z * 0.48, 0.023, 0.15, 0.1);
+  if (!live && k.mods[1])
+    b.cyl(black, x, 0.001, a.box.min.z * 0.48, 0.023, 0.15, 0.1);
   if (k.mods[2] && !a.root.getObjectByName("Magazine"))
     b.box(
       black,
@@ -388,10 +398,11 @@ function fittings(g, k, a) {
   if (k.mods[3])
     b.box(0xf9a228, x + 0.04, y - 0.018, z + 0.059, 0.055, 0.01, 0.015);
   b.finish(g, false);
-  g.userData.sight = V(x, y + [0.046, 0.052, 0.062][k.optic], z);
+  if (live) return;
+  g.userData.sight = V(x, y + [0.046, 0.052, 0.062, 0.062][k.optic], z);
   g.userData.muzzle = a.muzzle;
 }
-export function equipped(a, k, hands) {
+export function equipped(a, k, hands, parts) {
   if (!a) return weapon(k, hands);
   const root = G(),
     gun = clone(a.root);
@@ -430,7 +441,7 @@ export function equipped(a, k, hands) {
   const magazine = gun.getObjectByName("Magazine");
   if (k.mods[2] && magazine) magazine.scale.y *= 1.32;
   root.add(gun);
-  fittings(root, k, a);
+  fittings(root, k, a, parts);
   if (hands) addArms(root, V(), a.box.min.z * 0.51);
   return root;
 }
@@ -563,6 +574,7 @@ export class Crowd {
       body,
       socket,
       rigid,
+      rig: anatomy(body),
       mixer,
       asset,
       action: null,
@@ -576,7 +588,8 @@ export class Crowd {
       previous.body.traverse((o) => o.skeleton?.dispose());
       delete this.actors[q.id];
     }
-    const actor = this.actors[q.id] || (asset && this.spawn(q, asset));
+    const actor =
+      this.actors[q.id] || (q.hp > 0 && asset && this.spawn(q, asset));
     if (!q.hp && !actor) return;
     const visible =
       this.volume.intersectsSphere(
@@ -585,8 +598,7 @@ export class Crowd {
     if (actor) {
       const { g, mixer, body, rigid, socket } = actor,
         clips = asset.clips;
-      const dying = !q.hp && clips.death && actor.until > t;
-      g.visible = !!(visible && (q.hp || dying));
+      g.visible = !!(visible && q.hp);
       if (!g.visible) return;
       const moving = q.motion > 0.19;
       const stance = q.slide
@@ -599,10 +611,8 @@ export class Crowd {
               ? clips.jump
               : null;
       const clip =
-        (dying
-          ? clips.death
-          : stance ||
-            (q.reload ? clips.reload : shot > t ? clips.shoot : null)) ||
+        stance ||
+        (q.reload ? clips.reload : shot > t ? clips.shoot : null) ||
         (moving
           ? q.sprint > 0.35
             ? clips.sprint || clips.run
@@ -612,7 +622,7 @@ export class Crowd {
       if (clip && actor.clip !== clip) {
         actor.action?.fadeOut(0.09);
         const act = mixer.clipAction(clip).reset();
-        const once = dying || clip === clips.reload;
+        const once = clip === clips.reload;
         act.setLoop(once ? T.LoopOnce : T.LoopRepeat, once ? 1 : Infinity);
         act.clampWhenFinished = !!once;
         if (clip === clips.reload) act.setDuration(Math.max(0.1, q.reload));
@@ -622,7 +632,9 @@ export class Crowd {
       }
       if (actor.action && (clip === clips.crawl || clip === clips.crouch))
         actor.action.timeScale = moving ? 1 : 0;
+      restore(actor.rig);
       mixer.update(dt);
+      animateBody(actor.rig, q, this.sim, t, dt, moving);
       g.position.copy(q);
       g.rotation.set(0, -(q.pose === 2 ? q.legYaw : q.yaw), 0);
       if (clips.crawl && clips.crouch) {
@@ -638,10 +650,12 @@ export class Crowd {
       for (const m of rigid) this.submit(m);
       if (!q.hp) return;
       this.count++;
-      if (!actor.held || actor.gun !== gun) {
+      if (!actor.held || actor.gun !== gun || actor.pack !== this.pack) {
+        actor.pack = this.pack;
         actor.held?.removeFromParent();
         const held = (actor.held = clone(gun?.root || this.simple));
         actor.gun = gun;
+        mount(held, q.k, gun, this.pack);
         actor.pieces = [];
         held.traverse((m) => {
           if (m.isMesh) {

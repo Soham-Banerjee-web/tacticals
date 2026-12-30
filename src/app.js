@@ -183,23 +183,25 @@ const opts = [
   ["w", "Weapon class", weapons.map((w) => w.type)],
   ["sak", "Rifle model", ["AK-47", "SAK-21"]],
   ["operator", "Operator", ["Ranger", "Nikto", "Velikan"]],
-  ["optic", "Optic", ["Iron sights", "Holographic", "Sniper scope"]],
+  ["optic", "Optic", ["Iron sights", "Mini Red Dot", "PSO-1", "Bullseye"]],
   [
     "mods",
     "Attachments",
-    ["Muzzle brake", "Foregrip", "Extended mag", "Quickdraw"],
+    ["Muzzle brake", "NORKO foregrip", "Extended mag", "Quickdraw"],
   ],
   [
     "skin",
     "Camo",
     ["Matte", "Urban digital", "Tiger", "Metallic gold", "Dark matter"],
   ],
+  ["brake", "Muzzle brake style", ["Ported", "Compact"]],
   ["gren", "Lethal", ["Frag", "Thermite"]],
 ];
 function groups() {
   $("groups").replaceChildren();
   for (let [key, name, items] of opts) {
-    if (key === "sak" && k.w !== 0) continue;
+    if ((key === "sak" && k.w !== 0) || (key === "brake" && !k.mods[0]))
+      continue;
     let el = document.createElement("div");
     el.style.margin = "0 0 1.2vh";
     el.innerHTML = "<small>" + name + '</small><div class="options"></div>';
@@ -580,7 +582,8 @@ function fail(reason) {
 }
 const cleanKit = (a) => ({
   w: [0, 1, 2, 3].includes(a?.w) ? a.w : 0,
-  optic: [0, 1, 2].includes(a?.optic) ? a.optic : 0,
+  brake: +!!a?.brake,
+  optic: [0, 1, 2, 3].includes(a?.optic) ? a.optic : 0,
   skin: [0, 1, 2, 3, 4].includes(a?.skin) ? a.skin : 0,
   mods: [0, 1, 2, 3].map((i) => !!a?.mods?.[i]),
   operator: [0, 1, 2].includes(a?.operator) ? a.operator : 0,
@@ -961,7 +964,7 @@ function look(x, y) {
     s =
       0.00245 *
       layout.sensitivity(p.ads) *
-      (1 - p.ads * (p.k.optic === 2 ? 0.74 : 0.34));
+      (1 - p.ads * (p.k.optic === 2 ? 0.74 : p.k.optic === 3 ? 0.57 : 0.34));
   angleX += x * s;
   angleY -= y * s;
 }

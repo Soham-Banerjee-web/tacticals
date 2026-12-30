@@ -46,17 +46,30 @@ try {
         if (!ok) throw Error(what);
       };
       check(
-        Object.keys(a.sources).length === 13 &&
-          Object.values(a.sources).every((x) => x === mode),
+        Object.keys(a.sources).length === 14 &&
+          Object.entries(a.sources).every(
+            ([key, x]) =>
+              x ===
+              (key === "attachments" && mode === "public"
+                ? "procedural"
+                : mode),
+          ),
         JSON.stringify(a.sources),
       );
       check(
         document.querySelector("#boot").hidden &&
-          document.querySelector("#bootCount").textContent === "13 / 13",
+          document.querySelector("#bootCount").textContent === "14 / 14",
         "loading completion",
       );
       const keys = ["ar", "smg", "sniper", "lmg", "sak"];
       for (const [key, m] of Object.entries(a.models)) {
+        if (key === "attachments") {
+          check(
+            Object.values(m).filter((part) => part.isMesh).length === 6,
+            "six mounted parts",
+          );
+          continue;
+        }
         if (key === "environment") {
           check(
             v.stage.environment === v.world.s.environment &&
@@ -141,6 +154,29 @@ try {
         );
         check(unit.gun === a.models[keys[index]], "third-person swap");
       }
+      if (mode === "local")
+        for (const [optic, node] of [
+          [1, "MiniDot"],
+          [2, "PSO"],
+          [3, "Bullseye"],
+        ]) {
+          const built = v.gun(
+            {
+              ...me.k,
+              optic,
+              brake: +(optic === 3),
+              mods: [true, true, false, false],
+            },
+            true,
+          );
+          check(
+            built.getObjectByName(node) &&
+              built.getObjectByName("Norko") &&
+              built.getObjectByName(optic === 3 ? "Compact" : "Ported") &&
+              built.userData.sight.y > a.models.sak.rail.y,
+            "mount " + node,
+          );
+        }
       check(unit.clip === unit.asset.clips.walk, "walking");
       t.sim.t = 0.2;
       v.shots[1] = 0.5;

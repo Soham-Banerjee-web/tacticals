@@ -1,3 +1,6 @@
+import { collapse } from "./collapse.js";
+import { Traces } from "./debris.js";
+import { impact, anatomy, restore, animateBody } from "./motion.js";
 import { animateReload } from "./reload.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { Arsenal, Crowd, gunKey, operatorKey, equipped } from "./assets.js";
@@ -150,6 +153,10 @@ export class View {
   }
   install(key) {
     const asset = this.assets.models[key];
+    if (key === "attachments") {
+      if (this.crowd) this.crowd.pack = asset;
+      return;
+    }
     if (key === "environment") {
       this.stage.environment = asset.texture;
       this.stage.environmentIntensity = 0.88;
@@ -177,6 +184,7 @@ export class View {
   }
   load(id, reset = false) {
     if (!reset && this.current === id) return;
+    for (const body of this.collapses || []) body.dispose();
     this.crowd?.dispose();
     this.world?.s.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
@@ -187,7 +195,8 @@ export class View {
     const s = this.world.s;
     this.rig = soldier();
     this.shots = [];
-    this.fallen = [];
+    this.collapses = [];
+    this.traces = new Traces(s, this.world.m, dot);
     this.crowd = new Crowd(s);
     for (let key in this.assets.models) this.install(key);
     this.instances = this.rig.joints.map((p) => {
@@ -225,11 +234,12 @@ export class View {
   gun(k, hands) {
     if (this.display) this.display.root.visible = false;
     let model = this.assets.models[gunKey(k)];
-    let key = JSON.stringify(k) + hands + !!model;
+    let key =
+      JSON.stringify(k) + hands + !!model + !!this.assets.models.attachments;
     if (key !== this.stageKey) {
       this.stageKey = key;
       dispose(this.held);
-      this.held = equipped(model, k, hands);
+      this.held = equipped(model, k, hands, this.assets.models.attachments);
       this.stage.add(this.held);
     }
     return this.held;
@@ -267,7 +277,8 @@ export class View {
       "YXZ",
     );
     const box = this.assets.models[gunKey(k)]?.box;
-    const offset = box ? -(box.min.z + box.max.z) * 0.5 : 0.135;
+    const tip = g.userData.muzzle?.z ?? box?.min.z;
+    const offset = box ? -(tip + box.max.z) * 0.5 : 0.135;
     g.position.set(
       offset * Math.sin(g.rotation.y),
       0.032,
@@ -288,11 +299,14 @@ export class View {
           asset,
           root,
           mixer,
+          rig: anatomy(root),
           hand: root.getObjectByName("RightHand"),
         };
       }
       const { root, mixer, hand } = this.display;
+      restore(this.display.rig);
       mixer.setTime(t);
+      animateBody(this.display.rig, null, null, t, 0.016, false);
       root.visible = true;
       root.rotation.y = PI + 0.42 + this.angle + 0.28 * Math.sin(t * 0.56);
       const scale = portrait
@@ -305,7 +319,7 @@ export class View {
       g.rotation.set(-0.06, root.rotation.y, 0, "YXZ");
       if (hand) hand.getWorldPosition(g.position);
       else g.position.copy(V(0.15, 1.25, -0.29).applyMatrix4(root.matrixWorld));
-    } else g.scale.setScalar(1);
+    } else g.scale.setScalar(box ? Math.min(1, 0.81 / (box.max.z - tip)) : 1);
     c.fov = 37;
     c.position.set(
       0,
@@ -392,6 +406,7 @@ export class View {
       }
     } else if (e.type === "shot") {
       this.shots[e.id] = sim.t + 0.22;
+      this.traces.eject(p, e.o);
       if (e.id === id) this.kick = p.pose === 2 ? 0.15 : 1;
       let a = v(e.o),
         b = v(e.pos);
@@ -410,25 +425,18 @@ export class View {
       this.fxAdd(o, 0.047);
       if (e.wall) this.particle(b, 0xffb75d, 6, 3.7);
     } else if (e.type === "hit") {
-      this.particle(e.pos, 0x920906, 9, 3, 0.053);
-      let o = mesh(
-        s,
-        circle,
-        dot,
-        e.pos.x,
-        ground(sim.m, e.pos.x, e.pos.z, e.pos.y) + 0.012,
-        e.pos.z,
-      );
-      o.rotation.x = -PI / 2;
-      o.rotation.z = R() * 7;
-      o.scale.setScalar(0.52 + R() * 0.65);
-      this.fxAdd(o, 7);
+      const hit = impact(p, q, e, sim.t),
+        a = this.crowd.actors[q.id];
+      if (a?.rig) a.rig.hit = hit;
+      this.particle(e.pos, 0x920906, 9, 3, 0.036);
+      this.traces.hit(e.pos, hit.d);
     } else if (e.type === "death") {
-      const a = this.crowd.actors[q.id],
-        clip = a?.asset.clips.death;
-      if (clip) {
-        a.until = sim.t + Math.min(0.75, clip.duration);
-        this.fallen.push({ q: { ...q }, until: a.until });
+      const a = this.crowd.actors[q.id];
+      const body = collapse(a, q, a?.rig?.hit, sim.m);
+      if (body) {
+        delete this.crowd.actors[q.id];
+        if (this.collapses.length >= 12) this.collapses.shift().dispose();
+        this.collapses.push(body);
       } else this.rag(q);
     } else if (e.type === "boom") {
       let a = e.pos;
@@ -458,6 +466,12 @@ export class View {
   }
   effects(sim, dt, t) {
     const { s, m } = this.world;
+    this.traces.tick(dt, this.cam);
+    this.collapses = this.collapses.filter((b) => {
+      if (b.step(dt)) return true;
+      b.dispose();
+      return false;
+    });
     let i = 0;
     this.flights = this.flights.filter((f) => {
       let { jet, yaw, target, offset, drone } = f,
@@ -583,7 +597,7 @@ export class View {
   play(sim, id, t, dt) {
     let { r, cam: c, handcam: hc, world: w } = this,
       p = sim.players[id],
-      scoped = p.k.optic === 2 && p.ads > 0.89;
+      scoped = p.k.optic >= 2 && p.ads > 0.89;
     this.shake = Math.max(0, this.shake - dt * 2);
     this.kick = Math.max(0, this.kick - dt * 10);
     c.position.copy(eye(p));
@@ -600,17 +614,10 @@ export class View {
       p.hp ? p.roll : -0.28,
       "YXZ",
     );
-    c.fov =
-      76 +
-      p.sprint * 9 -
-      (p.k.optic === 2 ? 54 : p.k.optic === 1 ? 24 : 16) * p.ads;
+    c.fov = 76 + p.sprint * 9 - [16, 24, 54, 42][p.k.optic] * p.ads;
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
-    this.fallen = this.fallen.filter((f) => {
-      if (sim.t < f.until) return true;
-      this.rag(f.q);
-      return false;
-    });
+    this.crowd.sim = sim;
     this.crowd.start(c, sim.m);
 
     let living = 0,
@@ -731,7 +738,7 @@ export class View {
     hc.fov = 58;
     hc.updateProjectionMatrix();
     let sight = g.userData.sight;
-    let y = sight?.y ?? [0.114, 0.142, 0.142][p.k.optic];
+    let y = sight?.y ?? [0.114, 0.142, 0.142, 0.142][p.k.optic];
     g.position.set(
       (0.186 + bob - 0.137 * reload) * (1 - ads) - (sight?.x || 0) * ads,
       (sight ? -0.272 : -0.192) * (1 - ads) -

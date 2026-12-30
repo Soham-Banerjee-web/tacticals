@@ -383,7 +383,7 @@ export function buildWeaponModel(k, hands = false) {
     a.box(orange, 0, 0.041, 0.15, 0.113, 0.012, 0.025);
     a.box(edge, 0.071, 0.028, 0.134, 0.049, 0.017, 0.02);
   }
-  if (k.optic === 2) {
+  if (k.optic >= 2) {
     a.box(black, 0, 0.082, 0.014, 0.055, 0.031, 0.241);
     tube(black, 0.01, 0.044, 0.356, 0.141);
     for (let s of [-1, 1]) {
@@ -578,7 +578,7 @@ export function buildWeaponModel(k, hands = false) {
   const muzzle = -0.202 - L;
   tube(dark, muzzle - (k.mods[0] ? 0.046 : 0.031), 0.018, 0.003);
   tube(0x070809, muzzle - (k.mods[0] ? 0.049 : 0.034), 0.012, 0.004);
-  if (k.optic === 2) {
+  if (k.optic >= 2) {
     for (let s of [-1, 1])
       for (let j = 0; j < 6; j++)
         tube(

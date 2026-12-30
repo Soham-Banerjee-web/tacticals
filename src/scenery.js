@@ -1,5 +1,6 @@
 import * as T from "three";
 import { Batch, V, G, mesh, PI, tex, grit, basic } from "./models.js";
+import { scatter } from "./debris.js";
 import { layout } from "./sim.js";
 let seed = 1;
 const rand = () =>
@@ -768,6 +769,7 @@ export function scenery(id, renderer, lite = false) {
     }),
   );
   s.add(cloudlets);
+  scatter(s, m, rand);
   let water,
     mirror,
     rt,

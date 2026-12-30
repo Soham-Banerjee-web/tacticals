@@ -19,3 +19,15 @@ The characters use simplified meshes, repacked base-color textures and skin weig
 Weapon meshes have been aligned around a grip, simplified where needed, textured using atlases and split into animated parts. The game supplies sights, attachment meshes and camos. The Locus conversion includes a replacement bolt handle and uses the game's optics in place of its integrated scope. Loose display items are omitted.
 
 See the [game documentation](README.md#art-and-sources) for original procedural art, lighting and optional fallback models.
+
+## Attachment pack
+
+[attachments.glb](docs/assets/attachments.glb) incorporates these five user-supplied files. Their embedded credits identify the following creators and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) terms. Transformations include rescaling, mesh simplification, texture repacking, separating the two brakes and clearing the optic centers for the game reticle. The original metadata is included in the pack.
+
+| Source | Creator |
+| --- | --- |
+| [Muzzle brakes](https://sketchfab.com/3d-models/muzzle-brakes-a87806f980c14687aa5297add55c7aad) | triMakar (https://sketchfab.com/triMakar) |
+| [NORKO AFG](https://sketchfab.com/3d-models/norko-afg-e421ac44d0834ba29f404263f1f93790) | HEAVY_PAYLOAD (https://sketchfab.com/heavypayload) |
+| [(PBR) Mini Red Dot](https://sketchfab.com/3d-models/pbr-mini-red-dot-3527f5608bca4a90869e7a1c385c3d29) | Eric Wallbank (https://sketchfab.com/Ericwallbank) |
+| [PSO-1/ПСО-1 Sniper Scope Lowpoly Gameready](https://sketchfab.com/3d-models/pso-1-1-sniper-scope-lowpoly-gameready-423a3bd9e2344f26b3aff82e0ae185d7) | valterjherson1 (https://sketchfab.com/valterjherson1) |
+| [Solozero Bullseye Optic \| CoD:MWII](https://sketchfab.com/3d-models/solozero-bullseye-optic-codmwii-557706291f9841509445a5135886cc0d) | Vladislav (https://sketchfab.com/228vlad2228) |

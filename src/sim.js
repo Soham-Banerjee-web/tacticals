@@ -41,6 +41,7 @@ export const weapons = [
 export const kit = () => ({
   w: 0,
   sak: 0,
+  brake: 0,
   operator: 0,
   optic: 1,
   mods: [true, false, false, false],

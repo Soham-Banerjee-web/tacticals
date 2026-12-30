@@ -1,0 +1,133 @@
+PASS Hit zones and multipliers
+PASS Fire, ADS, recoil control, attachments and reload
+PASS Hip fire stays unzoomed, interrupts sprint and preserves explicit ADS
+PASS Completed slide rises smoothly and stays standing
+PASS Auto-stand waits for slide clearance and respects manual crouch
+PASS Sliding into prone, then stand
+PASS Prone against a tight corner cannot leave the arena
+PASS Climb highrise steps and cross elevated bridge
+PASS Knife lunge rejects weapon switch mid-melee, then permits swap
+PASS Front strike 100 and melee range limit
+PASS Frag cooked in hand self-detonates once and resets on respawn
+PASS Frag bounces off wall, blast damage falls off
+PASS Thermite sticks to player, follows movement and burns for five seconds
+PASS Thermite sticks to floor
+PASS Thermite sticks to wall
+PASS Recon, airstrike and drone unlocks, impacts and charge consumption
+PASS Cycle weapons without replenishing magazines
+PASS Jumping against a low rooftop parapet stays in bounds
+   151.1 s, 627 shots, 68 eliminations
+PASS Full six-combatant match on Killhouse
+   108.4 s, 687 shots, 55 eliminations
+PASS Full six-combatant match on Highrise Rooftop
+   194.4 s, 1680 shots, 62 eliminations
+PASS Full six-combatant match on Desert Canal Outpost
+PASS Tactical sprint stamina, slide roll and friction, hold C, prone rear limb and recovery
+PASS Wall behind hips prevents prone, tap C reduces spread
+PASS Jump, landing camera dip and scaled fall damage
+PASS MK-62 continuous burst, looping horizontal pattern, prone and attachment control
+PASS Human seats 2 through 12 on every map, no bot fill and no 13th player
+   139.1s, 36–50 {"cover":1033,"flank":275,"heard":537,"grenades":23,"crouch":211,"strafe":12676}
+PASS Full Canal 6v6 with controlled LMG opening, five eliminations, airstrike and bot finish
+   188.2s, 42–50 {"cover":1225,"flank":353,"heard":1861,"grenades":25,"crouch":253,"strafe":17639}
+PASS 6v6 Recruit on Killhouse
+   108.0s, 42–50 {"cover":651,"flank":234,"heard":1056,"grenades":39,"crouch":174,"strafe":8586}
+PASS 6v6 Regular on Highrise Rooftop
+   68.0s, 26–50 {"cover":394,"flank":142,"heard":417,"grenades":6,"crouch":98,"strafe":5889}
+PASS 6v6 Veteran on Desert Canal Outpost
+PASS Identical snapped cover and clear routes from every spawn on all three maps
+31 checks passed
+Tacticals • http://localhost:8090
+PASS local assets [
+  {
+    lmg: 'local',
+    environment: 'local',
+    crate: 'local',
+    barrel: 'local',
+    vehicle: 'local',
+    barrier: 'local',
+    attachments: 'local',
+    sak: 'local',
+    nikto: 'local',
+    soldier: 'local',
+    ar: 'local',
+    smg: 'local',
+    sniper: 'local',
+    velikan: 'local'
+  },
+  'RightHand',
+  '-Z'
+]
+PASS procedural assets {
+  attachments: 'procedural',
+  soldier: 'procedural',
+  nikto: 'procedural',
+  velikan: 'procedural',
+  sak: 'procedural',
+  ar: 'procedural',
+  smg: 'procedural',
+  sniper: 'procedural',
+  lmg: 'procedural',
+  environment: 'procedural',
+  crate: 'procedural',
+  barrel: 'procedural',
+  vehicle: 'procedural',
+  barrier: 'procedural'
+}
+Tacticals • http://localhost:8090
+{ pose: 0.142, decals: 3, attachments: 'local' }
+PASS breathing, tracking, surface values, shoulder and head flinch, connected collapse, pooled effects and expiry
+Tacticals • http://localhost:8240
+[
+  {
+    complete: true,
+    i: 0,
+    actors: 11,
+    visible: 6,
+    batches: 17,
+    triangles: 320114,
+    fps: '0.87',
+    calls: [ 57, 58 ],
+    jets: 2
+  },
+  {
+    complete: true,
+    i: 1,
+    actors: 11,
+    visible: 7,
+    batches: 20,
+    triangles: 289711,
+    fps: '1.11',
+    calls: [ 55, 55 ],
+    jets: 2
+  },
+  {
+    complete: true,
+    i: 2,
+    actors: 11,
+    visible: 6,
+    batches: 11,
+    triangles: 273980,
+    fps: '1.13',
+    calls: [ 41, 70 ],
+    reflectionRange: 251,
+    changedPixels: 48109,
+    jets: 2
+  }
+]
+signal 0 1 offer
+signal 0 1 ice
+signal 1 0 answer
+signal 1 0 ice
+PASS WebRTC loopback delivered Opus silence RTP to the remote track with no listener mic. Audio sink mute/unmute passed.
+PASS peer connections closed, capture and incoming tracks stopped, audio detached
+PASS denied permission and late permission result after leave
+[
+  [ 'Mic live • everyone in this room', 0, 0, undefined, undefined ],
+  [ 'Waiting for mic permission', 0, 0, undefined, undefined ]
+]
+Late response: 30612 ms 14
+PASS Slow soldier download completed, 14 local assets, icons and bot mode
+Loaded standalone HTML
+Standalone loadout persisted through combat, prone, switch, grenade, pause and exit
+PASS Production build at /tacticals/ with fourteen relative assets, capacity field, Canal and Veteran 6v6

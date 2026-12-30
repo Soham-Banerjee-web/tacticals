@@ -1,3 +1,26 @@
+# Tacticals 5.1 verification
+
+[Run log](results/attachments.txt) · [Reaction regression test](reactions-test.js) · [Model checks](asset-test.js)
+
+- All 31 simulation checks passed, including the controlled Canal match with the MK-62, the five-kill airstrike and thermite. The voice loopback passed mute, denied microphone and stream cleanup checks.
+- Headless Chromium loaded all 14 local files, including the 960,468-byte attachment pack. Checks covered the three optic names, both brake styles, NORKO, hand mounting, ADS projection and each weapon's moving reload parts. Forcing corrupt local files with the network disabled still produced a playable procedural roster.
+- The reaction test samples the three surface roughness values on each operator, checks idle breathing and tracking, and compares the head and torso rotations before and after hits. It checks the head bone and world position across the transition to physics. After 100 physics steps the head settled at 0.142 m. A burst of 150 impacts and ejections was capped at 64 mist particles, 64 decals and 100 casings. All expired, along with the body.
+- The delayed-download test loaded the operator after 30 seconds and entered bot mode. The release build also passed the standalone combat test and the nested `/tacticals/` check with Veteran 6v6 on Canal.
+
+## Rendering budget
+
+Headless Chromium used SwiftShader software WebGL with other browser checks running concurrently. Each sample covers 24 frames of 6v6 after two warmup frames, with an 854 × 480 viewport. The batch check compared every visible gun part to the submitted instances. All three maps passed, including the two jets on an airstrike. The Canal reflection changed in 48,109 pixels when the camera turned.
+
+| Map | Draw calls per frame | Software FPS |
+| --- | ---: | ---: |
+| Killhouse | 57–58 | 0.87 |
+| Highrise Rooftop | 55 | 1.11 |
+| Desert Canal Outpost | 41–70 | 1.13 |
+
+No hardware GPU was available. This run does not establish sustained 60 FPS. Use **F3** during a match to measure hardware performance and draw calls. For a 60 FPS target the total frame time needs to stay below 16.7 ms.
+
+---
+
 # Tacticals 5.0 verification
 
 See the [5.0 checks](results/models.txt) and the [previous full suite](results/verify.txt). The suite uses Node 24, headless Chromium 131 and software WebGL 2. Use **npm run verify** to repeat the local tests on an unmodified release. The model tests are regression checks for the supplied defaults. For highly customized replacements, check their clips and sockets separately.
