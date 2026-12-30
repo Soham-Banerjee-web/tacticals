@@ -395,20 +395,25 @@ const names = [
   "Sway mm",
   "Drift mrad",
 ];
+let compareSaved = false;
 function compare() {
   const a = readGun(),
     b = displayKit(),
     ref = stats(
       candidate
         ? a
-        : {
-            ...kit(),
-            mods: [false, false, false, false],
-            optic: 0,
-            w: b.w,
-            sak: b.sak,
-            minimi: b.minimi,
-          },
+        : compareSaved && page === "arm"
+          ? slot
+            ? k.second
+            : k
+          : {
+              ...kit(),
+              mods: [false, false, false, false],
+              optic: 0,
+              w: b.w,
+              sak: b.sak,
+              minimi: b.minimi,
+            },
     ),
     next = stats(b);
   const out = $("stats");
@@ -416,7 +421,11 @@ function compare() {
     "<b>" +
     weaponLabel(b) +
     "</b><br><small>" +
-    (candidate ? "Equipped → Preview" : "Base → Build") +
+    (candidate
+      ? "Build → Preview"
+      : compareSaved && page === "arm"
+        ? weaponLabel(slot ? k.second : k) + " → Build"
+        : "Base → Build") +
     "</small>";
   if (page === "ops") {
     out.innerHTML =
@@ -431,13 +440,31 @@ function compare() {
       "</p><p>Appearance only · equal health and movement</p>";
     return;
   }
+  if (page === "arm") {
+    const row = document.createElement("div");
+    row.className = "compareTo";
+    for (const [idx, title] of ["Base", "Equipped"].entries()) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = title;
+      b.ariaLabel = "Compare with " + title;
+      b.setAttribute("aria-pressed", compareSaved === !!idx);
+      b.onclick = () => {
+        compareSaved = !!idx;
+        compare();
+      };
+      row.append(b);
+    }
+    out.querySelector("small").before(row);
+  }
+  let rows = "";
   next.forEach((v, i) => {
     let delta = v - ref[i],
       better = delta * ([5, 6, 7, 9, 10, 11, 12].includes(i) ? -1 : 1) > 0;
     const fmt = (x) => +x.toFixed(2);
     const col =
       Math.abs(delta) < 0.001 ? "#d2dadd" : better ? "#78e8ad" : "#ff917a";
-    out.innerHTML +=
+    rows +=
       "<div><span>" +
       names[i] +
       '</span><span style="color:' +
@@ -452,6 +479,7 @@ function compare() {
       col +
       '"></em></i>';
   });
+  out.insertAdjacentHTML("beforeend", rows);
 }
 const extra = [
   ["barrel", "Barrel", ["Standard", "Heavy", "Short"]],
@@ -496,6 +524,7 @@ function groups() {
   tabs.replaceChildren();
   slots.replaceChildren();
   $("smith").dataset.view = page;
+  view.category = category;
   $("bench").querySelector("h2").textContent = {
     kits: "Loadout",
     ops: "Operator",
@@ -705,6 +734,7 @@ function groups() {
             txt("notice7", "Five slots filled · remove an attachment");
             return;
           }
+          view.fitAction = { key, slot: i + 1 };
           Object.assign(a, next);
           groups();
         },
@@ -979,8 +1009,10 @@ function playFrame(dt) {
   txt("rig8", parts.join("  ·  "));
   txt("time8", "Redeploy  " + Math.ceil(Math.max(0, sim.players[id].respawn)));
   for (const e of state.events)
-    if (["shot", "hit", "death", "boom"].includes(e.type))
+    if (["shot", "hit", "death", "boom"].includes(e.type)) {
       view.event(e, state, enemy);
+      if (e.type === "shot" || e.type === "boom") combatAudio(e, state, enemy);
+    }
   view.play(state, enemy, state.t, dt);
   $("cross").classList.toggle("aim", actor.ads > 0.6);
 }
@@ -2258,7 +2290,7 @@ function feedback(e) {
     void b.offsetWidth;
     b.style.animation = "award 2.2s both";
     sound(e.type);
-  } else combatAudio(e, sim, id);
+  } else if (!replay.clip) combatAudio(e, sim, id);
 }
 function compass(p, m) {
   const ctx = $("heading").getContext("2d"),

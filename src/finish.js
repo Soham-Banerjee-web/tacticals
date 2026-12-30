@@ -66,7 +66,7 @@ export function hardware(mat) {
     return;
   mat.userData.fieldSteel = true;
   mat.map.anisotropy = 8;
-  mat.customProgramCacheKey = () => "field-steel-1";
+  mat.customProgramCacheKey = () => "field-steel-2";
   mat.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader
       .replace(
@@ -77,15 +77,27 @@ export function hardware(mat) {
       float dark = 1.-smoothstep(.01,.14,dot(diffuseColor.rgb,vec3(.24,.67,.09)));
       float hair = fract(sin(dot(floor(vMapUv*vec2(770.,2300.)), vec2(82.,53.)))*3237.);
       float tooth = (hair-.5)*(1.-smoothstep(.0002,.002,length(fwidth(vMapUv))));
-      roughnessFactor=clamp(.41+dark*.17+tooth*.12-wear*.23,.25,.78);
-      diffuseColor.rgb += vec3(.055,.060,.064)*wear;
+      // Differentiate the warm sealed wood and polymer from cold blued
+      // steel using the original albedo. Preserve the authored stampings.
+      vec3 albedo=diffuseColor.rgb;
+      float timber=smoothstep(.018,.075,albedo.r-albedo.b)*smoothstep(.004,.05,albedo.g-albedo.b);
+      float polymer=dark*smoothstep(.003,.028,.043-max(albedo.r,max(albedo.g,albedo.b)));
+      float steel=(1.-timber)*(1.-.81*polymer);
+      roughnessFactor=clamp(.38+.23*polymer+.21*timber+tooth*.14-wear*.21*steel,.25,.85);
+      diffuseColor.rgb += mix(vec3(.027,.020,.012),vec3(.066,.069,.072),steel)*wear;
     `,
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>
+        vec2 slope=vec2(dFdx(tooth),dFdy(tooth));
+        normal=normalize(normal+vec3(slope*(.026+.039*steel),0.));`,
       )
       .replace(
         "#include <metalnessmap_fragment>",
         `
       #include <metalnessmap_fragment>
-      metalnessFactor=clamp(.52-dark*.29+wear*.43,0.,.85);
+      metalnessFactor=clamp((.66-dark*.16+wear*.35)*steel,0.,.85);
     `,
       );
   };

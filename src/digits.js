@@ -1,140 +1,169 @@
+import * as T from "three";
+import { KitBatch } from "./models.js";
 import {
-  Euler,
-  Quaternion,
-  Bone,
-  Matrix4,
-  Vector3,
-  Skeleton,
-  MathUtils,
-} from "three";
+  articulatedGlove,
+  assignHandWeights,
+  articulate,
+  wristOffset,
+  handBasis,
+} from "./gauntlet.js";
 
-// The packed operator atlases have one rigid hand weight, unlike common
-// Mixamo armatures. Add five small flexion groups per glove. This is a
-// soft deformation of the supplied mitt, not a replacement mesh.
+// Source packs contain a one-bone mitten on each wrist. Keep the authored
+// body, sleeves and clips. Replace only the glove faces and join the new
+// hand data into the same indexed skin. No separate hand draws or mixers.
 export function rigGloves(mesh, operator) {
   const old = mesh.skeleton,
     geo = mesh.geometry;
   const { position, skinIndex, skinWeight } = geo.attributes;
-  if (!old || !skinIndex || !skinWeight || geo.userData.gloves) return;
+  if (!old || !skinIndex || !skinWeight || !geo.index || geo.userData.gloves)
+    return;
   const joints = old.bones.slice(),
-    inv = old.boneInverses.map((x) => x.clone());
-  if (joints.length + 10 > 255) return;
-  for (const side of ["Left", "Right"]) {
-    const hand = old.bones.findIndex((b) => b.name === side + "Hand");
-    if (hand < 0 || old.bones[hand].children.some((c) => c.isBone)) continue;
-    const sign = side === "Left" ? -1 : 1;
-    const pts = [];
-    for (let i = 0; i < position.count; i++) {
-      if (skinIndex.getX(i) !== hand || skinWeight.getX(i) < 0.96) continue;
-      const point = new Vector3()
-        .fromBufferAttribute(position, i)
-        .applyMatrix4(mesh.bindMatrix)
-        .applyMatrix4(old.boneInverses[hand]);
-      // Leave cuffs and palm untouched. Coordinates are in wrist rest space.
-      if (point.y < -0.018) pts.push({ i, point });
-    }
-    if (pts.length < 16) continue;
-    const distal = pts.filter(({ point }) => point.y < -0.072);
-    if (distal.length < 4) continue;
-    const center = distal
-      .reduce((v, p) => v.add(p.point), new Vector3())
-      .divideScalar(distal.length);
-    const handSlice = pts.filter(({ point }) => point.y > -0.104);
-    if (handSlice.length < 2) continue;
-    const inner = Math.max(...handSlice.map(({ point }) => -sign * point.x));
-    const outer = Math.min(...handSlice.map(({ point }) => -sign * point.x));
-    const tendon = inner - Math.min(0.032, (inner - outer) * 0.29);
-    const groups = Array.from({ length: 5 }, () => []);
-    // The legacy atlas used a relaxed, open palm. Pre-bend its distal
-    // rows in socket space so the tips curl back around each contact
-    // surface, leaving the cuff and original joint transforms untouched.
-    const dominant = side === "Right";
-    const tension =
-      operator === "soldier" ? 0.78 : operator === "nikto" ? 0.49 : 0.58;
-    const neutral = new Quaternion().setFromEuler(
-      dominant ? new Euler(1.34, -0.21, -0.15) : new Euler(1.37, 0.24, 0.44),
-    );
-    const reverse = neutral.clone().invert();
-    const wrist = dominant
-      ? new Vector3(0.033, 0.014, 0.075)
-      : new Vector3(-0.03, 0.017, 0.072);
-    const toVertex = mesh.bindMatrix
-      .clone()
-      .invert()
-      .multiply(inv[hand].clone().invert());
-    for (const { i, point: q } of pts) {
-      const thumb = -sign * q.x > tendon && q.y > -0.104;
-      const finger = thumb
-        ? 4
-        : MathUtils.clamp(Math.floor(2 + (q.z - center.z) / 0.022), 0, 3);
-      const w = thumb
-        ? MathUtils.smoothstep(-sign * q.x, tendon, inner)
-        : MathUtils.smoothstep(-q.y, 0.049, 0.118);
-      if (w > 0.001) groups[finger].push({ i, w });
-      const contact = q.clone().applyQuaternion(neutral).add(wrist);
-      const t = MathUtils.smoothstep(-q.y, 0.056, 0.157);
-      if (dominant) {
-        const loop = MathUtils.smoothstep(-q.y, 0.098, 0.165);
-        // Preserve a longer reach for the index finger on the trigger.
-        const index = MathUtils.smoothstep(contact.y, 0.009, 0.028);
-        contact.x -= 0.035 * t * (1 - 0.44 * index);
-        contact.z += (0.016 * t + 0.045 * loop) * (1 - 0.48 * index);
-        contact.y -= 0.009 * w;
-      } else {
-        const turn = MathUtils.smoothstep(-q.y, 0.104, 0.151);
-        const top = MathUtils.smoothstep(contact.y, 0.01, 0.06);
-        const pad = MathUtils.smoothstep(-q.y, 0.018, 0.084);
-        contact.x -= 0.017 * pad + 0.013 * turn;
-        contact.y +=
-          (0.023 * turn - 0.011 * pad) * (1 - top) - 0.053 * top * pad;
-        contact.z += 0.018 * t;
-      }
-      const neutralPoint = q.clone().applyQuaternion(neutral).add(wrist);
-      contact.lerp(neutralPoint, 1 - tension);
-      contact.sub(wrist).applyQuaternion(reverse).applyMatrix4(toVertex);
-      position.setXYZ(i, contact.x, contact.y, contact.z);
-    }
-    const base = inv[hand].clone().invert();
-    for (let j = 0; j < groups.length; j++) {
-      const b = new Bone();
-      b.name = side + (j === 4 ? "Thumb" : "Digit" + (j + 1));
-      b.position.set(
-        j === 4 ? -sign * tendon : center.x,
-        j === 4 ? -0.043 : -0.065,
-        center.z + (j === 4 ? 0 : (j - 1.5) * 0.022),
-      );
-      old.bones[hand].add(b);
-      b.updateMatrix();
-      const n = joints.length;
-      joints.push(b);
-      inv.push(new Matrix4().multiplyMatrices(base, b.matrix).invert());
-      for (const { i, w } of groups[j]) {
-        skinIndex.setXYZW(i, hand, n, 0, 0);
-        skinWeight.setXYZW(i, 1 - w, w, 0, 0);
-      }
-    }
+    inv = old.boneInverses.map((m) => m.clone());
+  const sides = [-1, 1].map((side) => {
+    const label = side < 0 ? "Left" : "Right";
+    const hand = joints.findIndex((b) => b.name === label + "Hand");
+    return { side, hand, label };
+  });
+  if (
+    joints.length + 36 > 255 ||
+    sides.some(
+      ({ hand }) => hand < 0 || joints[hand].children.some((b) => b.isBone),
+    )
+  )
+    return;
+  let count = position.count;
+  const index = [],
+    source = geo.index.array;
+  const isHand = (i) =>
+    skinIndex.getX(i) === sides[0].hand || skinIndex.getX(i) === sides[1].hand;
+  for (let i = 0; i < source.length; i += 3) {
+    const a = source[i],
+      b = source[i + 1],
+      c = source[i + 2];
+    if (!isHand(a) && !isHand(b) && !isHand(c)) index.push(a, b, c);
   }
-  if (joints.length === old.bones.length) return;
-  position.needsUpdate = true;
+  const inserts = [];
+  for (const { side, hand, label } of sides) {
+    const b = new KitBatch(),
+      origin = new T.Vector3();
+    const variant = ["soldier", "nikto", "velikan"].indexOf(operator);
+    const { bones, owners, sleeve } = articulatedGlove(
+      b,
+      origin,
+      side,
+      variant,
+      false,
+    );
+    const frame = new T.Bone();
+    frame.name = label + "Contact";
+    frame.quaternion.copy(handBasis(side)).invert();
+    frame.position
+      .copy(wristOffset(side))
+      .negate()
+      .applyQuaternion(frame.quaternion);
+    frame.add(bones[0], bones[sleeve]);
+    joints[hand].add(frame);
+    frame.updateMatrix();
+    const bind = inv[hand].clone().invert().multiply(frame.matrix);
+    const mat = mesh.bindMatrix.clone().invert().multiply(bind);
+    const remap = [];
+    for (const bone of bones) {
+      let local = bind.clone();
+      for (let node = bone; node !== frame; node = node.parent) {
+        // Bind locals have no rotation or scale below the wrist frame.
+        const m = new T.Matrix4().makeTranslation(
+          node.position.x,
+          node.position.y,
+          node.position.z,
+        );
+        local.multiply(m);
+      }
+      remap.push(joints.length);
+      joints.push(bone);
+      inv.push(local.invert());
+    }
+    // Weld the indexed insert, preserving separate normals and influences.
+    b.a.forEach((part, n) => {
+      part.applyMatrix4(mat);
+      const a = part.attributes;
+      const key = new Map();
+      for (let i = 0; i < a.position.count; i++) {
+        const v = [
+          a.position.getX(i),
+          a.position.getY(i),
+          a.position.getZ(i),
+          a.normal.getX(i),
+          a.normal.getY(i),
+          a.normal.getZ(i),
+        ].join("/");
+        let id = key.get(v);
+        if (id === undefined) {
+          id = count++;
+          key.set(v, id);
+          inserts.push({ id, n, i, a, remap, owners });
+        }
+        index.push(id);
+      }
+      part.dispose();
+    });
+  }
+  const data = {};
+  for (const [key, source] of Object.entries(geo.attributes)) {
+    const array = new source.array.constructor(count * source.itemSize);
+    array.set(source.array);
+    const attr = new T.BufferAttribute(
+      array,
+      source.itemSize,
+      source.normalized,
+    );
+    data[key] = attr;
+    geo.setAttribute(key, attr);
+  }
+  const colors = new Uint8Array(count * 4);
+  const jointIds = new Uint16Array(4),
+    blend = new Float32Array(4);
+  for (const { id, n, i, a, remap, owners } of inserts) {
+    for (const k of ["position", "normal", "uv"]) data[k].copyAt(id, a[k], i);
+    jointIds.fill(0);
+    blend.fill(0);
+    assignHandWeights(owners, n, i, jointIds, blend, 0, remap);
+    data.skinIndex.setXYZW(id, ...jointIds);
+    // Packed atlases use normalized byte weights. The attribute setter
+    // encodes the floating point influence into the correct storage type.
+    data.skinWeight.setXYZW(id, ...blend);
+    for (let d = 0; d < 3; d++)
+      colors[id * 4 + d] = Math.round(255 * a.color.getComponent(i, d));
+    colors[id * 4 + 3] = 255;
+  }
+  geo.setAttribute("thread", new T.Uint8BufferAttribute(colors, 4, true));
+  geo.setIndex(index);
   geo.userData.gloves = true;
-  skinIndex.needsUpdate = skinWeight.needsUpdate = true;
-  mesh.bind(new Skeleton(joints, inv), mesh.bindMatrix);
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  mesh.bind(new T.Skeleton(joints, inv), mesh.bindMatrix);
   old.dispose();
 }
-export function flexGlove(arm, gun, kick) {
+
+// Undo the wrist's rest orientation in the same frame as the IK solver.
+// Keep the glove centred on the selected contact as the wrist rolls.
+export function flexGlove(arm, gun, weapon, wrist, kick, adjust = 0) {
   const side = arm.hand.name === "RightHand" ? 1 : -1;
-  const fingers = (arm.digits ??= arm.hand.children.filter((n) =>
-    /^(Left|Right)(Digit\d|Thumb)$/.test(n.name),
+  const frame = (arm.contact ??= arm.hand.children.find((n) =>
+    n.name.endsWith("Contact"),
   ));
-  if (fingers.length !== 5) return;
-  const grip = gun.grips;
-  const release = side === 1 ? 0 : gun.reloadPose?.open || 0;
-  for (let j = 0; j < 5; j++) {
-    const pull = side === 1 && j === 0 ? kick * 0.2 : 0;
-    const curl =
-      side === 1
-        ? 0.045 + grip.rake * 0.23
-        : (grip.afg ? 0.114 : 0.045) - release * 0.24;
-    fingers[j].rotation.z = side * (j === 4 ? curl * 0.64 : -curl - pull);
-  }
+  if (!frame) return;
+  // The actors have different rest heights and the breathing layer
+  // scales the chest. Cancel their inherited nonuniform scale here, so
+  // the cuff stays on the wrist and the palm tracks its contact in metres.
+  frame.matrixAutoUpdate = false;
+  const offset = wrist.clone().sub(wristOffset(side));
+  const shift = (arm.contactShift ??= new T.Matrix4());
+  frame.matrix
+    .copy(arm.hand.matrixWorld)
+    .invert()
+    .multiply(weapon)
+    .multiply(shift.makeTranslation(offset.x, offset.y, offset.z));
+  frame.matrixWorldNeedsUpdate = true;
+  articulate(frame.children[0], side, gun.grips, gun.reloadPose, kick, adjust);
+  frame.updateWorldMatrix(false, true);
 }

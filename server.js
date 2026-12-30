@@ -53,6 +53,7 @@ relay.on("connection", (ws, req) => {
 });
 app.get("/", (req, res) => res.redirect("/Tacticals.html?local=1"));
 app.use("/assets", express.static("docs/assets"));
+app.use("/surfaces", express.static("docs/surfaces"));
 app.use(express.static("dist"));
 server.listen(Number(process.env.PORT || 8090), () =>
   console.log("Tacticals • http://localhost:" + (process.env.PORT || 8090)),

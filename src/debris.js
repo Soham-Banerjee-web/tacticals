@@ -1,6 +1,6 @@
 import * as T from "three";
 import { V, tex } from "./models.js";
-import { cast, ground, floor } from "./sim.js";
+import { cast, ground, floor, dir } from "./sim.js";
 const R = Math.random;
 export function scatter(scene, map, rand) {
   const style = [0x827969, 0x837c77, 0xb69c79, 0x645e4d, 0x585453][map.id];
@@ -100,7 +100,7 @@ function bucket(scene, name, geo, material, max, colored = false) {
               v: V(),
               color: new T.Color(),
             };
-      a.life = life;
+      a.life = a.start = life;
       a.o.position.copy(pos);
       a.o.quaternion.identity();
       a.o.scale.setScalar(1);
@@ -180,17 +180,32 @@ export class Traces {
       c.fillStyle = g;
       c.fillRect(0, 0, 64, 64);
     });
-    this.smoke = bucket(
-      scene,
-      "Smoke",
-      new T.PlaneGeometry(1, 1),
-      new T.MeshBasicMaterial({
-        map: smoke,
-        transparent: true,
-        depthWrite: false,
-      }),
-      72,
-    );
+    // Time-varying opacity, independent of screen size. One shared draw for
+    // dust clouds, muzzle gas and mist, with a separate fade per sprite.
+    const plume = new T.PlaneGeometry(1, 1);
+    this.opacity = new T.InstancedBufferAttribute(new Float32Array(72), 1);
+    this.opacity.setUsage(T.DynamicDrawUsage);
+    plume.setAttribute("opacityScale", this.opacity);
+    const smokeMaterial = new T.MeshBasicMaterial({
+      map: smoke,
+      transparent: true,
+      depthWrite: false,
+    });
+    smokeMaterial.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        "attribute float opacityScale; varying float density;\n" +
+        shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\n density = opacityScale;",
+        );
+      shader.fragmentShader =
+        "varying float density;\n" +
+        shader.fragmentShader.replace(
+          "#include <map_fragment>",
+          "#include <map_fragment>\n diffuseColor.a *= density;",
+        );
+    };
+    this.smoke = bucket(scene, "Smoke", plume, smokeMaterial, 72, true);
     this.mist = bucket(
       scene,
       "ImpactMist",
@@ -271,7 +286,25 @@ export class Traces {
       a.o.rotateZ(R() * Math.PI * 2);
       a.size = 0.102 + R() * 0.05;
     }
-    if (!spark && mat !== "glass") this.puff(pos, mat === "water" ? 0.6 : 0.4);
+    const skim = this.velocity.setScalar(0);
+    if (e.o) {
+      skim.subVectors(e.pos, e.o).normalize();
+      skim.addScaledVector(n, -skim.dot(n));
+    }
+    if (!spark && mat !== "glass") {
+      // The dust front moves out from the wall, then loses speed to drag.
+      for (let j = 0; j < 3; j++) {
+        const a = this.smoke.take(pos, 0.36 + R() * 0.3);
+        a.color.setHex(color);
+        a.size = (mat === "water" ? 0.67 : 0.44) * (0.72 + R() * 0.65);
+        a.density = mat === "water" ? 0.73 : 0.92;
+        a.v
+          .set(R() - 0.5, R() - 0.2, R() - 0.5)
+          .addScaledVector(skim, 0.39)
+          .addScaledVector(n, 0.28 + 1.1 * R());
+        a.o.position.addScaledVector(n, 0.05);
+      }
+    }
     for (let i = 0; i < count; i++) {
       const a = this.fragments.take(pos, (spark ? 0.1 : 0.18) + R() * 0.21);
       a.o.position.addScaledVector(n, 0.044);
@@ -283,18 +316,47 @@ export class Traces {
       a.size = length * (0.45 + R() * 0.75);
       a.width = (spark ? 0.095 : mat === "wood" ? 0.21 : 0.62) / ratio;
       a.v.set(R() - 0.5, R() - 0.3, R() - 0.5).multiplyScalar(spark ? 10 : 4);
+      // Glancing strikes continue along the face, including on metal.
+      a.v.addScaledVector(skim, spark ? 6.3 : 2.2);
       a.v.addScaledVector(n, 1 + R() * 2 - a.v.dot(n));
+    }
+  }
+  muzzle(pos, p) {
+    const muted = p.k.mods[0] && p.k.brake === 2;
+    const size = [0.19, 0.14, 0.31, p.k.minimi ? 0.21 : 0.24][p.k.w];
+    const d = dir(p);
+    for (let j = 0; j < (muted ? 1 : 3); j++) {
+      const a = this.smoke.take(pos, muted ? 0.32 : 0.4 + R() * 0.18);
+      a.size = size * (muted ? 0.58 : 0.85 + R() * 0.53);
+      a.color.setHex(j ? 0xd4dde5 : 0xffebca);
+      a.density = muted ? 0.26 : 0.52;
+      a.v
+        .set(R() * 0.54 - 0.27, 0.11 + R() * 0.26, R() * 0.4 - 0.2)
+        .addScaledVector(d, muted ? 0.55 : 0.6 + 0.84 * j);
     }
   }
   eject(p, origin) {
     const a = this.brass.take(origin, 2 + R()),
       x = Math.cos(p.yaw),
-      z = Math.sin(p.yaw);
-    a.o.position.x += x * 0.19;
-    a.o.position.z += z * 0.19;
-    a.o.position.y -= 0.1;
-    a.v.set(1.8 * x + R() * 0.2, 1.2 + R(), 1.8 * z + R() * 0.2);
-    a.spin = 15 + R() * 15;
+      z = Math.sin(p.yaw),
+      d = dir(p);
+    const offset = 0.15 - 0.095 * p.ads;
+    // The ejection port is forward of the eye and offset along the local
+    // right axis. Transfer some of the carrier's movement to the case.
+    a.o.position.addScaledVector(d, 0.32);
+    a.o.position.x += x * offset;
+    a.o.position.z += z * offset;
+    a.o.position.y -= 0.078;
+    const side = 1.36 + R() * 0.94;
+    a.v.set(
+      side * x + (p.mx || 0) * 0.37,
+      1.1 + R(),
+      side * z + (p.mz || 0) * 0.37,
+    );
+    a.v.addScaledVector(d, R() * 0.7 - 0.42);
+    a.spin = 17 + R() * 18;
+    a.length = [1.18, 0.64, 1.68, p.k.minimi ? 1.35 : 1.53][p.k.w];
+    a.width = [1, 0.78, 1.15, p.k.minimi ? 0.86 : 1.06][p.k.w];
   }
   hit(pos, d) {
     for (let i = 0; i < 4; i++) {
@@ -344,6 +406,8 @@ export class Traces {
     for (let j = 0; j < 3; j++) {
       const a = this.smoke.take(pos, 0.48);
       a.size = size;
+      a.density = 0.72;
+      a.color.setHex(0xe7dfd7);
       a.v.set(R() * 0.55 - 0.27, 0.27 + R() * 0.4, R() * 0.45 - 0.22);
     }
   }
@@ -367,11 +431,17 @@ export class Traces {
         o.rotation.y += dt * 7;
       }
     });
-    this.smoke.tick(dt, ({ o, size, v, life }) => {
+    let index = 0;
+    this.smoke.tick(dt, ({ o, size, v, life, start, density }) => {
       o.position.addScaledVector(v, dt);
+      v.multiplyScalar(Math.exp(-dt * 4));
+      v.y += dt * 0.85;
       o.quaternion.copy(camera.quaternion);
-      o.scale.setScalar(size * Math.sin((3.14 * life) / 0.53));
+      const t = 1 - life / start;
+      o.scale.setScalar(size * (0.42 + Math.sqrt(t)));
+      this.opacity.setX(index++, density * (1 - t) * (1 - t));
     });
+    if (index) this.opacity.needsUpdate = true;
     this.decals.tick(dt, (a) =>
       a.o.scale.setScalar(a.size * Math.min(1, a.life * 2)),
     );
@@ -380,8 +450,8 @@ export class Traces {
       o.quaternion.copy(camera.quaternion);
       o.scale.setScalar(0.36 * Math.sin((Math.PI * life) / 0.23));
     });
-    this.brass.tick(dt, ({ o, v, spin, life }) => {
-      o.scale.setScalar(Math.min(1, life * 3));
+    this.brass.tick(dt, ({ o, v, spin, life, length, width }) => {
+      o.scale.set(width, length, width).multiplyScalar(Math.min(1, life * 3));
       if (!v.lengthSq()) return;
       const prev = o.position.y;
       o.position.addScaledVector(v, dt);

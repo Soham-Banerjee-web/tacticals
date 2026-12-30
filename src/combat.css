@@ -354,15 +354,68 @@
   top: 50%;
   width: 39vmin;
   aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  opacity: 0;
+}
+#direction i {
+  position: absolute;
+  inset: 0;
   border-radius: 50%;
   background: radial-gradient(
     closest-side,
-    transparent 87%,
-    #f32b19 97%,
+    transparent 85%,
+    #ff2d1a 95%,
+    #ffb098 97%,
     transparent
   );
-  mask: conic-gradient(black, transparent 36deg 324deg, black);
-  opacity: 0;
+  mask: conic-gradient(black, transparent 35deg 325deg, black);
+}
+#direction i::after {
+  content: "";
+  position: absolute;
+  left: 46%;
+  top: 4%;
+  width: 8%;
+  height: 4%;
+  background: #ff4730;
+  clip-path: polygon(0 50%, 50% 0, 100% 50%, 50% 100%);
+}
+#hud #replay::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--y);
+  transform-origin: left;
+  transform: scaleX(var(--tape, 0));
+}
+#hud #replay::before {
+  content: attr(data-phase);
+  position: absolute;
+  bottom: 7%;
+  left: 3%;
+  font: clamp(12px, 2.1vh, 19px) UI;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--y);
+  text-shadow: 0 1px 3px #000;
+}
+#hud #replay.contact {
+  background:
+    linear-gradient(45deg, transparent 41%, white 42% 52%, transparent 53%)
+      calc(50% + 9px) calc(50% - 9px) / 7px 7px no-repeat,
+    linear-gradient(135deg, transparent 41%, white 42% 52%, transparent 53%)
+      calc(50% - 9px) calc(50% - 9px) / 7px 7px no-repeat,
+    linear-gradient(45deg, transparent 41%, white 42% 52%, transparent 53%)
+      calc(50% - 9px) calc(50% + 9px) / 7px 7px no-repeat,
+    linear-gradient(135deg, transparent 41%, white 42% 52%, transparent 53%)
+      calc(50% + 9px) calc(50% + 9px) / 7px 7px no-repeat;
+}
+@media (max-width: 660px) {
+  #hud #replay::before {
+    bottom: 1.5%;
+  }
 }
 #hud #medal {
   position: absolute;

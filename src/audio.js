@@ -5,14 +5,42 @@ let inside = false,
   nextBed = 0,
   master,
   send,
-  impulse;
+  impulse,
+  bounce,
+  spaceKey = "";
+// Distance to two dominant reflecting surfaces, in seconds. Distinguish the
+// tight street canyons from the much broader tree line and lake shore.
+const reflections = [
+  [0.056, 0.083, 0.16],
+  [0.125, 0.208, 0.085],
+  [0.142, 0.236, 0.072],
+  [0.126, 0.191, 0.052],
+  [0.054, 0.092, 0.17],
+  [0.142, 0.239, 0.12],
+  [0.168, 0.277, 0.084],
+  [0.039, 0.072, 0.21],
+  [0.071, 0.11, 0.15],
+];
+function setSpace(map, room) {
+  const key = map + (room ? 100 : 0);
+  if (key === spaceKey) return;
+  spaceKey = key;
+  inside = room;
+  const shape = room
+    ? [0.012, 0.021, 0.19]
+    : reflections[map] || reflections[4];
+  const t = ctx.currentTime;
+  send.gain.setTargetAtTime(room ? 0.29 : 0.038, t, 0.052);
+  bounce.taps.forEach(({ time, gain, filter }, i) => {
+    time.setTargetAtTime(shape[i], t, 0.018);
+    gain.setTargetAtTime(shape[2] * (i ? 0.62 : 1), t, 0.025);
+    filter.setTargetAtTime(room ? 3700 : map === 3 ? 920 : 2100, t, 0.018);
+  });
+}
 export function acoustics(m, p) {
   const indoor = indoors(m, p);
   if (!ctx || muted || ctx.state !== "running") return;
-  if (indoor !== inside) {
-    inside = indoor;
-    send.gain.setTargetAtTime(inside ? 0.3 : 0.025, ctx.currentTime, 0.052);
-  }
+  setSpace(m.id, indoor);
   // Only schedule while playing. No persistent sound source survives a match.
   if (ctx.currentTime >= nextBed) {
     nextBed = ctx.currentTime + 0.74;
@@ -51,6 +79,30 @@ function mix() {
   }
   impulse.buffer = ir;
   send.connect(impulse).connect(master);
+  // Shared, bounded stereo taps. The tail stays in the environment while
+  // the direct sound retains the shooter's azimuth and occlusion filtering.
+  bounce = ctx.createGain();
+  bounce.taps = [-0.62, 0.62].map((pan) => {
+    const delay = ctx.createDelay(0.38),
+      level = ctx.createGain(),
+      filter = ctx.createBiquadFilter(),
+      side = ctx.createStereoPanner?.() || ctx.createGain();
+    if (side.pan) side.pan.value = pan;
+    level.gain.value = 0;
+    delay.delayTime.value = pan < 0 ? 0.054 : 0.092;
+    filter.type = "lowpass";
+    bounce
+      .connect(delay)
+      .connect(filter)
+      .connect(level)
+      .connect(side)
+      .connect(master);
+    return {
+      time: delay.delayTime,
+      gain: level.gain,
+      filter: filter.frequency,
+    };
+  });
 }
 function closest(o, p, ear) {
   const x = p.x - o.x,
@@ -81,12 +133,22 @@ export function combatAudio(e, sim, id) {
     return;
   const d = dist(at, ear);
   if (footsteps && !self && d > 24) return;
+  const suppress = e.type === "shot" && p.k.mods[0] && p.k.brake === 2;
   if (e.type === "shot") {
+    setSpace(sim.m.id, indoors(sim.m, listener));
     if (!self) {
       const near = closest(e.o, e.pos, ear),
         miss = dist(near, ear);
       if (miss < 1.9 && near.t > 0.01 && near.t < 0.995)
-        sound("zip", 0.8 * (1 - miss / 1.9), pan(near));
+        sound(
+          "zip",
+          (suppress ? 0.25 : 0.8) * (1 - miss / 1.9),
+          pan(near),
+          0,
+          null,
+          20000,
+          dist(near, e.o) / 850,
+        );
     }
     if (e.wall && dist(e.pos, ear) < 21) {
       sound(
@@ -95,10 +157,11 @@ export function combatAudio(e, sim, id) {
         pan(e.pos),
         0,
         e.material,
+        17500,
+        dist(e.pos, e.o) / 850 + dist(e.pos, ear) / 343,
       );
     }
   }
-  const suppress = e.type === "shot" && p.k.mods[0] && p.k.brake === 2;
   const occluded = !self && !clear(sim.m, ear, at);
   const range = self && e.type !== "boom" && e.type !== "ignite" ? 0 : d;
   const level =
@@ -118,8 +181,9 @@ export function combatAudio(e, sim, id) {
     level,
     range ? pan(at) * 0.94 : 0,
     weapon,
-    footsteps ? footMaterial(sim.m, p) : null,
+    footsteps ? footMaterial(sim.m, p) : suppress ? "suppressed" : null,
     cutoff,
+    range / 343,
   );
 }
 let ctx,
@@ -152,11 +216,14 @@ export function sound(
   gun = 0,
   material = null,
   cutoff = 20000,
+  arrival = 0,
 ) {
   if (!ctx || muted) return;
   let output = ctx.createGain();
   output.connect(master);
   output.connect(send);
+  if ((key === "shot" && material !== "suppressed") || key === "boom")
+    output.connect(bounce);
   if (cutoff < 16500) {
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
@@ -171,7 +238,7 @@ export function sound(
     output = channel;
   }
   function voice(f, to, len, amp, delay = 0, n = false) {
-    let t = ctx.currentTime + delay,
+    let t = ctx.currentTime + arrival + delay,
       g = ctx.createGain(),
       s = n ? ctx.createBufferSource() : ctx.createOscillator(),
       a = n ? ctx.createBiquadFilter() : s;
@@ -231,7 +298,14 @@ export function sound(
       voice(1690, 480, 0.115, 0.035, 0.011);
       break;
     case "strike":
-      if (material === "metal" || material === "glass") {
+      if (material === "water") {
+        voice(820, 168, 0.145, 0.34, 0, true);
+        voice(4400, 1800, 0.41, 0.23, 0.047, true);
+        voice(265, 510, 0.089, 0.049, 0.078);
+      } else if (material === "snow" || material === "grass") {
+        voice(310, 105, 0.105, 0.33, 0, true);
+        voice(material === "snow" ? 5200 : 1900, 760, 0.18, 0.21, 0.009, true);
+      } else if (material === "metal" || material === "glass") {
         voice(4230, 950, 0.1, 0.38, 0, true);
         voice(
           material === "metal" ? 1940 : 4820,
@@ -273,24 +347,32 @@ export function sound(
         voice(251 * shift, 192, 0.12, 0.045 * stomp, 0.02);
       break;
     }
-    case "shot":
-      {
-        if (inside)
-          for (let i = 1; i <= 5; i++)
-            voice(1550 / i, 190, 0.16, 0.15 / i, 0.027 * i, true);
-        const rate =
-          ([1, 1.31, 0.69, 0.84, 1.12, 1.17][gun] || 1) *
-          (0.974 + Math.random() * 0.052);
-        if (gun === 3 || gun === 4) voice(3720, 1630, 0.068, 0.19, 0.031, true);
-        if (gun === 5) voice(630, 130, 0.094, 0.12, 0.012, true);
-        if (gun === 2) voice(2800, 170, 0.29, 0.55, 0.26, true);
-        voice(165 * rate, 35, 0.18 / rate, 0.27);
-        voice(3800 * rate, 135, 0.22 / rate, 0.59, 0, true);
-        voice(415 * rate, 72, 0.35 / rate, 0.43, 0.018, true);
-        voice(3100, 500, 0.07, 0.17, 0.049, true);
-        voice(920 * rate, 226, 0.39 / rate, 0.093, 0.119, true);
+    case "shot": {
+      // Use a cached source for each transient. Distant automatic fire then
+      // costs one source per shot, regardless of how many layers it contains.
+      const profile = reports[gun] || reports[0];
+      const suppressed = material === "suppressed";
+      const pop = ctx.createBufferSource();
+      const g = ctx.createGain();
+      pop.buffer = reportBuffer(profile, suppressed);
+      pop.playbackRate.value = 0.968 + Math.random() * 0.064;
+      g.gain.value = v;
+      pop.connect(g).connect(output);
+      pop.start(ctx.currentTime + arrival);
+      if (v > 0.4) {
+        // Receiver and feed action in the near field only.
+        const [bolt, cycle] = profile;
+        voice(bolt, bolt * 0.33, 0.049, 0.17, cycle, true);
+        if (gun === 3 || gun === 4) {
+          voice(2940, 1690, 0.068, 0.12, cycle * 0.63, true);
+          voice(1320, 1280, 0.053, 0.022, cycle * 0.72);
+        } else if (gun === 2) {
+          voice(2400, 910, 0.14, 0.22, cycle + 0.16, true);
+          voice(3100, 360, 0.092, 0.29, cycle + 0.36, true);
+        }
       }
       break;
+    }
     case "boom":
       voice(90, 26, 0.79, 0.58);
       voice(1400, 63, 0.98, 1.1, 0, true);
@@ -332,4 +414,46 @@ export function sound(
     default:
       voice(830, 440, 0.08, 0.064);
   }
+}
+
+// Original layered impulse synthesis. Each row controls the action, bass pitch,
+// blast duration, crack bandwidth, receiver resonance and overall gain.
+const reports = [
+  [3220, 0.049, 143, 0.34, 0.65, 498, 1.03], // AK
+  [4550, 0.028, 205, 0.19, 0.88, 920, 0.76], // Vector
+  [2040, 0.237, 99, 0.61, 0.68, 284, 1.35], // Locus
+  [2420, 0.073, 121, 0.39, 0.51, 345, 1.12], // MK-62
+  [3610, 0.051, 167, 0.305, 0.76, 581, 0.95], // M249
+  [4080, 0.046, 181, 0.28, 0.79, 664, 0.9], // SAK
+];
+const reportsByProfile = new Map();
+function reportBuffer(profile, suppressed) {
+  const key = 2 * reports.indexOf(profile) + Number(suppressed);
+  if (reportsByProfile.has(key)) return reportsByProfile.get(key);
+  const [, , bass, tail, crack, ring, level] = profile,
+    rate = ctx.sampleRate,
+    duration = suppressed ? tail * 0.55 : tail,
+    buf = ctx.createBuffer(1, Math.ceil(rate * duration), rate),
+    pcm = buf.getChannelData(0);
+  let low = 0,
+    mid = 0,
+    phase = 0;
+  const filter = 1 - Math.exp((-2 * Math.PI * ring) / rate);
+  for (let i = 0; i < pcm.length; i++) {
+    const t = i / rate,
+      u = t / duration;
+    const white = Math.random() * 2 - 1;
+    mid += (white - mid) * crack;
+    low += (mid - low) * filter;
+    phase += (2 * Math.PI * (41 + bass * Math.exp(-u * 8))) / rate;
+    const body = 0.33 * Math.sin(phase) * Math.exp(-u * 11);
+    const shock = (suppressed ? 0.21 : 0.82) * (mid - low) * Math.exp(-u * 36);
+    const tailNoise = 1.42 * low * Math.exp(-u * 5.4);
+    const metal = Math.sin(t * ring * 2 * Math.PI) * 0.096 * Math.exp(-92 * t);
+    pcm[i] =
+      Math.tanh((body + shock + metal + tailNoise) * level) *
+      Math.min(1, t * 4600, (1 - u) * 20);
+  }
+  reportsByProfile.set(key, buf);
+  return buf;
 }

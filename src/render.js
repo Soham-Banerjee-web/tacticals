@@ -1,3 +1,6 @@
+import { streamSurfaces } from "./stream.js";
+import { stageLamps, nearCover, scopeGlass } from "./presentation.js";
+import { workbench } from "./bench.js";
 import { FieldLivery } from "./finish.js";
 import { daylight } from "./daylight.js";
 import { carry } from "./grips.js";
@@ -228,6 +231,9 @@ export class View {
     let pm = new T.PMREMGenerator(r),
       room = new RoomEnvironment();
     this.stage = new T.Scene();
+    this.pad = new T.Mesh(circle, shadowM);
+    this.pad.visible = false;
+    this.stage.add(this.pad);
     this.stage.environment = pm.fromScene(room, 0.04).texture;
     room.dispose();
     pm.dispose();
@@ -249,6 +255,7 @@ export class View {
     blade.ball(0x493e30, 0, -0.08, 0, 0.069, 0.079, 0.067);
     this.knife = blade.finish(this.stage);
     this.flame = flash(this.stage, 0, 0, 0, 0.28);
+    stageLamps(this, main, edge);
     graphics(this);
     this.scale = 1;
     this.resize();
@@ -285,7 +292,7 @@ export class View {
         100;
     this.r.setPixelRatio(
       Math.min(
-        ratio * this.scale,
+        ratio * (this.lite ? this.scale : 1),
         Math.sqrt(9000000 / (w * h)),
         this.r.capabilities.maxTextureSize / Math.max(w, h),
       ),
@@ -319,6 +326,8 @@ export class View {
     this.world = scenery(id, this.r, this.lite);
     const s = this.world.s;
     tune(s, this.r, this.config.quality);
+    this.resetWorldPass();
+    streamSurfaces(this);
     this.daylight = daylight(this);
     this.rig = soldier();
     this.shots = [];
@@ -359,6 +368,7 @@ export class View {
   }
   gun(k, hands) {
     if (this.display) this.display.root.visible = false;
+    if (this.pad) this.pad.visible = false;
     let model = this.assets.models[gunKey(k)];
     let key =
       JSON.stringify(k) + hands + !!model + !!this.assets.models.attachments;
@@ -432,8 +442,11 @@ export class View {
     });
   }
   partyFrame(t) {
+    this.previewLight(true);
+    this.pad.visible = false;
     if (this.held) this.held.visible = false;
     if (this.display) this.display.root.visible = false;
+    if (this.pad) this.pad.visible = false;
     const c = this.handcam,
       items = this.party,
       n = items.length;
@@ -469,6 +482,8 @@ export class View {
     c.position.set(0, 0, 0);
   }
   preview(k, t, lobby = false) {
+    this.previewLight(true);
+    this.pad.visible = false;
     const { r, handcam: c, stage: s } = this,
       g = this.gun(k, false),
       portrait = innerWidth / innerHeight < 0.8;
@@ -521,14 +536,32 @@ export class View {
         0.32 +
         this.angle +
         0.12 * Math.sin(t * (0.51 + k.operator * 0.11));
-      // Frame the face and both grip points. The equipment camera stays
+      // Keep the boots clear of the navigation. The equipment camera stays
       // independent of the world FOV and render scale.
-      const distance = Math.max(1.02, 1.65 / (c.aspect * (portrait ? 1 : .525)));
-      const scale = distance * (portrait ? (lobby ? Math.min(.294, c.aspect*.54) : .16) :
-       lobby ? Math.min(.497,c.aspect*.312) : Math.min(.239,c.aspect*.216)) * (this.zoom || 1);
+      const distance = Math.max(
+        1.02,
+        1.65 / (c.aspect * (portrait ? 1 : 0.525)),
+      );
+      const scale =
+        distance *
+        (portrait
+          ? lobby
+            ? Math.min(0.203, c.aspect * 0.465)
+            : 0.16
+          : lobby
+            ? Math.min(0.253, c.aspect * 0.248)
+            : Math.min(0.239, c.aspect * 0.216)) *
+        (this.zoom || 1);
       root.scale.setScalar(scale);
-      root.position.set(0, -(lobby ? 1.285 : .91) * scale, 0);
+      root.position.set(
+        0,
+        -(lobby ? (portrait ? 0.955 : 0.96) : 0.91) * scale,
+        0,
+      );
       root.updateMatrixWorld(true);
+      this.pad.visible = true;
+      this.pad.position.set(0, root.position.y, -0.085 * scale);
+      this.pad.scale.set(1.6 * scale, 0.235 * scale, 1);
       if (!carry(root, g, { adjust: this.display.rig?.adjust }, check)) {
         g.scale.setScalar(scale);
         g.rotation.set(
@@ -561,15 +594,35 @@ export class View {
     c.setViewOffset(
       innerWidth,
       innerHeight,
-      portrait ? innerWidth*(lobby?.04:0) : innerWidth * (lobby ? .092 : -.012),
-      portrait ? innerHeight * (lobby ? .085 : .272) : innerHeight*(lobby ? -.008 : this.inspectOperator?.104:0),
+      portrait
+        ? innerWidth * (lobby ? 0.04 : 0)
+        : innerWidth * (lobby ? 0.061 : -0.012),
+      portrait
+        ? innerHeight * (lobby ? 0.105 : 0.272)
+        : innerHeight * (lobby ? 0.048 : this.inspectOperator ? 0.104 : 0),
       innerWidth,
       innerHeight,
     );
+    workbench(this, g, k, c, t, lobby);
     this.flame.visible = this.knife.visible = false;
     const exposure = s.environmentIntensity;
     s.environmentIntensity = exposure * 1.65;
+    const isolate = !lobby && !this.inspectOperator;
+    if (isolate) {
+      const key = innerWidth + "/" + innerHeight;
+      if (this.panelSize !== key) {
+        this.panelSize = key;
+        const left = $("bench").getBoundingClientRect(),
+          right = $("stats").getBoundingClientRect();
+        this.cut = portrait
+          ? [0, innerHeight - left.top, innerWidth, left.top]
+          : [left.right, 0, Math.max(1, right.left - left.right), innerHeight];
+      }
+      r.setScissor(...this.cut);
+      r.setScissorTest(true);
+    }
     r.render(s, c);
+    if (isolate) r.setScissorTest(false);
     s.environmentIntensity = exposure;
     c.clearViewOffset();
     c.position.set(0, 0, 0);
@@ -659,7 +712,7 @@ export class View {
       o.scale.set(0.009, 0.009, a.distanceTo(b));
       o.lookAt(b);
       this.fxAdd(o, 0.047);
-      this.traces.puff(a, 0.19);
+      this.traces.muzzle(a, p);
       if (e.wall) this.traces.surface(e);
     } else if (e.type === "hit") {
       const hit = impact(p, q, e, sim.t),
@@ -1012,7 +1065,7 @@ export class View {
     r.clear();
     w.update(c, t);
     this.drawWorld(w.s, c);
-    $("scope").hidden = !scoped;
+    scopeGlass(p, scoped && !!p.hp, this.kick, this.handMotion);
     if (!p.hp) return;
     r.clearDepth();
     let g = this.gun(p.k, true),
@@ -1066,25 +1119,6 @@ export class View {
             1.3 + 0.2 * Math.min(7, p.streak) + this.kick * 2;
       });
     const phase = p.reload ? 1 - p.reload / tuneWeapon(p.k).reload : 0;
-    for (const arm of g.children) {
-      if (!arm.isSkinnedMesh) continue;
-      const support = arm.name === "SupportArm";
-      const thumb = arm.skeleton.getBoneByName("Thumb");
-      if (thumb)
-        thumb.rotation.z = support
-          ? 0.19 - 0.4 * (g.reloadPose?.grab || 0)
-          : -(g.grips?.rake || 0.1);
-      for (let i = 1; i <= 4; i++) {
-        const release =
-          Math.exp(-(((phase - 0.135 - i * 0.009) / 0.067) ** 2)) +
-          Math.exp(-(((phase - 0.68 - i * 0.01) / 0.05) ** 2));
-        arm.skeleton.bones[i].rotation.z = support
-          ? (g.grips?.afg ? 0.16 : 0.09) - 0.47 * release
-          : i === 1
-            ? 0.31 * this.kick - 0.04
-            : -(g.grips?.rake || 0.09);
-      }
-    }
     const magazine = Math.sin(PI * clamp((phase - 0.18) / 0.5, 0, 1));
     const seat = Math.exp(-Math.pow((phase - 0.61) / 0.038, 2));
     const bolt =
@@ -1159,6 +1193,7 @@ export class View {
     g.rotation.x += 0.22 * inspect - 0.48 * draw;
     g.position.y -= 0.16 * (p.vault || 0);
     g.rotation.x -= 0.32 * (p.vault || 0);
+    this.clearance = nearCover(sim.m, p, c.position, g, m, dt);
     animateHands(g, p, t, dt, this.kick, inspect, draw, drift);
     align(g, gunKey(p.k), p.k.optic, ads, this.kick);
     if (scoped) return;
@@ -1171,12 +1206,15 @@ export class View {
     );
     this.knife.rotation.z = 1.2 - 2.6 * slash;
     this.flame.material.color.setHex(p.k.skin === 4 ? 0xcb80ff : 0xffffff);
-    this.flame.visible = this.kick > 0.64 && !(p.k.mods[0] && p.k.brake === 2);
+    this.flame.visible = this.cycle < 0.05 && !(p.k.mods[0] && p.k.brake === 2);
     if (g.userData.muzzle) {
       g.updateMatrix();
       this.flame.position.copy(g.userData.muzzle).applyMatrix4(g.matrix);
     } else this.flame.position.set(0.083 * (1 - ads), -0.111, -0.93);
-    this.flame.scale.setScalar(0.17 + R() * 0.22);
+    this.flame.scale.setScalar(
+      (0.17 + R() * 0.22) * [1, 0.69, 1.32, 1.14][p.k.w],
+    );
+    this.shotLight(p, g, this.flame);
     r.render(this.stage, hc);
   }
 }

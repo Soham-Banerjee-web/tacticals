@@ -30,18 +30,40 @@ const set = (id, markup) => {
 };
 let lastKill = -10,
   chain = 0,
-  heading = null;
+  threats = [];
 export function clearEffects() {
   lastKill = -10;
   chain = 0;
-  heading = null;
+  threats.length = 0;
+  $("direction").replaceChildren();
   $("medal").replaceChildren();
   $("direction").style.opacity = 0;
 }
 export function alertHit(p, attacker, isHead) {
-  if (p && attacker !== p)
-    heading = Math.atan2(attacker.x - p.x, p.z - attacker.z);
-  if (!p) $("mark").classList.toggle("critical", isHead);
+  if (p && attacker && attacker !== p) {
+    // Remember individual incoming bearings. Multiple directions persist
+    // independently when surrounded or crossing a second line of fire.
+    const angle = Math.atan2(attacker.x - p.x, p.z - attacker.z);
+    const index = threats.findIndex((item) => item.id === attacker.id);
+    const threat =
+      index >= 0
+        ? threats.splice(index, 1)[0]
+        : threats.length >= 4
+          ? threats.shift()
+          : { node: document.createElement("i") };
+    if (!threat.node.isConnected) $("direction").append(threat.node);
+    Object.assign(threat, { id: attacker.id, angle, at: performance.now() });
+    threats.push(threat);
+  }
+  if (!p) {
+    const mark = $("mark");
+    mark.classList.toggle("critical", isHead);
+    mark.getAnimations().forEach((a) => a.cancel());
+    mark.animate([{ scale: 1.28 }, { scale: 0.96 }, { scale: 1 }], {
+      duration: 152,
+      easing: "ease-out",
+    });
+  }
 }
 export function showMedal(e, s, p) {
   chain = s.t - lastKill < 3.5 ? chain + 1 : 1;
@@ -71,11 +93,24 @@ export function showMedal(e, s, p) {
 }
 export function damageArc(yaw, hurt) {
   const el = $("direction");
-  el.style.opacity = heading === null ? 0 : Math.min(1, hurt * 3);
-  if (hurt && heading !== null)
-    el.style.transform =
-      "translate(-50%,-50%) rotate(" + (heading - yaw) + "rad)";
-  if (!hurt) heading = null;
+  const now = performance.now();
+  el.style.opacity = threats.length ? Math.min(1, hurt * 3) : 0;
+  for (let i = threats.length - 1; i >= 0; i--) {
+    const { node, at, angle } = threats[i];
+    const age = (now - at) / 530;
+    if (!hurt || age >= 1) {
+      node.remove();
+      threats.splice(i, 1);
+      continue;
+    }
+    node.style.opacity = Math.min(1, (1 - age) * 2);
+    node.style.transform =
+      "rotate(" +
+      (angle - yaw) +
+      "rad) scale(" +
+      (1 - 0.13 * Math.min(1, age * 4)) +
+      ")";
+  }
 }
 export function instruments(sim, p, s) {
   const ours = sim.teams ? sim.score[p.team] : p.kills;

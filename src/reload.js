@@ -1,3 +1,4 @@
+import { articulate, wristOffset } from "./gauntlet.js";
 import { hinge } from "./grips.js";
 import { tuneWeapon } from "./sim.js";
 import { sound } from "./audio.js";
@@ -19,7 +20,14 @@ const profile = {
 const rigs = new WeakMap();
 function configure(root) {
   const rig = { last: 0, pulse: 0, streak: 0, sway: 0, turn: 0 };
-  for (const key of ["Magazine", "Cover", "Bolt", "Belt", "SupportArm"]) {
+  for (const key of [
+    "Magazine",
+    "Cover",
+    "Bolt",
+    "Belt",
+    "SupportArm",
+    "TriggerArm",
+  ]) {
     const o = root.getObjectByName(key);
     if (!o) continue;
     const center = new Vector3();
@@ -29,17 +37,78 @@ function configure(root) {
     }
     rig[key] = { o, p: o.position.clone(), r: o.rotation.clone(), center };
   }
+  // Several receivers have a single long bolt mesh. The handle is at the
+  // outside edge, not the midpoint of the bolt carrier. Find it once.
+  if (rig.Bolt?.o.geometry) {
+    const { geometry } = rig.Bolt.o;
+    const p = geometry.attributes.position,
+      bounds = geometry.boundingBox;
+    const far = Math.max(Math.abs(bounds.min.x), Math.abs(bounds.max.x));
+    const handle = new Vector3();
+    let n = 0;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i);
+      if (Math.abs(x) < 0.8 * far) continue;
+      handle.x += x;
+      handle.y += p.getY(i);
+      handle.z += p.getZ(i);
+      n++;
+    }
+    rig.handle = n ? handle.divideScalar(n) : rig.Bolt.center.clone();
+  }
   rigs.set(root, rig);
   return rig;
+}
+function chargingPalm(root, rig, side) {
+  const point = new Vector3(0.041 * side, 0.06, 0.012);
+  if (rig.handle)
+    root.worldToLocal(rig.Bolt.o.localToWorld(point.copy(rig.handle)));
+  point.x = side * Math.max(0.032, Math.abs(point.x));
+  return point.add(wristOffset(side));
+}
+function handleRight(root, rig, phase) {
+  const base = root.grips.nodes.RightHandGrip.position
+    .clone()
+    .add(wristOffset(1));
+  const hand = rig.TriggerArm?.o;
+  const goal = chargingPalm(root, rig, 1);
+  const position = base.clone().lerp(goal, phase.charge);
+  position.x += phase.release * 0.058;
+  position.y += phase.release * 0.021;
+  if (hand) hand.position.copy(position).sub(base);
+  phase.right = position;
 }
 export function animateReload(root, p, first = false, stroke = 0) {
   const rig = rigs.get(root) || configure(root);
   const [withdraw, lateral, arc, strokeLength] =
     profile[root.grips?.key] || profile.ar;
+  const key = root.grips?.key;
+  const rightAction = key === "sniper" || key === "ar" || key === "sak";
   const beltFed = !!rig.Belt;
+  if (rig.TriggerArm) rig.TriggerArm.o.position.copy(rig.TriggerArm.p);
   root.reloadPose = null;
   if (!p.reload && !rig.last) {
     if (rig.Bolt) rig.Bolt.o.position.z = rig.Bolt.p.z + strokeLength * stroke;
+    if (key === "sniper" && rig.Bolt) {
+      const lift = smooth(stroke / 0.29);
+      const { o, p, r } = rig.Bolt;
+      // Rotate about the bolt axis, then translate the handle and the
+      // dominant hand together. Never move the supporting hand off the rail.
+      o.rotation.z = r.z + 0.67 * lift;
+      o.position.x = p.x + rig.Bolt.center.y * Math.sin(0.67 * lift);
+      o.position.y = p.y + rig.Bolt.center.y * (1 - Math.cos(0.67 * lift));
+      if (stroke > 0) {
+        const phase = (root.reloadPose = {
+          charge: lift,
+          release: 4 * lift * (1 - lift),
+          grab: 0,
+          open: 0,
+          reach: 0,
+          t: 0,
+        });
+        handleRight(root, rig, phase);
+      }
+    }
     if (rig.Belt) {
       // Each discharge lifts the exposed belt up to the feed pawl and
       // oscillates the hanging links gently as the bolt comes back.
@@ -54,12 +123,27 @@ export function animateReload(root, p, first = false, stroke = 0) {
   const empty = p.ammo === 0 || p.k.w >= 2;
   const lift = hold(0, 0.18, 0.83, 1),
     grab = hold(beltFed ? 0.139 : 0.07, 0.222, 0.624, beltFed ? 0.697 : 0.73),
-    pull = range(0.223, 0.414),
-    push = range(0.457, 0.62),
+    pull = range(key === "smg" ? 0.211 : 0.223, key === "smg" ? 0.364 : 0.414),
+    push = range(key === "smg" ? 0.474 : 0.457, 0.62),
     drop = pull - push,
-    rack = +empty * hold(0.711, 0.795, 0.803, 0.861),
+    rack =
+      +empty *
+      hold(
+        rightAction ? 0.736 : 0.711,
+        0.795,
+        0.803,
+        key === "sniper" ? 0.886 : 0.861,
+      ),
     latch = hold(0.098, 0.22, 0.64, 0.737),
-    reach = +empty * hold(beltFed ? 0.713 : 0.632, 0.767, 0.848, 0.961),
+    reach =
+      +empty *
+      +!rightAction *
+      hold(beltFed ? 0.713 : 0.632, 0.766, 0.848, 0.961),
+    charge =
+      +empty *
+      +rightAction *
+      hold(0.658, 0.739, key === "sniper" ? 0.89 : 0.856, 0.97),
+    release = 4 * charge * (1 - charge),
     rotate = hold(0.185, 0.329, 0.507, 0.63),
     seat = hold(0.57, 0.617, 0.625, 0.675),
     outward = lateral * drop,
@@ -82,7 +166,9 @@ export function animateReload(root, p, first = false, stroke = 0) {
         .sub(local.applyQuaternion(o.quaternion));
     }
   }
-  move("Magazine", dx, dy, dz, arc * rotate, -0.19 * drop, true);
+  const rock = arc * rotate * (key === "ar" ? 1.18 : key === "smg" ? 0.52 : 1);
+  const magRoll = (beltFed ? -0.13 : -0.19) * drop;
+  move("Magazine", dx, dy, dz, rock, magRoll, true);
   move(
     "Belt",
     dx - 0.017 * clear,
@@ -92,45 +178,61 @@ export function animateReload(root, p, first = false, stroke = 0) {
     -0.28 * drop,
   );
   move("Cover", 0, 0, 0, -1.14 * latch);
-  move("Bolt", 0, 0, strokeLength * rack);
+  if (key === "sniper" && rig.Bolt) {
+    const turn = 0.67 * hold(0.712, 0.758, 0.882, 0.918);
+    const y = rig.Bolt.center.y;
+    move(
+      "Bolt",
+      y * Math.sin(turn),
+      y * (1 - Math.cos(turn)),
+      strokeLength * rack,
+      0,
+      turn,
+    );
+  } else move("Bolt", 0, 0, strokeLength * rack);
   if (root.grips) {
     const n = root.grips.nodes;
     const local = (node) =>
       root.worldToLocal(node.getWorldPosition(new Vector3()));
     const mag = local(n.MagazineSocket);
-    mag.x -= beltFed ? 0.062 : 0.025;
-    mag.z += 0.064;
-    mag.y += beltFed ? -0.016 : 0.005;
-    const handle = new Vector3(-0.041, 0.06, 0.012 + strokeLength * rack);
-    if (rig.Bolt?.o.geometry) {
-      const { o, center } = rig.Bolt;
-      root.worldToLocal(o.localToWorld(handle.copy(center)));
-      handle.x = Math.min(-0.023, handle.x - 0.042);
-      handle.z += 0.065;
-    }
-    const target = n.LeftHandGrip.position
-      .clone()
-      .add(new Vector3(-0.027, 0.007, 0.064));
+    // Move inward relative to the *rotated* magazine, allowing the
+    // curved magazine, slim stick and wide belt box to grip differently.
+    const anchor = beltFed
+      ? new Vector3(-0.043, -0.012, -0.013)
+      : key === "ar" || key === "sak"
+        ? new Vector3(-0.004, -0.015, -0.004)
+        : key === "smg"
+          ? new Vector3(0, -0.012, -0.009)
+          : new Vector3(-0.007, -0.003, -0.009);
+    if (rig.Magazine) anchor.applyQuaternion(rig.Magazine.o.quaternion);
+    mag.add(anchor).add(wristOffset(-1));
+    const handle = chargingPalm(root, rig, -1);
+    let lidWeight = 0;
+    const target = n.LeftHandGrip.position.clone().add(wristOffset(-1));
     target.lerp(mag, grab);
     if (beltFed && rig.Cover) {
       const { o, center } = rig.Cover;
       const lid = root.worldToLocal(o.localToWorld(center.clone()));
       lid.x -= 0.027;
       lid.z += 0.035;
-      target.lerp(
-        lid,
-        hold(0.025, 0.098, 0.153, 0.226) + hold(0.622, 0.671, 0.731, 0.772),
-      );
+      lidWeight =
+        hold(0.025, 0.098, 0.153, 0.226) + hold(0.622, 0.671, 0.731, 0.772);
+      target.lerp(lid, lidWeight);
     }
     target.lerp(handle, reach);
     const open =
       hold(0.037, 0.115, 0.13, 0.224) +
       hold(0.621, 0.687, 0.703, 0.77) +
-      hold(0.833, 0.897, 0.923, 0.995);
+      +!!(!rightAction && empty) * hold(0.833, 0.897, 0.923, 0.995);
     target.x -= open * (beltFed ? 0.017 : 0.041);
     target.y -= open * (beltFed ? 0 : 0.018);
     root.reloadPose = {
       point: target,
+      charge,
+      release,
+      lid: lidWeight,
+      magAngle: rock,
+      magRoll,
       amount: 1,
       grab,
       open,
@@ -140,11 +242,12 @@ export function animateReload(root, p, first = false, stroke = 0) {
       latch,
       t,
     };
+    if (rightAction) handleRight(root, rig, root.reloadPose);
     if (rig.SupportArm) {
       rig.SupportArm.o.position
         .copy(target)
         .sub(n.LeftHandGrip.position)
-        .add(new Vector3(0.027, -0.007, -0.064));
+        .sub(wristOffset(-1));
     }
   }
   if (first && t > rig.last) {
@@ -164,7 +267,7 @@ export function animateReload(root, p, first = false, stroke = 0) {
 // Additive pose before the optic constraint. All corrections vanish at full ADS.
 export function animateHands(g, p, t, dt, kick, inspect, draw, drift) {
   const rig = rigs.get(g) || configure(g);
-  const release = g.reloadPose?.open || 0;
+
   const grip = g.grips;
   const weight = grip?.weight || 1;
   const profileRoll = (profile[grip?.key] || profile.ar)[4];
@@ -202,52 +305,14 @@ export function animateHands(g, p, t, dt, kick, inspect, draw, drift) {
   }
   for (const arm of g.children) {
     if (!arm.sleeve) continue;
-    const { side, rail } = arm.sleeve;
-    const support = side < 0;
-    const loosen = support ? release + inspect * 0.25 : 0;
-    const digits = arm.skeleton.bones;
-    // The support palm pivots about its heel as it transfers from a
-    // horizontal handguard to an upright magazine or charge handle.
-    const palm = digits[0];
-    const wrist = arm.sleeve.joint.position;
-    const transfer = grip?.afg ? 0.08 : 1;
-    palm.rotation.set(
-      support
-        ? transfer * (-0.98 * (g.reloadPose?.grab || 0) + 0.13 * loosen)
-        : 0.04 * Math.min(1, kick),
-      support ? 0.08 * loosen : 0,
-      support ? 0.12 * release : 0,
+    articulate(
+      arm.skeleton.bones[0],
+      arm.sleeve.side,
+      grip,
+      g.reloadPose,
+      kick,
+      inspect,
     );
-    palm.position
-      .copy(wrist)
-      .applyQuaternion(palm.quaternion)
-      .negate()
-      .add(wrist);
-
-    const grab = g.reloadPose?.grab || 0;
-    const trigger = Math.min(1, kick * 1.3);
-    const thumb = digits[5];
-    thumb.rotation.x = (support ? -0.1 : 0) + 0.32 * loosen;
-    digits[15].rotation.z = side * (0.1 - 0.3 * loosen);
-    for (let j = 0; j < 4; j++) {
-      const fold = support
-        ? 0.07 * grab - 0.5 * loosen * (1 - j * 0.065)
-        : j === 0
-          ? 0.25 * trigger
-          : 0.042;
-      const axis = rail ? "z" : "y";
-      const middle = digits[7 + 2 * j],
-        end = digits[8 + 2 * j];
-      middle.rotation[axis] = side * fold;
-      end.rotation[axis] = side * fold * 0.69;
-      if (!support)
-        digits[1 + j].rotation.y =
-          j === 0 ? 0.17 * trigger : grip?.rake * 0.33 || 0;
-      else
-        digits[1 + j].rotation.z = rail
-          ? 0.09 - 0.41 * loosen
-          : 0.05 - 0.16 * loosen;
-    }
   }
   if (p.k.skin === 4) {
     if ((p.streak || 0) > rig.streak) rig.pulse = 1;

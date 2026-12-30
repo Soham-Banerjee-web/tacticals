@@ -1,0 +1,305 @@
+Tacticals / Mill Creek release test output
+Simulation, objectives, routes and movement
+PASS Hit zones and multipliers
+PASS Fire, ADS, recoil control, attachments and reload
+PASS Hip fire stays unzoomed, interrupts sprint and preserves explicit ADS
+PASS Completed slide rises smoothly and stays standing
+PASS Auto-stand waits for slide clearance and respects manual crouch
+PASS Sliding into prone, then stand
+PASS Prone against a tight corner cannot leave the arena
+PASS Climb highrise steps and cross elevated bridge
+PASS Knife lunge rejects weapon switch mid-melee, then permits swap
+PASS Front strike 100 and melee range limit
+PASS Frag cooked in hand self-detonates once and resets on respawn
+PASS Frag bounces off wall, blast damage falls off
+PASS Thermite sticks to player, follows movement and burns for five seconds
+PASS Thermite sticks to floor
+PASS Thermite sticks to wall
+PASS Recon, airstrike and drone unlocks, impacts and charge consumption
+PASS Cycle weapons without replenishing magazines
+PASS Jumping against a low rooftop parapet stays in bounds
+   99.8 s, 451 shots, 42 eliminations
+PASS Full six-combatant match on Killhouse
+   104.2 s, 872 shots, 55 eliminations
+PASS Full six-combatant match on Highrise Rooftop
+   163.7 s, 1584 shots, 46 eliminations
+PASS Full six-combatant match on Desert Canal Outpost
+   228.8 s, 1758 shots, 51 eliminations
+PASS Full six-combatant match on Pine Ridge Airfield
+   233.4 s, 1376 shots, 68 eliminations
+PASS Full six-combatant match on Mill Creek
+   134.6 s, 1294 shots, 52 eliminations
+PASS Full six-combatant match on Arctic Station
+   145.5 s, 1558 shots, 61 eliminations
+PASS Full six-combatant match on Lakewatch
+   155.6 s, 963 shots, 53 eliminations
+PASS Full six-combatant match on Neon Exchange
+   167.5 s, 1477 shots, 64 eliminations
+PASS Full six-combatant match on Ash Quarter
+PASS Tactical sprint stamina, slide roll and friction, hold C, prone rear limb and recovery
+PASS Wall behind hips prevents prone, tap C reduces spread
+PASS Jump, landing camera dip and scaled fall damage
+PASS MK-62 continuous burst, looping horizontal pattern, prone and attachment control
+PASS Human seats 2 through 12 on every map, no bot fill and no 13th player
+   159.9s, 50–37 {"cover":369,"flank":293,"heard":762,"grenades":26,"crouch":498,"strafe":17780}
+PASS Full Canal 6v6 with controlled LMG opening, five eliminations, airstrike and bot finish
+   193.5s, 50–49 {"cover":497,"flank":373,"heard":1930,"grenades":34,"crouch":623,"strafe":21254}
+PASS 6v6 Recruit on Killhouse
+   130.4s, 45–50 {"cover":300,"flank":291,"heard":1630,"grenades":44,"crouch":414,"strafe":12433}
+PASS 6v6 Regular on Highrise Rooftop
+   89.0s, 50–41 {"cover":197,"flank":167,"heard":813,"grenades":9,"crouch":254,"strafe":7939}
+PASS 6v6 Veteran on Desert Canal Outpost
+   300.0s, 46–43 {"cover":728,"flank":616,"heard":705,"grenades":55,"crouch":998,"strafe":38001}
+PASS 6v6 Recruit on Pine Ridge Airfield
+   150.9s, 50–44 {"cover":384,"flank":306,"heard":2203,"grenades":48,"crouch":416,"strafe":10522}
+PASS 6v6 Regular on Mill Creek
+   69.2s, 50–44 {"cover":170,"flank":122,"heard":785,"grenades":11,"crouch":183,"strafe":4529}
+PASS 6v6 Veteran on Arctic Station
+   243.2s, 50–38 {"cover":635,"flank":482,"heard":617,"grenades":49,"crouch":769,"strafe":33832}
+PASS 6v6 Recruit on Lakewatch
+   118.5s, 45–50 {"cover":219,"flank":246,"heard":1471,"grenades":32,"crouch":282,"strafe":9615}
+PASS 6v6 Regular on Neon Exchange
+   78.0s, 46–50 {"cover":158,"flank":162,"heard":945,"grenades":20,"crouch":214,"strafe":5546}
+PASS 6v6 Veteran on Ash Quarter
+PASS Identical snapped cover and clear routes from every spawn on all nine maps
+PASS Independent weapon slots, interrupted reload, attachments and re-equip
+PASS Co-op bot fill and opposed team damage
+45 checks passed
+hardpoint Pine Ridge Airfield 41.00 [ 0, 10 ]
+hardpoint Mill Creek 20.00 [ 10, 0 ]
+hardpoint Arctic Station 39.00 [ 0, 10 ]
+hardpoint Lakewatch 57.00 [ 6, 10 ]
+hardpoint Neon Exchange 20.00 [ 10, 0 ]
+hardpoint Ash Quarter 45.00 [ 2, 10 ]
+domination Pine Ridge Airfield 19.00 [ 6, 10 ]
+domination Mill Creek 15.00 [ 6, 11 ]
+domination Arctic Station 21.00 [ 9, 10 ]
+domination Lakewatch 21.00 [ 0, 10 ]
+domination Neon Exchange 17.00 [ 10, 9 ]
+domination Ash Quarter 18.00 [ 9, 10 ]
+Mill Creek 14 spawns, 2 interiors, 3 objectives accessible
+Pine Ridge Airfield 14 spawns, 2 interiors, 3 objectives accessible
+Arctic Station 14 spawns, 2 interiors, 3 objectives accessible
+Lakewatch 14 spawns, 2 interiors, 3 objectives accessible
+Neon Exchange 14 spawns, 2 interiors, 3 objectives accessible
+Ash Quarter 14 spawns, 2 interiors, 3 objectives accessible
+AK-47 4 upper torso hits, 257 ms ideal
+SAK-21 4 upper torso hits, 257 ms ideal
+KRISS Vector 5 upper torso hits, 250 ms ideal
+Locus Demonic 2 upper torso hits, 1091 ms ideal
+MK-62 3 upper torso hits, 214 ms ideal
+M249 4 upper torso hits, 242 ms ideal
+PASS health, recovery, weapon stats, attachments, replay isolation
+PASS Mill Creek forward vault and landing with indoor navigation
+PASS Pine Ridge Airfield forward vault and landing with indoor navigation
+PASS Arctic Station forward vault and landing with indoor navigation
+PASS Lakewatch forward vault and landing with indoor navigation
+PASS Neon Exchange forward vault and landing with indoor navigation
+PASS Ash Quarter forward vault and landing with indoor navigation
+PASS AK-47 sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS SAK-21 sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS KRISS Vector sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS Locus Demonic sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS MK-62 sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS M249 sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS deep mantle, headroom rejection and terrain materials
+PASS optional speech logic with mocked local and remote voices, priorities, mute and stop
+PASS buffered landing input and single late ledge jump
+PASS initial acceleration, counter-strafe, shot buffer and bounded slide steering
+PASS line-of-sight team reports, occlusion, bounded turning, stale contacts, tactical reload and grenade evasion
+PASS six districts, mirrored bot kit distribution and separate capture stations
+PASS all replay hits delivered once before respawn at 15/30/60/90/120 Hz
+
+Room browser runs with local signalling + relay, direct WebRTC loopback, synthetic voice
+PASS Capacity 13 rejected, four-letter code, capacity 3 including host, solo start disabled
+PASS Three seats occupied via relay
+PASS Additional connection rejected without disturbing roster
+PASS Lobby departure and seat reuse
+PASS host capture propagated to both guests
+PASS Guest 2 input synchronized to host and guest 1
+PASS human elimination replay snapshots and private health
+PASS denied mic, simulated Chrome mic, remote audio and scoreboard mute / unmute
+PASS Late join rejected after match launch
+PASS leave stopped microphone, closed senders and removed two receivers
+PASS One disconnected player removed while others continue
+PASS Host disconnect returns remaining player to lobby
+PASS cancel before matchmaking completes
+PASS simultaneous queue, automatic host selection, no private invitation, unique callsigns
+PASS countdown resets when guest leaves
+PASS host departure before launch elects a new host
+PASS automatic 6v6 deployment, 2 humans, 10 bots, no automatic microphone request relay
+PASS next lobby opens independently while existing match inputs and state remain live
+PASS host loss during active play exits cleanly
+PASS WebRTC room handshake, input, state sync and disconnect
+PASS public host contention and independent private signal names
+PASS public lobby rejects a third participant when transport capacity is two
+PASS live WebRTC round-trip survives public ID reuse by a new host
+PASS WebRTC loopback delivered Opus silence RTP to the remote track with no listener mic. Audio sink mute/unmute passed.
+PASS peer connections closed, capture and incoming tracks stopped, audio detached
+PASS denied permission and late permission result after leave
+
+Touch and asset checks
+PASS Fire layout after page restart
+PASS upper-left hip-fire, joystick, independent aim drag, tap and cancellation
+PASS simultaneous joystick and six Fire drag steps, ADS, shots, finger release, cancel, no pointer lock. Yaw increments [ 0.0516, 0.0441, 0.0417, 0.0351, 0.031, 0.0271 ]
+PASS sensitivity save, reset and cancel, measured look and ADS swipes, tap ADS stays active through firing, second tap releases
+PASS floating movement, reserve tile, 2/3/4 finger layouts
+PASS orientation restore
+PASS local assets
+PASS procedural assets
+
+Rendering and animation checks
+Captured home13
+Captured map13
+Captured portrait13
+Captured ops13
+Captured kit13
+Captured smith13
+Captured optic13
+Captured muzzle13
+{
+  first: [ [ 2048, 2048, 12 ], [ 2048, 2048, 12 ], [ 2048, 2048, 12 ] ],
+  second: [ [ 2048, 2048, 12 ], [ 2048, 2048, 12 ], [ 2048, 2048, 12 ] ],
+  skipped: 0,
+  cached: 3,
+  error: 0
+}
+PASS three KTX2 decodes, GPU uploads, reuse after disposal, abandoned map and Low fallback
+PASS all six indoor light, contact and open-air maps on both texture sizes
+PASS map 4
+PASS map 6
+PASS map 5
+PASS map 7
+PASS map 3
+PASS map 8
+{"frames":7680,"arms":15360,"endLeaks":0,"maxReach":0.8846274868271458,"minReach":0.369489257299539,"adsError":0,"worst":0}
+{"samples":606,"groupsUsed":30,"turnSamples":360}
+{"info":[["soldier","ar",2.6268373353260135e-11,39192],["soldier","ar",1.9807616875966078e-11,39192],["soldier","sak",2.616034110897549e-11,33081],["nikto","ar",1.8072463359336566e-11,39233],["nikto","smg",2.0061473789322337e-11,42821],["nikto","sniper",5.7956027424563465e-11,41270],["velikan","ar",1.829318231067474e-11,39248],["velikan","lmg",2.2406511878414935e-11,25248],["velikan","minimi",2.841303846527353e-11,41314]],"cycles":72,"weighted":4446,"contacts":288,"maxCenterError":9.937467564961948e-16}
+{"directions":144,"thumbChecks":144,"maxGripError":0.0008352102139754374,"maxSoleError":2.3122610563501912e-8,"seating":0.03909455724330845,"swing":0,"count":3888,"report":{"idle":0,"walk":0,"run":0,"sprint":0,"jump":0,"slide":0,"crawl":0,"crouch":0,"shoot":0,"reload":0,"aim":0,"inspect":0},"aim":0,"failures":0,"worst":[]}
+{
+  rms: [ 0.00010855352621953237, 0.0022970207617980867 ],
+  expired: 0,
+  count: 160,
+  decals: 110,
+  calls: 3,
+  reused: true,
+  glError: 0
+}
+PASS WebGL instancing, pool reuse, disposal and directional footstep PCM
+PASS six weapon transients and tails, suppressed profile, casing dimensions, gas density and multi-directional hit feedback
+
+Mill Creek 6v6, Chromium ANGLE SwiftShader, 800 x 450. Timed render plus readPixels. Controlled simulation clock.
+Low, rerun without other browser tests. Phase -1 = repeated normal view. 0 = cold. 1 = normal. 2 = resize request. 3 = scoped. 4 = reload.
+Loaded [
+  {
+    lmg: 'local',
+    environment: 'local',
+    crate: 'local',
+    barrel: 'local',
+    vehicle: 'local',
+    barrier: 'local',
+    minimi: 'local',
+    attachments: 'local',
+    sak: 'local',
+    soldier: 'local',
+    ar: 'local',
+    smg: 'local',
+    sniper: 'local',
+    velikan: 'local',
+    nikto: 'local'
+  },
+  'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)',
+  []
+]
+{"ms":35206,"present":{},"draws":98,"memory":{"geometries":79,"textures":53},"heap":56800000,"err":0,"scope":false,"phase":0}
+{"ms":5805,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":56800000,"err":0,"scope":false,"phase":1}
+{"ms":6023,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":56800000,"err":0,"scope":false,"phase":-1}
+{"ms":6033,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":56800000,"err":0,"scope":false,"phase":-1}
+{"ms":4916,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":56800000,"err":0,"scope":false,"phase":-1}
+{"ms":5921,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":56800000,"err":0,"scope":false,"phase":-1}
+{"ms":5267,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":56800000,"err":0,"scope":false,"phase":-1}
+{"ms":4090,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":56800000,"err":0,"scope":false,"phase":-1}
+{"ms":4084,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":56800000,"err":0,"scope":false,"phase":-1}
+{"ms":1974,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":56800000,"err":0,"scope":false,"phase":-1}
+{"ms":1863,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":56800000,"err":0,"scope":false,"phase":-1}
+{"ms":1575,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":56800000,"err":0,"scope":false,"phase":-1}
+Warmed mean frame + sync (ms) 4174.6 frames/s 0.23954390839840942
+{"ms":1440,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":56800000,"err":0,"scope":false,"phase":2}
+{"ms":890,"present":{},"draws":58,"memory":{"geometries":77,"textures":51},"heap":56800000,"err":0,"scope":true,"phase":3}
+{"ms":1866,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":56800000,"err":0,"scope":false,"phase":4}
+PASS weapon and world resolutions, sight and reload
+
+Low, concurrent browser suites
+Loaded [
+  {
+    lmg: 'local',
+    crate: 'local',
+    environment: 'local',
+    barrel: 'local',
+    vehicle: 'local',
+    barrier: 'local',
+    minimi: 'local',
+    attachments: 'local',
+    sak: 'local',
+    velikan: 'local',
+    soldier: 'local',
+    ar: 'local',
+    nikto: 'local',
+    sniper: 'local',
+    smg: 'local'
+  },
+  'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)',
+  []
+]
+{"ms":20557,"present":{},"draws":98,"memory":{"geometries":79,"textures":53},"heap":39600000,"err":0,"scope":false,"phase":0}
+{"ms":5719,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":39600000,"err":0,"scope":false,"phase":1}
+{"ms":3631,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":39600000,"err":0,"scope":false,"phase":-1}
+{"ms":5635,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":39600000,"err":0,"scope":false,"phase":-1}
+{"ms":2934,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":39600000,"err":0,"scope":false,"phase":-1}
+{"ms":5115,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":39600000,"err":0,"scope":false,"phase":-1}
+{"ms":7767,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":39600000,"err":0,"scope":false,"phase":-1}
+{"ms":7926,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":39600000,"err":0,"scope":false,"phase":-1}
+{"ms":6839,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":39600000,"err":0,"scope":false,"phase":-1}
+{"ms":7107,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":39600000,"err":0,"scope":false,"phase":-1}
+{"ms":6440,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":39600000,"err":0,"scope":false,"phase":-1}
+{"ms":3570,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":39600000,"err":0,"scope":false,"phase":-1}
+Warmed mean frame + sync (ms) 5696.4 frames/s 0.1755494698406011
+{"ms":8499,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":39600000,"err":0,"scope":false,"phase":2}
+{"ms":4565,"present":{},"draws":58,"memory":{"geometries":77,"textures":51},"heap":39600000,"err":0,"scope":true,"phase":3}
+{"ms":5691,"present":{},"draws":88,"memory":{"geometries":79,"textures":53},"heap":39600000,"err":0,"scope":false,"phase":4}
+PASS weapon and world resolutions, sight and reload
+
+Ultra functional test, concurrent suites. Phase 2 reduces the world to 544 x 306.
+Loaded [
+  {
+    lmg: 'local',
+    environment: 'local',
+    crate: 'local',
+    barrel: 'local',
+    vehicle: 'local',
+    barrier: 'local',
+    attachments: 'local',
+    minimi: 'local',
+    nikto: 'local',
+    soldier: 'local',
+    velikan: 'local',
+    sak: 'local',
+    ar: 'local',
+    smg: 'local',
+    sniper: 'local'
+  },
+  'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)',
+  [ 'asphalt', 'brick' ]
+]
+{"ms":50423,"present":{"w":800,"h":450,"width":800,"height":450,"temporal":true,"reuse":false,"taps":12},"draws":186,"memory":{"geometries":75,"textures":58},"heap":56800000,"err":0,"scope":false,"phase":0}
+{"ms":13273,"present":{"w":800,"h":450,"width":800,"height":450,"temporal":true,"reuse":true,"taps":12},"draws":186,"memory":{"geometries":75,"textures":60},"heap":56800000,"err":0,"scope":false,"phase":1}
+{"ms":14375,"present":{"w":544,"h":306,"width":800,"height":450,"temporal":true,"reuse":false,"taps":12},"draws":186,"memory":{"geometries":75,"textures":60},"heap":56800000,"err":0,"scope":false,"phase":2}
+{"ms":10706,"present":{"w":544,"h":306,"width":800,"height":450,"temporal":true,"reuse":true,"taps":12},"draws":131,"memory":{"geometries":73,"textures":58},"heap":56800000,"err":0,"scope":true,"phase":3}
+{"ms":5449,"present":{"w":544,"h":306,"width":800,"height":450,"temporal":true,"reuse":true,"taps":12},"draws":186,"memory":{"geometries":75,"textures":60},"heap":56800000,"err":0,"scope":false,"phase":4}
+PASS weapon and world resolutions, sight and reload
+
+Local production build
+PASS standalone sniper, PSO-1, gold, thermite
+PASS hosted build, 15 assets, six maps, room setup and public opt-in
+PASS settings and HUD sensitivity sync, operator, barrel and foregrip saved
+PASS bot Veteran 6v6, combat HUD, pause and leave

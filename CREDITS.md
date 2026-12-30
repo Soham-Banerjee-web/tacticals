@@ -55,3 +55,9 @@ Lakewatch uses the boat and Ash Quarter uses a car from Aurélien Martel’s Lak
 - The suppressor uses Silencer 1 from [Free weapon accessories by LQC](https://sketchfab.com/3d-models/free-weapon-accessories-d492ba2aaa304510a5eab5c62d16709b). The supplied mesh was extracted, scaled and added to the existing pack with resized color, normal and material maps.
 
 Both supplied files identify [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) in their metadata.
+
+## Surface and geometry processing
+
+The optional 2K colour maps for Asphalt 02, Brown Brick 02 and Forest Ground 04 use the same Poly Haven CC0 sources credited above. The images were encoded as Basis ETC1S in KTX2 with mipmaps using `basisu -ktx2 -q 160 -comp_level 1 -mipmap -y_flip`. The game keeps the embedded WebP versions for offline and low-bandwidth use.
+
+The [Basis Universal](https://github.com/BinomialLLC/basis_universal) transcoder in [docs/surfaces](docs/surfaces) comes from the Three.js r180 example distribution. See the [Apache 2.0 license](docs/surfaces/Apache-2.0.txt). The game includes the Three.js Meshopt decoder and MIT notices. The optional offline geometry packer uses meshoptimizer 0.24.0 and verifies lossless decoding of its output streams.

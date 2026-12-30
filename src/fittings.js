@@ -370,7 +370,10 @@ export function mount(group, k, a, parts) {
           );
       });
   }
-  if (seat) options(group, k, a, seat);
+  if (seat) {
+    options(group, k, a, seat);
+    magazineDetail(group, k, a);
+  }
   group.userData.sight = sight;
   group.userData.muzzle = muzzle;
   return sight;
@@ -469,4 +472,97 @@ function options(group, k, a, seat) {
       },
     );
   }
+}
+
+// The four detachable magazines have different pivots and curved bodies.
+// Sample the top rim in the source mesh's own axes. Parenting the feed lips
+// and cartridge to that mesh preserves their seating on extended magazines.
+function magazineDetail(group, k, asset) {
+  const magazine = group.getObjectByName("Magazine");
+  if (k.w === 3 || !magazine?.geometry?.attributes?.position) return;
+  hardware(magazine, asset, "FeedLips", (batch) => {
+    const geo = magazine.geometry;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    const p = geo.attributes.position;
+    const top = geo.boundingBox.max.y;
+    const rim = new T.Box3(),
+      point = V();
+    for (let j = 0; j < p.count; j++) {
+      point.fromBufferAttribute(p, j);
+      if (point.y >= top - 0.012) rim.expandByPoint(point);
+    }
+    const center = rim.getCenter(V());
+    const span = rim.getSize(V());
+    const x = center.x,
+      y = top - 0.002,
+      z = center.z;
+    const length = Math.min(
+      span.z * 0.82,
+      k.w === 1 ? 0.032 : k.w === 2 ? 0.066 : 0.053,
+    );
+    const r = Math.min(0.0054, span.x * 0.21);
+    for (const s of [-1, 1]) {
+      batch.box(
+        railEdge,
+        x + s * r * 1.23,
+        y,
+        z,
+        r * 0.53,
+        0.007,
+        length * 0.84,
+        0,
+        0,
+        s * 0.1,
+        0.001,
+      );
+    }
+    batch.cyl(
+      0xc78c42,
+      x,
+      y + 0.001,
+      z + length * 0.115,
+      r,
+      length * 0.68,
+      Math.PI / 2,
+      0,
+      r,
+      10,
+    );
+    batch.cyl(
+      0x94612f,
+      x,
+      y + 0.001,
+      z - length * 0.255,
+      r,
+      length * 0.08,
+      Math.PI / 2,
+      0,
+      r * 0.72,
+      10,
+    );
+    batch.cyl(
+      0xd88551,
+      x,
+      y + 0.001,
+      z - length * 0.395,
+      r * 0.72,
+      length * 0.22,
+      Math.PI / 2,
+      0,
+      0.0012,
+      10,
+    );
+    batch.cyl(
+      0xe2aa61,
+      x,
+      y + 0.001,
+      z + length * 0.465,
+      r * 1.08,
+      0.0016,
+      Math.PI / 2,
+      0,
+      r * 1.08,
+      10,
+    );
+  });
 }

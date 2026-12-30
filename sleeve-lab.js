@@ -3,6 +3,7 @@ import { View } from "./src/render.js";
 import { kit, tuneWeapon } from "./src/sim.js";
 import { loadAndNormalizeModel } from "./src/assets.js";
 import { attachmentPack } from "./src/fittings.js";
+import { nearCover } from "./src/presentation.js";
 import { alignmentError } from "./src/alignment.js";
 
 window.run = async function (capture, onlyCapture = false) {
@@ -17,6 +18,36 @@ window.run = async function (capture, onlyCapture = false) {
       ),
     ),
   );
+  for (const model of guns) {
+    const weapon = new T.Group();
+    weapon.userData.muzzle = model.muzzle.clone();
+    const eye = { x: 0, y: 1.6, z: 0 };
+    const actor = { yaw: 0, pitch: 0, ads: 0, sprint: 0 };
+    const panel = { x: 0, base: 0, z: -0.3, w: 1, h: 2, d: 0.08 };
+    const world = { id: 4, boxes: [panel] };
+    const state = {};
+    const approach = () => {
+      weapon.rotation.set(0, 0, 0);
+      weapon.position.set(0, 0, 0);
+      nearCover(world, actor, eye, weapon, state, 1 / 60);
+    };
+    for (let i = 0; i < 20; i++) approach();
+    if (!(weapon.position.z > 0.1 && weapon.rotation.x > 0.6))
+      throw Error("Did not clear close cover");
+    actor.ads = 1;
+    approach();
+    if (weapon.position.length() || weapon.quaternion.angleTo(new T.Quaternion()) > 1e-6)
+      throw Error("Cover moved the ADS axis");
+    actor.ads = 0;
+    panel.z = -3;
+    for (let i = 0; i < 60; i++) approach();
+    if (!(state.near < 0.0001)) throw Error("Stuck near cover");
+    panel.x = 0.135;
+    panel.w = 0.04;
+    panel.z = -0.3;
+    approach();
+    if (!(state.near > 0.12)) throw Error("Shoulder clearance missed edge");
+  }
   const models = Object.fromEntries(names.map((k, i) => [k, guns[i]]));
   models.attachments = await attachmentPack(
     await (await fetch("./assets/attachments.glb")).arrayBuffer(),
@@ -50,6 +81,7 @@ window.run = async function (capture, onlyCapture = false) {
     world: { update: noop },
     effects: noop,
     drawWorld: noop,
+    shotLight: noop,
     assets: { models },
     units: [],
     crowd: { actors: [], start: noop, finish: noop },
@@ -127,7 +159,12 @@ window.run = async function (capture, onlyCapture = false) {
           p.sprint = +(j > 124 && j < 139);
           p.slide = +(j > 138 && j < 149);
           p.vault = j > 149 ? 0.5 : 0;
-          rig.play({ players: [p], t: j / 60, m: {} }, 0, j / 60, 1 / 60);
+          rig.play(
+            { players: [p], t: j / 60, m: { boxes: [], id: 4 } },
+            0,
+            j / 60,
+            1 / 60,
+          );
           counts.frames++;
           const g = rig.held;
           if (p.ads === 1)

@@ -1,4 +1,7 @@
-import { foliageLight, paneMaterial } from "./weather.js";
+import { horizon, ridgeShape, understory } from "./horizon.js";
+import { streets } from "./streets.js";
+import { groundLight, wetSurface } from "./bounce.js";
+import { foliageLight, paneMaterial, weatherLayer } from "./weather.js";
 import { premises, avenues, finishTexture, districtMarks } from "./premises.js";
 import { field } from "./fields.js";
 import * as T from "three";
@@ -51,7 +54,7 @@ export function highlands(m, lite, populate) {
     id === 8 ? 0xffd097 : forest ? 0xffe6bf : 0xffeacf,
     forest ? 3.29 : 3.52,
   );
-  sun.position.set(44, 59, -38);
+  sun.position.set(44, id === 4 ? 38 : id === 8 ? 31 : 52, -38);
   sun.castShadow = true;
   const span = forest ? 55 : 44;
   Object.assign(sun.shadow.camera, {
@@ -100,6 +103,14 @@ export function highlands(m, lite, populate) {
     t.wrapS = t.wrapT = T.RepeatWrapping;
     t.anisotropy = lite ? 2 : 8;
     images.add(t);
+    t.userData.surfaceName =
+      src === roadImg
+        ? "asphalt"
+        : src === dirtImg
+          ? "ground"
+          : src === brickImg
+            ? "brick"
+            : "";
     return t;
   }
   const dome = mesh(
@@ -130,8 +141,10 @@ export function highlands(m, lite, populate) {
   const noise = () =>
     (noiseSeed = (Math.imul(noiseSeed, 1664525) + 1013904223) >>> 0) /
     4294967296;
+  const lighting = groundLight(m, lite);
+  images.add(lighting);
   const cement = finishTexture(noise, lite ? 256 : 512);
-  const brick = masonry(image(brickImg), 2.6),
+  const brick = masonry(image(brickImg), 1.82),
     concrete = masonry(cement, 3.4);
   // Cheap indoor irradiance, based on lamp positions and room dimensions.
   // No additional shadow passes or scene light uniforms.
@@ -139,6 +152,7 @@ export function highlands(m, lite, populate) {
   for (const { mat } of [hard, brick, concrete]) {
     mat.customProgramCacheKey = () => "walls" + id + "/" + lite;
     mat.onBeforeCompile = (shader) => {
+      shader.uniforms.occlusionAtlas = { value: lighting };
       shader.uniforms.plaster = { value: cement };
       shader.vertexShader =
         "varying vec3 localWorld;\n" +
@@ -151,15 +165,15 @@ export function highlands(m, lite, populate) {
           (b) => `
       {
         vec3 delta=localWorld-vec3(${b.x.toFixed(3)},${b.base.toFixed(3)},${b.z.toFixed(3)});
-        float amount=1.0-smoothstep(.76,1.0,max(abs(delta.x)/${(b.w * 0.5).toFixed(3)},abs(delta.z)/${(b.d * 0.5).toFixed(3)}));
+        float amount=1.0-smoothstep(.86,1.0,max(abs(delta.x)/${(b.w * 0.5).toFixed(3)},abs(delta.z)/${(b.d * 0.5).toFixed(3)}));
         float r=abs(abs(delta.z)-1.81);
         float a=dot(delta.xy,delta.xy)+r*r;
-        outgoingLight+=vec3(${id === 7 ? ".48,1.2,1.9" : "1.19,1.03,.89"})*diffuseColor.rgb*amount*(.20+3.3/(1.1+a));
+        outgoingLight+=vec3(${id === 7 ? ".48,1.2,1.9" : "1.19,1.03,.89"})*diffuseColor.rgb*amount*(.13+3.35/(1.25+a));
       }`,
         )
         .join("");
       shader.fragmentShader =
-        "varying vec3 localWorld;uniform sampler2D plaster;\n" +
+        "varying vec3 localWorld;uniform sampler2D plaster,occlusionAtlas;\n" +
         shader.fragmentShader
           .replace(
             "#include <map_fragment>",
@@ -189,7 +203,17 @@ export function highlands(m, lite, populate) {
           )
           .replace(
             "#include <opaque_fragment>",
-            lights + "\n#include <opaque_fragment>",
+            lights +
+              `
+            vec2 coords=localWorld.xz/vec2(${2 * X + 2}.,${2 * Z + 2}.)+.5;
+            vec4 field=texture2D(occlusionAtlas,coords);
+            float groundFactor=1.-smoothstep(.14,1.15,localWorld.y${id === 3 ? "-.55" : ""});
+            float onGround=groundFactor*step(.45,inverseTransformDirection(normal,viewMatrix).y);
+            outgoingLight*=1.-.26*field.b;
+            outgoingLight+=diffuseColor.rgb*field.g*${id === 7 ? "vec3(.5,1.24,1.92)" : "vec3(1.21,.83,.41)"}*(.28+.28*groundFactor);
+            outgoingLight*=mix(1.,field.r,.79*onGround);
+            outgoingLight*=mix(.72,1.,smoothstep(.01,.46,localWorld.y+detail.r*.17)+onGround*.37);
+            #include <opaque_fragment>`,
           );
     };
   }
@@ -217,7 +241,7 @@ export function highlands(m, lite, populate) {
       const distance = Math.hypot(Math.max(0, dx), Math.max(0, dz));
       occlusion = Math.min(
         occlusion,
-        0.26 + 0.74 * (1 - Math.exp(-2.78 * distance)),
+        0.68 + 0.32 * (1 - Math.exp(-1.24 * distance)),
       );
     }
     vc.push(occlusion, occlusion, occlusion);
@@ -233,17 +257,19 @@ export function highlands(m, lite, populate) {
     dirt = image(dirtImg);
   groundMat.customProgramCacheKey = () => "terrain" + id + "/" + lite;
   groundMat.onBeforeCompile = (shader) => {
+    shader.uniforms.occlusionAtlas = { value: lighting };
     shader.uniforms.moss = { value: grass };
     shader.uniforms.dirt = { value: dirt };
     shader.fragmentShader =
       (id === 6 ? inletGLSL : "") +
-      "uniform sampler2D moss,dirt;\n" +
+      "uniform sampler2D moss,dirt,occlusionAtlas;\n" +
       shader.fragmentShader
         .replace(
           "#include <map_fragment>",
           `
  vec2 p=(vMapUv-.5)*vec2(${2 * X + 2}.,${2 * Z + 2}.);
- vec3 a=texture2D(map,p*.21).rgb;
+ vec4 field=texture2D(occlusionAtlas,vec2(vMapUv.x,1.-vMapUv.y));
+ vec3 a=texture2D(map,p*.197).rgb;
  vec3 gravel=texture2D(map,vec2(p.y,-p.x)*.078+.13).rgb;
  a=mix(a,gravel,.30*smoothstep(.08,.37,gravel.g));
  vec3 g=texture2D(moss,p*.167).rgb;
@@ -256,9 +282,14 @@ export function highlands(m, lite, populate) {
      : forest
        ? `mix(a*1.6,g*1.45,smoothstep(1.7,4.7,path+v*5.)*(.25+.75*variation))*
  (1.-.46*(1.-smoothstep(.06,.32,abs(path-.89))))`
-       : `mix(a*1.35,texture2D(dirt,p*.26).rgb*1.15,smoothstep(4.5,6.6,abs(p.x)+v*3.)*smoothstep(2.,4.,abs(p.y)))`
+       : `mix(a*.89,texture2D(dirt,p*.26).rgb*1.04,smoothstep(5.35,7.22,abs(p.x)+v*3.)*smoothstep(2.,4.,abs(p.y)))`
  };
  diffuseColor.rgb*=mixGround*(.77+.42*variation);
+ diffuseColor.rgb*=mix(vec3(1.),vec3(.39,.32,.25),field.a*smoothstep(.032,.126,g.r+v*.48));
+ diffuseColor.rgb*=mix(1.,field.r,.82);
+ diffuseColor.rgb*=1.+field.g*${id === 7 ? "vec3(.51,1.4,2.1)" : "vec3(.96,.48,.14)"};
+ diffuseColor.rgb*=1.-.38*field.b;
+
  ${
    id === 6
      ? `
@@ -274,7 +305,31 @@ export function highlands(m, lite, populate) {
  // Swept tyre lines through the central junction.
  float wheel=abs(abs(abs(p.x+sin(p.y*.215)*.21)-2.33)-.785);
  float traffic=(1.-smoothstep(.046,.39,wheel))*(1.-smoothstep(.11,.25,g.g));
- diffuseColor.rgb*=1.-.28*traffic;
+ diffuseColor.rgb*=1.-.33*traffic;
+ // Crumbled double lines, patch repairs, tar joints and a resprayed edge.
+ float lane=abs(p.x),roadLength=abs(p.y);
+ float edge=1.-smoothstep(.056,.065,abs(lane-4.81));
+ float dash=1.-smoothstep(.059,.066,abs(lane-.127));
+ float chip=smoothstep(.02,.139,a.g+.45*g.r);
+ float roadDust=1.-smoothstep(.016,.136,abs(lane-4.71));
+ float central=step(5.6,roadLength);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.75,.63),edge*chip*.74);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.82,.41,.043),central*dash*chip*.91);
+ float sealant=abs(lane-3.43+.18*g.g+.035*sin(p.y*2.)+.19*cos(.49*p.y));
+ float patchLine=abs(roadLength-12.82+.22*g.g+.15*sin(.58*p.x));
+ diffuseColor.rgb*=1.-.45*(1.-smoothstep(.012,.039,min(sealant,patchLine)))*step(lane,4.82);
+ diffuseColor.rgb*=1.-.18*roadDust;
+ ${
+   id === 4
+     ? `
+ vec2 pad=abs(vec2(p.x,-p.y)*sign(-p.y)-vec2(-11.71,13.7));
+ float slab=1.-smoothstep(0.,.08,max(pad.x-5.43,pad.y-3.05));
+ vec2 joint=abs(fract((p+vec2(.27,.44))/2.8)-.5);
+ float seam=1.-smoothstep(.001,.006,min(joint.x,joint.y));
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.21,.191,.162)*(1.-seam*.63)*(1.-field.a*.65)*(.57+gravel.r*2.1)*field.r,slab);
+ `
+     : ""
+ }
  `
      : ""
  }
@@ -314,6 +369,8 @@ export function highlands(m, lite, populate) {
   const terrain = mesh(s, plane, groundMat);
   terrain.receiveShadow = true;
   terrain.name = "Terrain";
+  if (id === 4 || id === 7)
+    wetSurface(terrain, dome.material.map, false, lite, id === 7, breeze);
   // Layered foothills beyond the perimeter fence.
   const hills = new Batch(
     new T.MeshLambertMaterial({
@@ -322,6 +379,7 @@ export function highlands(m, lite, populate) {
       side: T.DoubleSide,
     }),
   );
+  horizon(dome, hills, sun, m, breeze);
   for (let i = 0; i < 3; i++) {
     const geo = new T.PlaneGeometry(1, 1, 132, 9),
       pos = geo.attributes.position;
@@ -329,14 +387,11 @@ export function highlands(m, lite, populate) {
       let theta = ((j % 133) * tau) / 132,
         u = Math.floor(j / 133) / 9;
       let r = Math.max(X, Z) + 4 + i * 24 + u * 30;
-      let height =
-        (i === 0 ? 8 : i === 1 ? 25 : 44) +
-        Math.sin(theta * 9 + i) * 6 +
-        Math.cos(theta * 4 + i) * 4;
+      const height = ridgeShape(theta, i, u, id);
       pos.setXYZ(
         j,
         r * Math.cos(theta),
-        -5 + height * u + u * rand() * 5,
+        -5.4 + height * u + u * rand() * 4.5,
         r * Math.sin(theta),
       );
       geo.attributes.uv.setXY(j, (r * theta) / 12, u * 4);
@@ -544,6 +599,12 @@ export function highlands(m, lite, populate) {
         z = cz + rand() * 1.3,
         h = 0.27 + 0.42 * rand();
       if (id === 6 && inlet(x, z) < 1.06) continue;
+      if (
+        id === 4 &&
+        Math.abs(x + Math.sign(z) * 11.71) < 5.68 &&
+        Math.abs(Math.abs(z) - 13.7) < 3.12
+      )
+        continue;
       tufts.push([
         x,
         floor(m, x, z) + h * 0.46,
@@ -893,14 +954,22 @@ export function highlands(m, lite, populate) {
   }
   if (id === 4 || id === 7 || id === 8) {
     for (let sign of [-1, 1]) {
-      hard.box(0xddd8bc, sign * 4.85, 0.008, 0, 0.13, 0.012, 2 * Z);
       for (let z = -Z; z < Z; z += 0.54)
         concrete.box(0xa49d94, sign * 5.59, 0.055, z, 1.27, 0.13, 0.525);
     }
-    for (let z = -Z; z < Z; z += 4)
-      hard.box(0xdac393, 0, 0.009, z, 0.13, 0.016, 2);
   }
-  premises(s, m, hard, brick, concrete, signboard, rand, lite, floor, glass);
+  const stockLabels = premises(
+    s,
+    m,
+    hard,
+    brick,
+    concrete,
+    signboard,
+    rand,
+    lite,
+    floor,
+    glass,
+  );
   avenues(s, m, hard, concrete, brick, signboard, rand, lite);
   districtMarks(s, m, hard, noise, lite);
   const weather = field(
@@ -914,8 +983,22 @@ export function highlands(m, lite, populate) {
     rand,
     signboard,
     glass,
+    lite,
   );
-  glass.finish(s);
+  streets(s, m, hard, concrete, brick, lite, noise, stockLabels);
+  understory(s, m, floor, noise, lite, breeze);
+  weatherLayer(s, m, noise, lite, breeze);
+  const glazing = glass.finish(s);
+  if (glazing) {
+    // Position of each window, constant across all of its triangles.
+    const pos = glazing.geometry.attributes.position;
+    const lamp = new Float32Array(pos.count);
+    for (let i = 0; i < pos.count; i += 36) {
+      const value = noise();
+      lamp.fill(value, i, i + 36);
+    }
+    glazing.geometry.setAttribute("panelSeed", new T.BufferAttribute(lamp, 1));
+  }
   hard.finish(s);
   brick.finish(s);
   concrete.finish(s);

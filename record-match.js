@@ -38,8 +38,10 @@ try {
     await document.fonts.ready;
     skipLoad.click();
     const k = t.kit();
-    k.skin = 4;
-    k.operator = 1;
+    k.skin = 0;
+    k.operator = 0;
+    k.w = 0;
+    k.optic = 1;
     t.begin(4, k, null, 0, [], { mode: "tdm" });
     t.sim.players[0].pitch = -0.042;
     window.clock = performance.now();
@@ -93,7 +95,7 @@ try {
     "20",
     "-movflags",
     "+faststart",
-    "results/mill-creek.mp4",
+    "results/creek13.mp4",
   ]);
 } finally {
   await b.close();

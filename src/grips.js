@@ -1,3 +1,4 @@
+import { handBasis, wristOffset } from "./gauntlet.js";
 import { flexGlove } from "./digits.js";
 import {
   Vector3,
@@ -112,7 +113,18 @@ export function sockets(root, key, asset, k) {
     nodes[name] = node;
   }
   // A socket is a node so live edits and glTF attachments share one coordinate space.
-  return (root.grips = { nodes, weight, rake, key, afg: !!afg });
+  // Match the pad on the second knuckle to the trigger face after
+  // applying the weapon-specific cant of the dominant palm.
+  const knuckle = V(0.039, 0.026, -0.014),
+    rest = V(0.005, 0.026, -0.041).sub(knuckle);
+  const target = points.TriggerPoint.clone().sub(points.RightHandGrip);
+  target.x = 0.005;
+  target.applyAxisAngle(V(1, 0, 0), rake * 0.72).sub(knuckle);
+  const indexFit = {
+    scale: clamp(target.length() / rest.length(), 0.91, 1.11),
+    rotation: Q().setFromUnitVectors(rest.normalize(), target.normalize()),
+  };
+  return (root.grips = { nodes, weight, rake, key, afg: !!afg, indexFit });
 }
 const rigs = new WeakMap();
 export function arms(root) {
@@ -247,11 +259,12 @@ export function carry(root, gun, p = {}, inspection = 0, lift = 0) {
       pos.y -
       n.MuzzleSocket.position.clone().applyQuaternion(orientation).y,
   );
-  const right = n.RightHandGrip.position.clone().add(V(0.033, 0.014, 0.075));
-  const left = n.LeftHandGrip.position.clone().add(V(-0.03, 0.017, 0.072));
+  const right = n.RightHandGrip.position.clone().add(wristOffset(1));
+  const left = n.LeftHandGrip.position.clone().add(wristOffset(-1));
   const local = gun.reloadPose;
   left.z += 0.029 * adjust;
-  if (local) left.lerp(local.point, local.amount);
+  if (local?.point) left.lerp(local.point, local.amount);
+  if (local?.right) right.copy(local.right);
   // Keep the bore pointed at the target. Seat the stock deeper in the
   // shoulder pocket as the support arm approaches its extension limit.
   const reach =
@@ -265,28 +278,18 @@ export function carry(root, gun, p = {}, inspection = 0, lift = 0) {
   const matrix = new Matrix4().compose(pos.applyMatrix4(world), q, scale);
   const rightError = solve(
     rig.right,
-    right.applyMatrix4(matrix),
+    right.clone().applyMatrix4(matrix),
     V(0.7, -1, 0.25).applyQuaternion(rot),
-    q.clone().multiply(Q().setFromEuler(new Euler(1.34, -0.21, -rake))),
+    q.clone().multiply(handBasis(1, rake)),
   );
   const leftError = solve(
     rig.left,
-    left.applyMatrix4(matrix),
+    left.clone().applyMatrix4(matrix),
     V(-0.65, -1, 0.2).applyQuaternion(rot),
-    q
-      .clone()
-      .multiply(
-        Q().setFromEuler(
-          new Euler(
-            1.37 - 0.3 * (local?.grab || 0),
-            0.24,
-            0.44 - 0.53 * (local?.grab || 0),
-          ),
-        ),
-      ),
+    q.clone().multiply(handBasis(-1, rake, local?.grab || 0)),
   );
-  flexGlove(rig.right, gun, kick);
-  flexGlove(rig.left, gun, kick);
+  flexGlove(rig.right, gun, matrix, right, kick);
+  flexGlove(rig.left, gun, matrix, left, kick, adjust);
   gun.matrixAutoUpdate = false;
   gun.matrix.copy(gun.parent.matrixWorld).invert().multiply(matrix);
   gun.updateMatrixWorld(true);

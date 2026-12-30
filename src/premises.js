@@ -27,6 +27,7 @@ export function premises(
     tone = [0x416754, 0x137f78, 0xe46235, 0x36636a, 0x715991, 0x9b6544][id - 3],
     glow = new Batch(new T.MeshBasicMaterial({ vertexColors: true })),
     lamp = night ? 0x84fbff : 0xffe6ac;
+  const stockLabels = [];
   function shop({ x, z, w, d, base: y, sign: k }) {
     const front = z + (k * (d - 0.36)) / 2,
       side = x + (k * (w - 0.36)) / 2;
@@ -222,15 +223,15 @@ export function premises(
             sz - 0.02,
           );
           if (!lite)
-            hard.box(
-              trim,
-              x + face * w * 0.43,
-              a + 0.04 + height * 0.55,
+            stockLabels.push([
+              10 + ((i + j * 3) % 6),
+              x + face * w * 0.431,
+              a + 0.036 + height * 0.5,
               cz,
-              0.018,
-              height * 0.36,
-              sz * 0.54,
-            );
+              (sz - 0.022) * 0.87,
+              height * 0.92,
+              face * Math.PI * 0.5,
+            ]);
         }
       }
     }
@@ -383,6 +384,7 @@ export function premises(
     }
   }
   glow.finish(scene, false);
+  return stockLabels;
 }
 
 // Tileable concrete, generated once per scene. Broad water stains and narrow
@@ -954,7 +956,7 @@ export function districtMarks(scene, m, hard, rng, lite) {
       if (b.arcade) {
         const side = x + k * (w / 2 - 0.174);
         mark(
-          0,
+          id === 4 ? 7 : 0,
           side + k * 0.053,
           y - 1.54,
           z + k * (d * 0.289),

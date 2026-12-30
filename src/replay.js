@@ -12,6 +12,7 @@ export class Replay {
     this.cursor = 0;
     this.pending.length = 0;
     this.history.length = 0;
+    this.overlay = null;
   }
   record(sim, id, events) {
     const me = sim.players[id];
@@ -22,9 +23,23 @@ export class Replay {
     const death = events.find((e) => e.type === "death" && e.victim === id);
     if (!me.hp && !death) return;
     this.pending.push(
-      ...events.filter((e) =>
-        ["shot", "hit", "death", "boom", "throw", "ignite"].includes(e.type),
-      ),
+      ...events
+        .filter((e) =>
+          [
+            "shot",
+            "hit",
+            "death",
+            "boom",
+            "throw",
+            "ignite",
+            "inbound",
+          ].includes(e.type),
+        )
+        .map((e) => ({
+          ...e,
+          o: e.o ? { ...e.o } : undefined,
+          pos: e.pos ? { ...e.pos } : undefined,
+        })),
     );
     if (!death && sim.t - (this.history.at(-1)?.t ?? -1) < 1 / 30 - 0.001)
       return;
@@ -54,15 +69,29 @@ export class Replay {
       why: death.why,
       clock: samples[0].t,
       last: -1,
+      elapsed: 0,
+      duration: samples.at(-1).t - samples[0].t,
+      hitCount: 0,
+      hitUntil: -1,
+      victim: id,
     };
   }
   next(sim, dt) {
     const c = this.clip;
     if (!c) return null;
     const frames = c.samples;
-    c.clock += dt;
+    // Accelerate the approach slightly and resolve the decisive frames in
+    // slow motion. Even a full 4.8s rolling clip fits the 5.15s respawn.
     const end = frames.at(-1);
-    if (c.clock > end.t + 0.22) {
+    const approach = Math.max(0, c.duration - 0.44);
+    const elapsedApproach = approach / 1.14;
+    c.elapsed += dt;
+    const playback =
+      c.elapsed < elapsedApproach
+        ? c.elapsed * 1.14
+        : approach + (c.elapsed - elapsedApproach) * 0.58;
+    c.clock = Math.min(end.t, frames[0].t + playback);
+    if (playback > c.duration + 0.16 && c.last === frames.length - 1) {
       this.skip();
       return null;
     }
@@ -84,6 +113,38 @@ export class Replay {
     });
     const events = [];
     while (c.last < this.cursor) events.push(...frames[++c.last].events);
+    for (const e of events) {
+      if (e.type === "hit" && e.id === c.killer && e.victim === c.victim) {
+        c.hitCount++;
+        c.hitUntil = c.elapsed + 0.14;
+      }
+    }
+    const overlay = (this.overlay ??=
+      globalThis.document?.getElementById("replay"));
+    if (overlay) {
+      overlay.style.setProperty(
+        "--tape",
+        Math.min(1, playback / (c.duration || 1)),
+      );
+      overlay.classList.toggle("contact", c.elapsed < c.hitUntil);
+      const phase = c.elapsed < elapsedApproach ? "Replay" : "Slow motion";
+      const label =
+        phase +
+        (c.hitCount
+          ? "  ·  " + c.hitCount + (c.hitCount === 1 ? " hit" : " hits")
+          : "");
+      if (overlay.dataset.phase !== label) overlay.dataset.phase = label;
+    }
+    // A grenade's authoritative position is sampled less often than the
+    // camera. Interpolate only between matching entities and never respawn one.
+    const bombs = a.bombs.map((bomb) => {
+      const next = b.bombs.find((q) => q.key === bomb.key);
+      if (!next) return bomb;
+      const out = { ...bomb };
+      for (const key of ["x", "y", "z", "age", "life"])
+        out[key] += f * (next[key] - out[key]);
+      return out;
+    });
     return {
       state: Object.assign(Object.create(Object.getPrototypeOf(sim)), {
         m: sim.m,
@@ -91,7 +152,7 @@ export class Replay {
         maxHP: sim.maxHP,
         t: c.clock,
         players,
-        bombs: a.bombs,
+        bombs,
         strikes: a.strikes,
         events,
       }),

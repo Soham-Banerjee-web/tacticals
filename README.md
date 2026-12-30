@@ -1,6 +1,8 @@
 # Tacticals
 
-[Current lobby, equipment, public play, reload comparison and checks](Front-end.md)
+[Mill Creek to all six maps · gameplay, visual comparisons and test results](Quality.md)
+
+[Earlier lobby, equipment, public play and reload checks](Front-end.md)
 
 Choose **Bot → Start**, **Room → Room menu** or **Open to all → Find match**. The map tile above the yellow action opens map selection. Select Bot to change the rules and difficulty. Public search requires another human and uses the host’s map.
 
@@ -23,7 +25,7 @@ Six maps are available. Pine Ridge Airfield, Mill Creek, Arctic Station, Lakewat
 
 | Six-map lobby | M249 |
 |---|---|
-| ![Lobby](results/home12.jpg) | ![M249](results/aim8.jpg) |
+| ![Lobby](results/home13.jpg) | ![M249](results/aim8.jpg) |
 
 [Before and after capture](results/ads8.mp4) · [Killcam](results/killcam8.jpg) · [Checks](results/replay8.txt)
 
@@ -60,7 +62,7 @@ Open the map tile, choose a mode and press **Bot → Start**. These maps include
 
 ## Graphics and controls
 
-Use the gear icon in the lobby. Apply saves preferences on this device. Low and Medium render directly with ACES. High and Ultra add depth-based ambient occlusion, bloom and colour grading. Camera blur is optional. Ultra increases samples, anisotropy and shadow resolution where supported.
+Use the gear icon in the lobby. Apply saves preferences on this device. Low renders directly with ACES. Medium and above use depth-based shading and scale the world separately from the weapon. High and above stream compressed 2K materials when supported. Ultra and Cinematic reproject prior colour and depth for eligible frame sizes. Camera blur is optional.
 
 Native uses the display pixel ratio. The fixed sizes target the short edge at 720, 1080, 1440 or 2160 pixels at 100% scale. The renderer preserves aspect ratio and limits the buffer to 9 million pixels and the device texture limit. Dynamic resolution can lower this during play. The frame limit controls scheduling. Actual performance depends on the browser, display and GPU. Start on Low at 720p for constrained devices. Use F3 or the performance monitor in Graphics.
 
@@ -103,7 +105,7 @@ Open the **keyboard icon** in the lobby for the field manual and HUD editor. Tou
 
 ## Swap a model without rebuilding
 
-Replace one or more files in **docs/assets/** on the main branch. Keep the lowercase names and commit. After the Pages deployment finishes, reload the game. In a separate static host, place the **assets** directory next to **index.html**. The checked-in HTML already includes every script, shader, interface graphic, font and sound effect.
+Replace one or more files in **docs/assets/** on the main branch. Keep the lowercase names and commit. After the Pages deployment finishes, reload the game. For other static hosts copy the **assets** and **surfaces** directories next to **index.html**. The game includes fallback surfaces and runs without the optional high-resolution tiles and their decoder.
 
 | File | Purpose | Normalization |
 | --- | --- | --- |

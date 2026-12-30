@@ -63,7 +63,7 @@ export function graphics(view) {
     [120, "120 FPS"],
   ])}
   ${check("Dynamic resolution", "auto")}${check("Motion blur · High and above", "blur")}${check("Performance monitor", "stats")}
-  <p>High and above enable ambient occlusion and bloom. Use dynamic resolution to limit frame drops.</p></section>
+  <p>Medium adds ambient occlusion. High adds 2K surface streaming and bloom. Ultra uses temporal antialiasing up to 4 MP. Dynamic resolution prioritises the weapon view.</p></section>
   <section data-page="camera" hidden>${range("Vertical FOV", "fov", 62, 100)}${range("Head bob", "bob")}${range("Camera shake", "shake")}${range("Weapon motion", "motion")}${check("Touch ADS slowdown", "assist")}</section>
   <section data-page="sensitivity" hidden>${Object.entries(speeds)
     .map(([key, label]) => range(label, "sens" + key, 20, 250, 5))
@@ -171,33 +171,46 @@ export function graphics(view) {
   r.toneMapping = T.ACESFilmicToneMapping;
   r.toneMappingExposure = 1.12;
   r.shadowMap.type = view.lite ? T.BasicShadowMap : T.PCFSoftShadowMap;
-  let target, quad, previous;
+  let target, history, quad, previous, lastScene;
+  let samples = 0;
+  const vp = new T.Matrix4(),
+    lastVP = new T.Matrix4(),
+    inverse = new T.Matrix4();
+  const taps = cfg.quality === 4 ? 16 : cfg.quality === 3 ? 12 : high ? 6 : 4;
+  const hdr = r.extensions.has("EXT_color_buffer_float");
+  view.present = {};
+  view.resetWorldPass = () => {
+    lastScene = null;
+    previous = null;
+    samples = 0;
+  };
   view.drawWorld = (s, c) => {
     view.daylight?.draw();
-    if (!high) {
+    if (view.lite) {
       r.render(s, c);
       return;
     }
-    const { width: w, height: h } = r.domElement;
-    if (!target) {
-      target = new T.WebGLRenderTarget(w, h, {
-        type: r.extensions.has("EXT_color_buffer_float")
-          ? T.HalfFloatType
-          : T.UnsignedByteType,
+    const { width, height } = r.domElement;
+    const w = Math.max(2, Math.round(width * view.scale)),
+      h = Math.max(2, Math.round(height * view.scale));
+    const temporal = cfg.quality >= 3 && w * h <= 4194304;
+    const makeTarget = () =>
+      new T.WebGLRenderTarget(w, h, {
+        type: high && hdr ? T.HalfFloatType : T.UnsignedByteType,
         depthTexture: new T.DepthTexture(w, h),
-        samples:
-          cfg.quality >= 3 &&
-          w * h <= 3900000 &&
-          r.extensions.has("EXT_color_buffer_float")
-            ? Math.min(4, r.capabilities.maxSamples)
-            : 0,
       });
+    if (!target) {
+      target = makeTarget();
       quad = new FullScreenQuad(
         new T.ShaderMaterial({
           depthWrite: false,
           depthTest: false,
           uniforms: {
             source: { value: target.texture },
+            oldColor: { value: null },
+            oldDepth: { value: null },
+            reproject: { value: new T.Matrix4() },
+            reuse: { value: 0 },
             zbuf: { value: target.depthTexture },
             unit: { value: new T.Vector2() },
             sunUV: { value: new T.Vector3() },
@@ -210,6 +223,29 @@ export function graphics(view) {
  varying vec2 v;
  uniform sampler2D source,zbuf;
  uniform vec2 unit,velocity;
+ uniform sampler2D oldColor,oldDepth;
+ uniform mat4 reproject;
+ uniform float reuse;
+ // Unproject the visible point into the previous camera. Reject disocclusions,
+ // and restrict history to today's local colour range on moving silhouettes.
+ vec3 historySample(vec3 current){
+   if(reuse<.5)return current;
+   vec4 clip=reproject*vec4(vec3(v,texture2D(zbuf,v).r)*2.-1.,1.);
+   if(clip.w<=0.)return current;
+   vec3 prior=clip.xyz/clip.w*.5+.5;
+   if(any(lessThan(prior,vec3(0.)))||any(greaterThan(prior,vec3(1.))))return current;
+   float discontinuity=abs(texture2D(oldDepth,prior.xy).r-prior.z);
+   if(discontinuity>max(.000003,(1.-prior.z)*.012))return current;
+   vec3 a=texture2D(source,v+vec2(unit.x,0.)).rgb;
+   vec3 b=texture2D(source,v-vec2(unit.x,0.)).rgb;
+   vec3 d=texture2D(source,v+vec2(0.,unit.y)).rgb;
+   vec3 e=texture2D(source,v-vec2(0.,unit.y)).rgb;
+   vec3 hi=max(current,max(max(a,b),max(d,e)));
+   vec3 lo=min(current,min(min(a,b),min(d,e)));
+   vec3 sampleOld=clamp(texture2D(oldColor,prior.xy).rgb,lo,hi);
+   float weight=.45*(1.-smoothstep(.007,.075,length(prior.xy-v)));
+   return mix(current,sampleOld,weight);
+ }
  uniform vec3 sunUV,grade;
  float y709(vec3 color){return dot(color,vec3(.2126,.7152,.0722));}
  // Edge-directed subpixel antialiasing in linear colour.
@@ -229,15 +265,16 @@ export function graphics(view) {
  float z=depth(v),ao=0.;
  vec3 raw=texture2D(source,v).rgb,glow=vec3(0.);
  float radius=clamp(75./z,2.,18.);
- for(int i=0;i<${cfg.quality === 4 ? 20 : cfg.quality === 3 ? 12 : 6};i++){
+ for(int i=0;i<${taps};i++){
  float f=float(i)+1.;
  vec2 d=vec2(cos(f*2.4),sin(f*2.4))*unit;
  float delta=z-depth(v+d*radius*(.3+.7*fract(f*.47)));
  ao+=smoothstep(.025,.16,delta)*(1.-smoothstep(.18,.75,delta));
- glow+=max(texture2D(source,v+d*f*1.5).rgb-1.15,vec3(0.));
+ ${high ? "glow+=max(texture2D(source,v+d*f*1.5).rgb-1.15,vec3(0.));" : ""}
  }
- float n=${cfg.quality === 4 ? "20." : cfg.quality === 3 ? "12." : "6."};
- vec3 rgb=mix(resolveEdge(raw),.5*(texture2D(source,v+velocity).rgb+texture2D(source,v-velocity).rgb),.46);
+ float n=${taps}.;
+ vec3 rgb=historySample(mix(resolveEdge(raw),raw,.28));
+ if(dot(velocity,velocity)>0.) rgb=mix(rgb,.5*(texture2D(source,v+velocity).rgb+texture2D(source,v-velocity).rgb),.42);
  rgb=rgb*(1.-.64*ao/n)+.10*glow/n;
  rgb*=grade*(1.055-.24*dot(v-.5,v-.5));
  rgb=mix(vec3(y709(rgb)),rgb,1.065);
@@ -258,8 +295,25 @@ export function graphics(view) {
         }),
       );
     }
+    const reuse =
+      temporal &&
+      !!history &&
+      history.width === w &&
+      history.height === h &&
+      lastScene === s;
     target.setSize(w, h);
+    if (!temporal && history) {
+      history.dispose();
+      history = undefined;
+    }
     const u = quad.material.uniforms;
+    u.source.value = target.texture;
+    u.zbuf.value = target.depthTexture;
+    u.oldColor.value = reuse ? history.texture : null;
+    u.oldDepth.value = reuse ? history.depthTexture : null;
+    u.reuse.value = +reuse;
+    Object.assign(view.present, { w, h, width, height, temporal, reuse, taps });
+
     u.unit.value.set(1 / w, 1 / h);
     const id = view.world.m.id;
     u.grade.value.fromArray(
@@ -294,11 +348,31 @@ export function graphics(view) {
         .multiplyScalar(0.08)
         .clampLength(0, 0.009);
     previous = dir;
+    // Jitter is confined to the world. UI and first-person attachments use the
+    // unmodified projection. Both depth and colour history belong to one map.
+    if (temporal) {
+      const j = samples++ % 2 ? 0.5 : -0.5;
+      c.projectionMatrix.elements[8] = j / w;
+      c.projectionMatrix.elements[9] = -j / h;
+      c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+      c.updateMatrixWorld();
+      vp.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+      inverse.copy(vp).invert();
+      u.reproject.value.multiplyMatrices(lastVP, inverse);
+      lastVP.copy(vp);
+    }
     r.setRenderTarget(target);
     r.clear();
     r.render(s, c);
     r.setRenderTarget(null);
     quad.render(r);
+    if (temporal) {
+      c.updateProjectionMatrix();
+      const written = target;
+      target = history || makeTarget();
+      history = written;
+    }
+    lastScene = s;
   };
 }
 export function tune(s, r, q) {

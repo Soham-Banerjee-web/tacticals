@@ -116,13 +116,13 @@ export function paneMaterial(sky, haze, night) {
     shader.uniforms.skyline = { value: sky };
     shader.uniforms.hazeTint = { value: haze };
     shader.vertexShader =
-      "varying vec2 paneUV;\n" +
+      "attribute float panelSeed;varying vec2 paneUV;varying float panelTone;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\n paneUV=uv;",
+        "#include <begin_vertex>\n paneUV=uv;panelTone=panelSeed;",
       );
     shader.fragmentShader =
-      "uniform sampler2D skyline;uniform vec3 hazeTint;varying vec2 paneUV;\n" +
+      "uniform sampler2D skyline;uniform vec3 hazeTint;varying vec2 paneUV;varying float panelTone;\n" +
       shader.fragmentShader.replace(
         "#include <opaque_fragment>",
         `
@@ -138,7 +138,15 @@ export function paneMaterial(sky, haze, night) {
       vec3 glazing=mix(hazeTint*.16,skyPatch,skyAmount)*(${night ? ".094" : ".36"}+fresnel*fresnel*.41);
       vec2 edgeDist=min(paneUV,1.-paneUV);
       float edgeShade=.42+.58*smoothstep(.0,.071,min(edgeDist.x,edgeDist.y));
-      outgoingLight=(outgoingLight*(.36+.33*stripes)+glazing+vec3(.014,.018,.019)*stripes)*edgeShade;
+      // Thin slat shadows fall across a second room plane behind the glass.
+      vec2 roomUV=paneUV+vec2(eyeRay.x,-eyeRay.y)*.18;
+      float lampPower=smoothstep(.55,.68,panelTone);
+      vec3 lampLight=${night ? "mix(vec3(.62,.12,.47),vec3(.09,.42,.72),step(.73,panelTone))" : "mix(vec3(.51,.215,.065),vec3(.81,.47,.16),step(.71,panelTone))"};
+      float blinds=(1.-smoothstep(.015,.069,abs(roomUV.y-.74)))*smoothstep(.1,.19,roomUV.x)*(1.-smoothstep(.8,.9,roomUV.x));
+      float curtain=1.-smoothstep(.33,.43,abs(roomUV.x-.5));
+      float roomLight=(.29+.29*curtain+.68*blinds)*(.51+.49*stripes);
+      vec3 glow=lampLight*lampPower*roomLight;
+      outgoingLight=(outgoingLight*(.30+.19*stripes)+glazing+vec3(.007,.009,.010)*stripes+glow)*edgeShade;
       #include <opaque_fragment>`,
       );
   };
@@ -189,4 +197,85 @@ export function foliageLight(mat, moment, kind, snow) {
     `,
       );
   };
+}
+
+// Camera-relative wrapping retains the same world trajectory while moving;
+// the particle coordinates remain on the GPU. Reject drops under both indoor
+// roofs and pump shelters before rasterisation.
+export function weatherLayer(scene, m, random, lite, clock) {
+  const { id } = m,
+    rain = id === 7 || id === 4,
+    snow = id === 5,
+    ash = id === 8;
+  const density = rain ? 2600 : snow ? 2550 : ash ? 820 : 470;
+  const count = lite ? Math.floor(density * 0.34) : density;
+  const seed = new Float32Array(count * 3);
+  for (let i = 0; i < seed.length; i++) seed[i] = random();
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.BufferAttribute(seed, 3));
+  const rooms = m.boxes
+    .filter((b) => b.kind === "roof" || (b.kind === "awning" && b.h < 1))
+    .map((b) =>
+      `
+    if(p.y<${b.base.toFixed(2)}&&abs(p.x-${b.x.toFixed(2)} )<${(b.w * 0.5).toFixed(2)}&&abs(p.z-${b.z.toFixed(2)} )<${(b.d * 0.5).toFixed(2)})alpha=0.;
+  `.replaceAll("--", "- -"),
+    )
+    .join("");
+  const tint = snow
+    ? "1.18,1.31,1.5"
+    : ash
+      ? "1.,.376,.136"
+      : id === 7
+        ? ".39,.76,1.36"
+        : rain
+          ? ".811,.875,.94"
+          : "1.,.921,.47";
+  const fall = rain ? 13.75 : snow ? 1.72 : ash ? -0.678 : 0.287;
+  const mat = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { clock, pixels: { value: 600 } },
+    vertexShader: `
+    uniform float clock,pixels;
+    varying float alpha;
+    void main(){
+      float phase=position.z*100.;
+      float velocity=.61+.51*position.x;
+      vec3 span=vec3(31.,14.,31.);
+      vec3 p=position*span;
+      p.y-=${fall.toFixed(3)}*clock*velocity;
+      p.x+=clock*${rain ? "1.72" : ".62"}+sin(phase+clock*velocity)*.76;
+      p.z+=cos(phase*.76+clock*.47);
+      p=mod(p-cameraPosition+span*.5,span)+cameraPosition-span*.5;
+      float dist=distance(p,cameraPosition);
+      alpha=smoothstep(.85,2.9,dist)*(1.-smoothstep(9.,15.,dist))*smoothstep(-.12,.19,p.y);
+      ${rooms}
+      gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+      gl_PointSize=clamp(pixels*velocity*${rain ? ".184" : snow ? ".075" : ".037"}/max(1.,gl_Position.w),1.12,${rain ? "20." : "8."});
+    }`,
+    fragmentShader: `
+    varying float alpha;
+    void main(){
+      vec2 p=gl_PointCoord*2.-1.;
+      ${rain ? `p.x=(p.x+p.y*.154)*4.96;` : ""}
+      float width=1.-smoothstep(.06,1.,dot(p,p));
+      gl_FragColor=vec4(${tint},width*alpha*${rain ? (id === 7 ? ".49" : ".23") : snow ? ".91" : ".63"});
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+  });
+  const points = new T.Points(g, mat);
+  points.name = rain
+    ? "Rain streaks"
+    : snow
+      ? "Windblown snow"
+      : ash
+        ? "Airborne embers"
+        : "Pollen";
+  points.frustumCulled = false;
+  points.onBeforeRender = (r, s, c) => {
+    mat.uniforms.pixels.value =
+      r.domElement.height * c.projectionMatrix.elements[5] * 0.5;
+  };
+  scene.add(points);
 }

@@ -1,3 +1,4 @@
+import { articulatedGlove, assignHandWeights } from "./gauntlet.js";
 import { celestial } from "./finish.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -741,148 +742,6 @@ const sleeveMaterials = [0xfff5de, 0xa0abb8, 0x788599].map(
       vertexColors: true,
     }),
 );
-// A hand has a palm, four three-link fingers, two thumb links and a wrist.
-// Positions here are in the local weapon frame, with muzzle down -Z.
-function articulatedGlove(b, x, y, z, side, upright, trigger, rake) {
-  const support = side < 0;
-  const root = new T.Bone();
-  root.name = "Palm";
-  const bones = [root],
-    locations = [V()],
-    owners = [];
-  function bone(name, p, parent = 0) {
-    const joint = new T.Bone();
-    joint.name = name;
-    joint.position.subVectors(p, locations[parent]);
-    bones[parent].add(joint);
-    bones.push(joint);
-    locations.push(p);
-    return bones.length - 1;
-  }
-  function own(index) {
-    while (owners.length < b.a.length) owners.push(index);
-  }
-  const dir = V(0, 1, 0);
-  function link(a, c, r, col) {
-    const q = new T.Quaternion().setFromUnitVectors(
-      dir,
-      c.clone().sub(a).normalize(),
-    );
-    const center = a.clone().lerp(c, 0.5);
-    b.put(
-      new T.CapsuleGeometry(r, a.distanceTo(c), 3, 9).applyQuaternion(q),
-      col,
-      center.x,
-      center.y,
-      center.z,
-    );
-  }
-  const wrist = V(x, y - 0.018, z + 0.046);
-  const rail = support && !upright;
-  const rear = V(x, y - 0.01, z + 0.022),
-    front = V(x, y - 0.008, z - 0.023);
-  b.ball(carbon, x, y - 0.009, z, 0.025, 0.046, 0.067);
-  link(rear, front, 0.032, carbon);
-  b.box(
-    blackout,
-    x + 0.026 * side,
-    y - 0.008,
-    z,
-    0.012,
-    0.063,
-    0.079,
-    0,
-    0,
-    0,
-    0.006,
-  );
-  for (let i = 0; i < 3; i++)
-    b.box(
-      i === 0 ? web : carbon,
-      x + 0.033 * side,
-      y - 0.008,
-      z - 0.022 + i * 0.021,
-      0.005,
-      0.049,
-      0.017,
-      0,
-      0,
-      0,
-      0.002,
-    );
-  own(0);
-
-  const paths = [];
-  for (let j = 0; j < 4; j++) {
-    const small = j === 3 ? 0.84 : 1;
-    const h = y + 0.025 - j * 0.02;
-    const d = z - 0.032 + 0.021 * j;
-    const points = rail
-      ? [
-          V(x + 0.002, y - 0.024, d),
-          V(-0.03, y - 0.044, d),
-          V(0.004, y - 0.044, d),
-          V(0.024 * small, y - 0.025, d),
-        ]
-      : [
-          V(x, h, z - 0.021),
-          V(side * 0.031, h, z - 0.042),
-          V(side * 0.007, h, z - 0.047),
-          V(-side * 0.014 * small, h, z - 0.026),
-        ];
-    if (!support) {
-      const along = (y - h) * rake;
-      for (const v of points) v.z += along;
-      if (j === 0) {
-        const aim = trigger || V(0, h, z - 0.043);
-        points[1].set(0.022, aim.y + 0.002, aim.z - 0.008);
-        points[2].set(0.009, aim.y + 0.001, aim.z - 0.01);
-        points[3].set(-0.005, aim.y, aim.z - 0.004);
-      }
-    }
-    paths.push(points);
-    bone("Finger" + (j + 1), points[0]);
-  }
-  const thumbRoot = V(x, y + 0.012, z + 0.024);
-  const thumbMid = rail
-    ? V(x + 0.008, y + 0.028, z - 0.019)
-    : V(0.005 * side, y + 0.012, z + 0.036);
-  const thumbEnd = rail
-    ? V(x + 0.018, y + 0.027, z - 0.049)
-    : V(-0.019 * side, y + 0.012, z + 0.008);
-  const thumb = bone("Thumb", thumbRoot);
-  const sleeve = bone("Wrist", wrist);
-  for (let j = 0; j < 4; j++) {
-    const a = paths[j];
-    let parent = j + 1;
-    for (let i = 0; i < 3; i++) {
-      if (i > 0)
-        parent = bone(
-          "Finger" + (j + 1) + (i === 1 ? "Middle" : "Tip"),
-          a[i],
-          parent,
-        );
-      const r = (j === 3 ? 0.009 : 0.0105) - 0.0007 * i;
-      link(a[i], a[i + 1], r, i === 1 ? carbon : blackout);
-      if (!i)
-        b.ball(
-          0x494c49,
-          a[0].x + side * 0.006,
-          a[0].y,
-          a[0].z,
-          r * 1.19,
-          r * 1.04,
-          r * 1.2,
-        );
-      own(parent);
-    }
-  }
-  link(thumbRoot, thumbMid, 0.014, carbon);
-  own(thumb);
-  link(thumbMid, thumbEnd, 0.012, blackout);
-  own(bone("ThumbTip", thumbMid, thumb));
-  b.hand = { bones, owners, sleeve, rail };
-}
 const forearm = 0.314,
   upperArm = 0.333;
 export function addArms(g, grip, reach, operator = 0) {
@@ -890,22 +749,17 @@ export function addArms(g, grip, reach, operator = 0) {
     const b = new KitBatch();
     const support = side < 0,
       afg = g.grips?.afg || false;
-    const x = support ? (afg ? -0.038 : -0.044) : 0.034;
-    const y = support
-      ? (g.grips?.nodes.LeftHandGrip.position.y ?? -0.052)
-      : grip.y;
-    const z = support ? reach : grip.z;
-    articulatedGlove(
+    const origin = support
+      ? V(0, g.grips?.nodes.LeftHandGrip.position.y ?? -0.052, reach)
+      : grip.clone();
+    const { bones, owners, sleeve } = articulatedGlove(
       b,
-      x,
-      y,
-      z,
+      origin,
       side,
-      afg,
-      g.grips?.nodes.TriggerPoint.position,
-      g.grips?.rake || 0.18,
+      operator,
+      true,
     );
-    const { bones, owners, sleeve, rail } = b.hand;
+    const rail = support && !afg;
     const joint = bones[sleeve];
     const elbow = new T.Bone();
     elbow.name = "Elbow";
@@ -934,8 +788,12 @@ export function addArms(g, grip, reach, operator = 0) {
     counts.forEach((n, i) => {
       for (let j = start; j < start + n; j++) {
         const k = j * 4;
-        indices[k] = owners[i] ?? sleeve;
-        weights[k] = 1;
+        if (i < clothIndex)
+          assignHandWeights(owners, i, j - start, indices, weights, k);
+        else {
+          indices[k] = sleeve;
+          weights[k] = 1;
+        }
         if (i === clothIndex) {
           const d = p.getZ(j) - elbow.position.z;
           const blend = T.MathUtils.smoothstep(d, -0.045, 0.052);

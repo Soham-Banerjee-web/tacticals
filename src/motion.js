@@ -53,21 +53,33 @@ export function gearFinish(root, url, json) {
     const mat = o.material;
     mat.onBeforeCompile = (shader) => {
       shader.vertexShader =
-        "attribute vec3 surface; varying vec3 gear;\n" +
+        "attribute vec4 thread; varying vec4 glove; attribute vec3 surface; varying vec3 gear;\n" +
         shader.vertexShader.replace(
           "#include <begin_vertex>",
-          "#include <begin_vertex>\ngear = surface;",
+          "#include <begin_vertex>\ngear = surface;glove=thread;",
         );
       shader.fragmentShader =
-        "varying vec3 gear;\n" +
+        "varying vec4 glove; varying vec3 gear;\n" +
         shader.fragmentShader
           .replace(
+            "#include <map_fragment>",
+            `#include <map_fragment>
+            // Fine diagonal seams only when the glove is large enough
+            // to resolve them. Keep the baked uniform colour elsewhere.
+            vec2 grain = vMapUv*vec2(74.,93.);
+            float resolved=1.-smoothstep(.9,2.4,length(fwidth(grain)));
+            float fibre=sin(grain.y+grain.x*1.5)*cos(grain.x-grain.y*.5);
+            float seam=1.-smoothstep(.022,.055,abs(vMapUv.y-.545));
+            vec3 hide=glove.rgb*(.84 + resolved*(.14*fibre-.34*seam));
+            diffuseColor.rgb = mix(diffuseColor.rgb, hide, glove.a);`,
+          )
+          .replace(
             "#include <roughnessmap_fragment>",
-            "float roughnessFactor = gear.x;",
+            "float roughnessFactor = mix(gear.x,.71,glove.a);",
           )
           .replace(
             "#include <metalnessmap_fragment>",
-            "float metalnessFactor = gear.y;",
+            "float metalnessFactor = gear.y*(1.-glove.a);",
           )
           .replace(
             "#include <opaque_fragment>",
@@ -76,7 +88,7 @@ export function gearFinish(root, url, json) {
     #include <opaque_fragment>`,
           );
     };
-    mat.customProgramCacheKey = () => "tacticals-gear-1";
+    mat.customProgramCacheKey = () => "tacticals-gear-2";
   });
 }
 
@@ -134,6 +146,29 @@ export function animateBody(r, q, sim, t, dt, moving) {
     }
   }
   const blend = 1 - Math.exp(-7 * dt);
+  // Let the torso participate in the sight line, with a short counter-turn
+  // from the head to keep the gaze stable through reloads and footfalls.
+  if (q && q.pose !== 2) {
+    const sprint = q.sprint || 0;
+    const pitch = clamp(q.pitch || 0, -0.74, 0.74);
+    const recoil = clamp((q.action || 0) / 0.09, 0, 1);
+    const reload = q.reload ? 1 : 0;
+    r.lean =
+      (r.lean || 0) +
+      (-0.077 * sprint +
+        0.21 * pitch +
+        0.038 * recoil -
+        0.043 * reload -
+        (r.lean || 0)) *
+        blend;
+    r.lookDown = (r.lookDown || 0) + (reload - (r.lookDown || 0)) * blend;
+    spine.rotateX(r.lean);
+    spine.rotateY(-0.035 * r.lookDown);
+    head.rotateX(0.31 * pitch - r.lean * 0.73 - 0.16 * r.lookDown);
+    head.rotateY(0.04 * r.lookDown);
+  } else {
+    r.lookDown = r.lean = 0;
+  }
   r.turn += (r.az - r.turn) * blend;
   r.nod += (r.el - r.nod) * blend;
   // As the sight comes up, bias the head toward the comb and narrow

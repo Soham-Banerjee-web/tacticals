@@ -1,3 +1,4 @@
+import { wetSurface } from "./bounce.js";
 import { lakeWaves, wreckPlumes } from "./weather.js";
 import * as T from "three";
 import boat from "./lake.json";
@@ -18,6 +19,21 @@ function prop(s, data, b, tint, glow = 0) {
     ),
   );
   g.setIndex(new T.BufferAttribute(new Uint16Array(f), 1));
+  if (data === boat) {
+    // The supplied mesh was beached at an angle. Level the keel in its
+    // normalised local frame and submerge its base below the wave plane.
+    const p = g.attributes.position;
+    const colors = [];
+    for (let i = 0; i < p.count; i++) {
+      const y = (p.getY(i) + 0.7 * (p.getZ(i) - 0.5) - 0.273) / 0.465;
+      p.setY(i, y);
+      const stripe = y > 0.86 || Math.abs(y - 0.73) < 0.024;
+      const wood = 0.75 + 0.22 * Math.sin(y * 45 + p.getZ(i) * 2);
+      if (stripe) colors.push(0.82, 0.71, 0.5);
+      else colors.push(0.21 * wood, 0.089 * wood, 0.033 * wood);
+    }
+    g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  }
   g.translate(-0.5, 0, -0.5)
     .rotateY(Math.PI / 2)
     .scale(b.w, b.h, b.d);
@@ -26,7 +42,8 @@ function prop(s, data, b, tint, glow = 0) {
     s,
     g,
     new T.MeshStandardMaterial({
-      color: tint,
+      color: data === boat ? 0xffffff : tint,
+      vertexColors: data === boat,
       roughness: 0.6,
       metalness: 0.35,
       side: T.DoubleSide,
@@ -47,6 +64,7 @@ export function field(
   rand,
   signboard,
   glass,
+  lite,
 ) {
   const { id, X, Z } = m,
     ice = id === 5,
@@ -136,24 +154,6 @@ export function field(
       s.add(light);
     }
   }
-  if (ice || id === 6) {
-    for (let j = 0; j < 37; j++) {
-      const a = (j * 6.283) / 37,
-        ht = 12 + rand() * 34;
-      const g = new T.ConeGeometry(21, ht, 12, 6);
-      const p = g.attributes.position;
-      for (let i = 0; i < p.count; i++)
-        p.setY(i, p.getY(i) + Math.sin(p.getX(i) * 2 + p.getZ(i)) * 2);
-      g.computeVertexNormals();
-      hard.put(
-        g,
-        ice ? 0xdfedff : 0x6b8178,
-        Math.cos(a) * 83,
-        ht * 0.4,
-        Math.sin(a) * 83,
-      );
-    }
-  }
   if (id === 6) {
     const water = mesh(
       s,
@@ -167,33 +167,10 @@ export function field(
     water.receiveShadow = true;
     water.rotation.x = -Math.PI / 2;
     water.position.y = -0.018;
-    return lakeWaves(water.material);
+    const flow = lakeWaves(water.material);
+    wetSurface(water, dome.material.map, true, lite, false);
+    return flow;
   }
   if (id === 8) return wreckPlumes(s, m.boxes);
-  if (!ice && !night) return () => {};
-  const pts = new Float32Array(1500 * 3);
-  for (let i = 0; i < pts.length; i += 3)
-    pts.set([(rand() - 0.5) * X * 2, rand() * 15, (rand() - 0.5) * Z * 2], i);
-  const a = new T.BufferAttribute(pts, 3);
-  const flakes = new T.Points(
-    new T.BufferGeometry().setAttribute("position", a),
-    new T.PointsMaterial({
-      size: ice ? 0.087 : 0.04,
-      color: ice ? 0xffffff : 0x7bc9ff,
-      transparent: true,
-      opacity: 0.69,
-      depthWrite: false,
-    }),
-  );
-  s.add(flakes);
-  let last = 0;
-  return (time) => {
-    const dt = Math.min(0.1, Math.max(0, time - last));
-    last = time;
-    for (let i = 0; i < pts.length; i += 3) {
-      pts[i + 1] = (15 + pts[i + 1] - dt * (ice ? 1.72 : 10)) % 15;
-      pts[i] += dt * 0.5 * Math.sin(time + i);
-    }
-    a.needsUpdate = true;
-  };
+  return () => {};
 }

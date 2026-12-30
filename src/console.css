@@ -1182,3 +1182,141 @@ dialog button:focus-visible {
     animation: none !important;
   }
 }
+
+/* Projected weapon sockets, above the preview but below controls. */
+#railLinks,
+#railLinks svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+}
+#railLinks path {
+  stroke: #d6e9ef95;
+  stroke-width: 1;
+  fill: none;
+}
+#railLinks circle {
+  stroke: #e7eff4;
+  stroke-width: 1;
+  fill: #233441;
+}
+#home #railLinks button {
+  position: absolute;
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+  padding: 0.36em 0.72em;
+  background: #0c1c2ce6;
+  color: #e0eef2;
+  border: 1px solid #97b5c582;
+  line-height: 1;
+  font: clamp(11px, 1.48vmin + 0.36vw, 18px) UI;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+#home #railLinks button::before {
+  content: "+";
+  color: var(--ice);
+  margin-right: 0.37em;
+}
+#home #railLinks button.ready::before {
+  content: "◆";
+  font-size: 0.7em;
+  color: var(--y);
+}
+#home #railLinks button:hover,
+#home #railLinks button:focus-visible {
+  border-color: var(--y);
+  color: var(--y);
+}
+#home #bench,
+#home #stats,
+#home #zoom,
+#home #slots {
+  z-index: 1;
+}
+#home #stats .compareTo {
+  display: flex;
+  width: 100%;
+  background: #0612208a;
+  margin: 0.38em 0 0.55em;
+  padding: 0;
+  border: 1px solid #bfd5e238;
+}
+#home #stats .compareTo button {
+  flex: 1;
+  font: clamp(11px, 2.25vh, 17px) UI;
+  color: #bbcedb;
+  line-height: 1.1;
+  padding: 0.44em 0.15em;
+  background: none;
+  letter-spacing: 0.035em;
+}
+#home #stats .compareTo button[aria-pressed="true"] {
+  background: #e4b7422e;
+  color: #ffdd67;
+  box-shadow: inset 0 -2px var(--y);
+}
+#home #stats .compareTo + small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+@media (max-aspect-ratio: 6/5) {
+  #home #railLinks button {
+    padding: 0.33em 0.4em;
+    font-size: clamp(10px, 1.5vmin, 13px);
+  }
+}
+@media (max-height: 375px) and (orientation: landscape) {
+  #home #railLinks button {
+    font-size: 10px;
+    padding: 0.22em 0.5em;
+  }
+  #home #slots button {
+    flex-direction: row;
+    font-size: 11px;
+  }
+  #home #slots svg {
+    width: 38%;
+  }
+  #home #zoom {
+    bottom: 15%;
+  }
+}
+
+#hud #scope {
+  background: radial-gradient(
+    circle,
+    transparent 34vmin,
+    #14191f99 36.2vmin,
+    #070a0d 37.2vmin,
+    #39424d 37.4vmin,
+    #080b10 38.3vmin,
+    #292f34 38.5vmin,
+    #030509 40vmin
+  );
+}
+#hud #scope:before {
+  width: 74vmin;
+  height: 74vmin;
+  background:
+    radial-gradient(ellipse at 20% -14%, #89bdea4a, transparent 49%),
+    radial-gradient(ellipse at 72% 105%, #ffa35a22, transparent 35%);
+  box-shadow: inset var(--glintX) var(--glintY) var(--collar) #01040be8;
+}
+#hud #scope:after {
+  content: none;
+}
+#hud #scope svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 74vmin;
+  height: 74vmin;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+#hud:has(#scope:not([hidden])) #cross {
+  visibility: hidden;
+}

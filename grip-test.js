@@ -22,7 +22,11 @@ try {
   await p.route("**/lab.html", (r) =>
     r.fulfill({ contentType: "text/html", body: "<body></body>" }),
   );
-  await p.goto("http://localhost:8090/lab.html");
+  await p.route("**/assets/*", (r) => {
+    const file = new URL(r.request().url()).pathname.split("/").pop();
+    return r.fulfill({ path: "docs/assets/" + file });
+  });
+  await p.goto("http://localhost/lab.html");
   await p.addScriptTag({ content: out.outputFiles[0].text });
   const { pictures, ...report } = await p.evaluate(
     (video) => run(video),

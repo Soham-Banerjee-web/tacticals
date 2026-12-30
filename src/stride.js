@@ -73,13 +73,19 @@ export function stride(actor, p, m, dt, dx, dz) {
   if (!p.grounded || p.slide || p.pose === 2 || distance > 1 || dt > 0.18) {
     a.weight = 0;
     a.heading = undefined;
-    for (const leg of a.legs) leg.anchor = null;
+    a.velocity = null;
+    a.transfer = null;
+    a.settle = 0;
+    for (const leg of a.legs) {
+      leg.anchor = null;
+      leg.lockYaw = undefined;
+    }
     return;
   }
   a.saved = a.bones.map((b) => [b, b.position.clone(), b.quaternion.clone()]);
   const sprint = p.sprint || 0,
     crouch = p.pose === 1;
-  const strideLength = crouch ? 0.93 : 1.43 + 0.59 * sprint;
+  const strideLength = crouch ? 1.06 : 1.61 + 0.74 * sprint;
   const moving = distance > 0.0001;
   const response = 1 - Math.exp(-18 * dt);
   a.weight += ((moving ? 1 : 0) - a.weight) * response;
@@ -91,12 +97,29 @@ export function stride(actor, p, m, dt, dx, dz) {
   const lateralTravel = Math.abs(
     a.dir.dot(v(1, 0, 0).applyQuaternion(g.quaternion)),
   );
-  const length = strideLength * (1 - 0.29 * lateralTravel);
+  // Keep takeoff cadence proportional to distance, even when the clip
+  // switches from running to reloading or the player starts backpedalling.
+  const length = strideLength * (1 - 0.19 * lateralTravel);
   a.phase = (a.phase + distance / length) % 1;
   const step = Math.sin(a.phase * 2 * Math.PI) * a.weight;
   const local = a.dir.clone().applyQuaternion(g.quaternion.clone().invert());
   const turn = local.x * a.weight;
   const lag = pivot(a, g, dt, moving || a.weight > 0.12);
+  const velocity = v(dx, 0, dz)
+    .multiplyScalar(1 / Math.max(0.001, dt))
+    .clampLength(0, 9);
+  a.velocity ??= velocity.clone();
+  const accel = velocity
+    .clone()
+    .sub(a.velocity)
+    .applyQuaternion(g.quaternion.clone().invert());
+  a.velocity.lerp(velocity, 1 - Math.exp(-7 * dt));
+  a.transfer ??= v();
+  a.transfer.lerp(accel.clampLength(0, 3), response);
+  actor.rig?.spine.rotateZ(-0.028 * a.transfer.x);
+  actor.rig?.spine.rotateX(0.027 * a.transfer.z);
+  a.hips.position.z += 0.005 * a.transfer.z;
+  a.hips.position.x += 0.006 * a.transfer.x;
   a.hips.rotateY(0.27 * turn + 0.088 * step + 0.62 * lag);
   actor.rig?.spine.rotateY(-0.62 * lag);
   a.hips.position.y -= crouch
@@ -121,12 +144,20 @@ export function stride(actor, p, m, dt, dx, dz) {
       .addScaledVector(forward, -side * 0.042);
     if (ankleTurn)
       rest.sub(g.position).applyAxisAngle(up, ankleTurn).add(g.position);
-    const contact = 0.39 - 0.12 * sprint;
+    const contact =
+      (crouch ? 0.45 : 0.347 - 0.112 * sprint) * (1 - 0.14 * lateralTravel);
     const reach = length * contact * 0.5;
     const landing = rest.clone().addScaledVector(a.dir, reach);
     const swing = MathUtils.clamp((phase - contact) / (1 - contact), 0, 1);
-    if (!leg.anchor || phase < leg.phase || a.weight < 0.04)
+    const touch = !leg.anchor || phase < leg.phase || a.weight < 0.04;
+    const requestedYaw = g.rotation.y - 0.12 * side - 0.31 * turn + ankleTurn;
+    if (touch) {
       leg.anchor = landing.clone().addScaledVector(a.dir, -phase * length);
+      leg.lockYaw = requestedYaw;
+    }
+    const planted = 1 - smooth(MathUtils.clamp(swing / 0.62, 0, 1));
+    const lock =
+      angle((leg.lockYaw ?? requestedYaw) - requestedYaw) * planted * a.weight;
     leg.phase = phase;
     const foot = leg.anchor
       .clone()
@@ -137,10 +168,25 @@ export function stride(actor, p, m, dt, dx, dz) {
     if (separation < 0.071)
       foot.addScaledVector(right, side * (0.071 - separation));
     const y = ground(m, foot.x, foot.z, p.y + 0.3);
+    // Probe one step ahead during swing to clear risers before the toe
+    // reaches their vertical face. Ignore walls above the step height.
+    const next = swing > 0 ? ground(m, landing.x, landing.z, p.y + 0.3) : y;
+    const stair =
+      Math.max(0, Math.min(0.3, next - y)) * Math.sin(Math.PI * swing);
+    const along = -local.z * a.weight;
+    const soleRoll =
+      along *
+      (0.18 * Math.exp(-Math.pow(phase / 0.051, 2)) -
+        0.28 * Math.sin(2 * Math.PI * swing) +
+        0.17 * smooth(MathUtils.clamp((swing - 0.79) / 0.21, 0, 1)));
+    const toeClearance =
+      Math.abs(Math.sin(soleRoll)) * (soleRoll < 0 ? 0.119 : 0.067);
     foot.y =
       MathUtils.clamp(y, p.y - 0.19, p.y + 0.3) +
       0.096 +
       leg.lift +
+      stair +
+      toeClearance +
       Math.sin(Math.PI * swing) *
         (0.105 + 0.105 * sprint) *
         a.weight *
@@ -153,15 +199,13 @@ export function stride(actor, p, m, dt, dx, dz) {
       .multiply(
         new Quaternion().setFromAxisAngle(
           v(0, 1, 0),
-          -0.12 * side - 0.35 * turn + ankleTurn,
+          -0.12 * side -
+            0.31 * turn +
+            ankleTurn +
+            MathUtils.clamp(lock, -0.51, 0.51),
         ),
       );
-    ankle.multiply(
-      new Quaternion().setFromAxisAngle(
-        v(1, 0, 0),
-        -0.28 * Math.sin(2 * Math.PI * swing) * a.weight,
-      ),
-    );
+    ankle.multiply(new Quaternion().setFromAxisAngle(v(1, 0, 0), soleRoll));
     Object.assign(leg, { foot, pole, ankle });
     const hip = leg.upper.getWorldPosition(v()),
       knee = leg.elbow.getWorldPosition(v());

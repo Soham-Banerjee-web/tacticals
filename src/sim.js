@@ -687,6 +687,9 @@ export class Match {
     this.level = levels[settings.difficulty] || levels[1];
     this.score = [0, 0];
     this.noises = [];
+    this.contacts = [new Map(), new Map()];
+    this.tactics = { relays: 0, evades: 0, bursts: 0, resupply: 0 };
+
     this.decisions = {
       cover: 0,
       flank: 0,
@@ -809,6 +812,17 @@ export class Match {
         if (teams[p.team] >= 6) p.team = 1 - p.team;
       }
       const seat = this.teams ? teams[p.team]++ * 2 + p.team : i;
+      p.assignment = this.teams ? Math.floor(seat / 2) : i;
+      if (p.bot && !this.range) {
+        // Mirror the equipment distribution across the teams, including
+        // public lobbies where the human seats may belong to either side.
+        const slot = p.assignment % 6;
+        p.k.w = [0, 1, 3, 2, 0, 3][slot];
+        p.k.sak = +(slot === 4);
+        p.k.minimi = +(slot === 5);
+        p.k.optic = p.k.w === 2 ? 2 : 1;
+        p.k.gren = +(slot === 1 || slot === 4);
+      }
       this.players.push(p);
       this.spawn(
         p,
@@ -870,6 +884,8 @@ export class Match {
       trigger: false,
       queued: null,
       grounded: true,
+      jumpBuffer: 0,
+      ledgeGrace: 0,
       reserves: {},
       ammo: cap(p),
       stock: cap(p) * 4,
@@ -908,7 +924,9 @@ export class Match {
       goal: null,
       task: "",
       until: 0,
-      think: 0,
+      damageSource: null,
+      burstEnd: 0,
+      burstStart: 0,
       throwAt: this.t + 2.2,
       heard: null,
       aim: 0,
@@ -939,6 +957,12 @@ export class Match {
     }
     q.hp = Math.max(0, q.hp - amt);
     q.last = this.t;
+    if (q.bot && p !== q) {
+      // Direction of incoming damage lets an ambushed bot turn toward the
+      // attacker. Retain a snapshot, never a live reference through cover.
+      q.damageSource = { id: p.id, x: p.x, y: p.y, z: p.z, t: this.t };
+      q.next = Math.min(q.next, this.t + 0.08);
+    }
     if (why !== "thermite" || q.hp <= 0 || this.t >= (q.burnFx || 0)) {
       this.event("hit", p, {
         victim: q.id,
@@ -1274,12 +1298,18 @@ export class Match {
         p.pose = p.pose === 1 ? 0 : 1;
       }
     }
-    if (u.jump && p.grounded) {
+    // A late press can still take off from a ledge and a slightly early
+    // press survives the landing. Consume both windows on takeoff.
+    p.jumpBuffer = u.jump ? 0.105 : Math.max(0, p.jumpBuffer - dt);
+    p.ledgeGrace = p.grounded ? 0.075 : Math.max(0, p.ledgeGrace - dt);
+    if (p.jumpBuffer && p.ledgeGrace) {
+      p.jumpBuffer = p.ledgeGrace = 0;
       if (p.pose) {
         p.pose = 0;
         p.slide = 0;
       } else {
         if (
+          p.grounded &&
           u.f > 0.3 &&
           p.h >= 1.79 &&
           p.stamina >= 9 &&
@@ -1382,6 +1412,9 @@ export class Match {
     else if (p.sprinting && pressed) {
       p.raise = w.delay;
       if (!p.bot && p.cd <= w.delay) p.queued = u.fire ? "ads" : "hip";
+    } else if (!p.bot && pressed && p.cd > 0 && p.cd <= 0.065) {
+      // Preserve an early follow-up tap, without buffering long cooldowns.
+      p.queued = u.fire ? "ads" : "hip";
     }
     const firing = p.trigger || !!p.queued;
     let ads =
@@ -1437,7 +1470,8 @@ export class Match {
       if (!p.stamina) p.winded = true;
     } else if (!p.recover) p.stamina = Math.min(100, p.stamina + dt * 17);
     p.sprint +=
-      ((p.sprinting ? 1 : 0) - p.sprint) * Math.min(1, dt * (ads ? 22 : 10));
+      ((p.sprinting ? 1 : 0) - p.sprint) *
+      (1 - Math.exp(-dt * (ads || firing ? 30 : p.sprinting ? 11 : 17)));
     let x = u.r || 0,
       z = u.f || 0,
       len = Math.max(1, Math.hypot(x, z)),
@@ -1450,6 +1484,9 @@ export class Match {
     if (p.slide) {
       x = 0;
       z = 1;
+      // Let a small amount of lateral pressure steer the slide without
+      // rotating its momentum when the camera turns to track a target.
+      p.heading += clamp(u.r || 0, -1, 1) * dt * p.slide * 1.24;
       yaw = p.heading;
       speed = 10.7 * Math.exp(-1.95 * (0.68 - p.slide));
     }
@@ -1460,16 +1497,25 @@ export class Match {
     }
     const ox = p.x,
       oz = p.z,
-      dx = (x * Math.cos(yaw) + z * Math.sin(yaw)) * speed * dt,
-      dz = (x * Math.sin(yaw) - z * Math.cos(yaw)) * speed * dt;
-    // Carry horizontal momentum in air. Short ground easing limits instant
-    // direction reversals without delaying the first step or a slide.
-    const blend =
-      p.slide || p.slash
-        ? 1
-        : 1 - Math.exp(-(p.grounded ? (dx || dz ? 36 : 48) : 6) * dt);
-    p.mx += (dx / dt - p.mx) * blend;
-    p.mz += (dz / dt - p.mz) * blend;
+      dx = (x * Math.cos(yaw) + z * Math.sin(yaw)) * speed,
+      dz = (x * Math.sin(yaw) - z * Math.cos(yaw)) * speed;
+    // Quick initial response, controlled counter-strafe and longer follow-
+    // through on a sprint. In the air, releasing movement retains momentum.
+    const reverse = dx * p.mx + dz * p.mz < 0;
+    const response = !p.grounded
+      ? dx || dz
+        ? 6
+        : 2.1
+      : !dx && !dz
+        ? 52
+        : reverse
+          ? 33
+          : p.sprinting
+            ? 25
+            : 45;
+    const blend = p.slide || p.slash ? 1 : 1 - Math.exp(-response * dt);
+    p.mx += (dx - p.mx) * blend;
+    p.mz += (dz - p.mz) * blend;
     if (!move(this.m, p, p.x + p.mx * dt, p.z)) p.mx = 0;
     if (!move(this.m, p, p.x, p.z + p.mz * dt)) p.mz = 0;
     const wasGrounded = p.grounded;
@@ -1489,7 +1535,8 @@ export class Match {
     const traveled = Math.hypot(p.x - ox, p.z - oz);
     p.seq += traveled * 2;
     p.stride += traveled;
-    p.motion += ((traveled > 0.001 ? 1 : 0) - p.motion) * Math.min(1, dt * 14);
+    const effort = clamp(traveled / (Math.max(dt, 0.0001) * 1.95), 0, 1);
+    p.motion += (effort - p.motion) * (1 - Math.exp(-dt * 18));
     if (p.slide) p.stride = 0;
     if (p.slide && !sliding) this.event("slide", p, { pos: eye(p) });
     if (p.stride > (p.sprinting ? 1.65 : 1.22) && p.grounded) {
@@ -1509,17 +1556,54 @@ export class Match {
     if (now >= p.next || (q && q.hp <= 0)) {
       p.next = now + 0.18 + Math.random() * 0.095;
       let enemies = this.players.filter(
-        (v) => v !== p && !this.allies(v, p) && v.hp > 0 && !v.inv,
+        (v) =>
+          v !== p && !v.offline && !this.allies(v, p) && v.hp > 0 && !v.inv,
       );
       enemies.sort((a, b) => dist(a, p) - dist(b, p));
-      let seen = enemies.find((v) => clear(this.m, o, eye(v)));
-      if (!seen || p.target !== seen.id) p.aim = 0;
+      const source = p.damageSource;
+      const recent = source && now - source.t < 1.6;
+      const sees = (v) => {
+        const dx = v.x - p.x,
+          dz = v.z - p.z;
+        // Peripheral awareness does not give a silent target behind the
+        // operator away. Recent attackers, close quarters and UAV override.
+        if (
+          Math.hypot(dx, dz) > 3 &&
+          !p.uav &&
+          !(recent && source.id === v.id) &&
+          p.target !== v.id &&
+          dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw) <
+            -0.12 * Math.hypot(dx, dz)
+        )
+          return false;
+        return clear(this.m, o, eye(v));
+      };
+      // Maintain a firing solution unless a closer threat enters melee range.
+      let seen =
+        q &&
+        enemies.includes(q) &&
+        dist(p, enemies[0]) + 3 > dist(p, q) &&
+        sees(q)
+          ? q
+          : enemies.find(sees);
+      if (!seen || p.target !== seen.id) p.aim = p.burstEnd = p.burstStart = 0;
       p.target = seen?.id ?? null;
       q = seen;
       p.visible = !!q;
       if (q) {
         p.memory = vec(q.x, q.y, q.z);
         p.expires = now + 3.8;
+        if (this.teams) {
+          this.contacts[p.team].set(p.id, {
+            point: p.memory,
+            enemy: q.id,
+            t: now,
+          });
+        }
+      } else if (recent && source.t > (p.heard ?? -1)) {
+        p.memory = vec(source.x, source.y, source.z);
+        p.heard = source.t;
+        p.expires = source.t + 2;
       } else {
         for (let i = this.noises.length - 1; i >= 0; i--) {
           const sound = this.noises[i],
@@ -1540,10 +1624,46 @@ export class Match {
           break;
         }
       }
+      // Share short-lived sightings within the squad. Hand off a location,
+      // never a target ID to shoot. A relay must be confirmed visually.
+      if (!q && this.teams && now >= p.expires) {
+        let best = 40,
+          report;
+        for (const [who, contact] of this.contacts[p.team]) {
+          const age = now - contact.t;
+          if (
+            who === p.id ||
+            age > 1.55 ||
+            age < 0.16 ||
+            !this.players[contact.enemy]?.hp
+          )
+            continue;
+          const cost = dist(p, contact.point) + age * 6;
+          if (cost < best) {
+            best = cost;
+            report = contact;
+          }
+        }
+        if (report) {
+          p.memory = report.point;
+          p.expires = report.t + 2.3;
+          this.tactics.relays++;
+        }
+      }
       const focus = now < p.expires ? p.memory : null;
-      if (p.goal && Math.hypot(p.x - p.goal.x, p.z - p.goal.z) < 1.1) {
+      if (focus && p.task === "patrol") p.until = now;
+      if (p.task === "evade") p.until = now;
+      if (
+        p.goal &&
+        Math.hypot(p.x - p.goal.x, p.z - p.goal.z) <
+          (p.task === "cover" ? 0.58 : 1.1)
+      ) {
         p.goal = null;
-        p.until = now;
+        if (p.task === "cover") {
+          // Stay low long enough to finish reloading before peeking again.
+          p.task = "shelter";
+          p.until = now + Math.max(0.54, p.reload);
+        } else p.until = now;
       }
       if (p.until <= now) {
         p.goal = null;
@@ -1556,8 +1676,14 @@ export class Match {
             this.decisions.cover++;
           }
         }
-        if (!p.goal && focus && dist(focus, p) > 5 && Math.random() < 0.45) {
-          let side = p.id % 2 ? 1 : -1,
+        if (
+          !p.goal &&
+          focus &&
+          dist(focus, p) > 5 &&
+          Math.random() < [0.5, 0.78, 0.16, 0.28][p.k.w]
+        ) {
+          // Alternating assignments split each squad across both flanks.
+          let side = p.assignment % 2 ? 1 : -1,
             theta = Math.atan2(focus.z - p.z, focus.x - p.x);
           p.goal = vec(
             clamp(
@@ -1585,18 +1711,20 @@ export class Match {
         }
         if (!p.goal) p.until = now + 0.78;
       }
-      if (q && p.task === "patrol") {
-        p.goal = null;
-        p.until = 0;
-      }
-      if (this.mode && (!q || p.hp > 42)) {
+      if (
+        this.mode &&
+        (!q || p.hp > 42) &&
+        p.task !== "cover" &&
+        p.task !== "shelter"
+      ) {
         const active = this.sites.filter((a) => a.active);
         const target =
-          active.length === 1
-            ? active[0]
-            : active[(Math.floor(p.id / 2) + 1) % 3];
-        if (dist(p, target) > 1.4) {
-          p.goal = target;
+          active.length === 1 ? active[0] : active[(p.assignment + 1) % 3];
+        // Capture from independent reachable positions. A team must still
+        // occupy the actual scoring radius, including when contesting it.
+        const station = stationFor(this.m, target, p.assignment, p.team);
+        if (dist(p, station) > 1 || dist(p, target) > 3.25) {
+          p.goal = station;
           p.task = "objective";
           p.until = now + 0.4;
         } else {
@@ -1604,40 +1732,111 @@ export class Match {
           p.task = "hold";
         }
       }
-      const dest = p.task === "hold" ? null : p.goal || (!q && focus);
+      for (const b of this.bombs) {
+        if (
+          (b.hot ? !b.stuck || b.follow === p.id : b.life > 1.5) ||
+          this.allies(p, this.players[b.id])
+        )
+          continue;
+        const dx = p.x - b.x,
+          dz = p.z - b.z;
+        const range = Math.max(0.02, Math.hypot(dx, dz));
+        if (range > (b.hot ? 3.6 : 5.2) || !clear(this.m, o, b)) continue;
+        p.goal = vec(p.x + (6 * dx) / range, p.y, p.z + (6 * dz) / range);
+        p.task = "evade";
+        p.until = now + 0.3;
+        this.tactics.evades++;
+        break;
+      }
+      const dest =
+        p.task === "hold" || p.task === "shelter"
+          ? null
+          : p.goal || (!q && focus);
       p.path = dest ? route(this.m, p, dest) : null;
     }
     let u = {};
-    if (!q) {
-      if (p.pose === 1) u.crouch = true;
-      if (p.path) {
-        p.yaw = Math.atan2(p.path.x - p.x, p.z - p.path.z);
-        u.f = 0.85;
-        u.run = p.task === "flank" || p.task === "objective";
+    const fleeing = p.task === "evade";
+    const orient = (x, z, pitch) => {
+      const d = Math.atan2(x - p.x, p.z - z) - p.yaw,
+        error = Math.atan2(Math.sin(d), Math.cos(d)),
+        step = dt * (q ? 7.9 : 6);
+      p.yaw += clamp(error, -step, step);
+      p.pitch += clamp(pitch - p.pitch, -step * 0.55, step * 0.55);
+      return Math.abs(error) < step + 0.012;
+    };
+    const follow = (speed) => {
+      const dx = p.path.x - p.x,
+        dz = p.path.z - p.z;
+      const angle = Math.atan2(dx, -dz) - p.yaw;
+      // Brake at the end of a nav segment instead of repeatedly overshooting
+      // a one-metre node while waiting for the next navigation update.
+      if (Math.hypot(dx, dz) < 0.24) {
+        p.next = Math.min(p.next, now + 0.035);
+        speed *= 0.42;
       }
-      p.pitch = 0;
+      u.f = Math.cos(angle) * speed;
+      u.r = Math.sin(angle) * speed;
+    };
+    if (!q || fleeing) {
+      const low = p.task === "shelter";
+      if (low !== (p.pose === 1)) {
+        u.crouch = true;
+        if (low) this.decisions.crouch++;
+      }
+      if (low && p.memory) {
+        orient(p.memory.x, p.memory.z, 0);
+      } else if (p.path) {
+        const look = !fleeing && !q && p.expires > now ? p.memory : p.path;
+        orient(look.x, look.z, 0);
+        follow(fleeing ? 1 : 0.86);
+        u.run =
+          u.f > 0.6 &&
+          (fleeing || p.task === "flank" || p.task === "objective");
+      } else if (p.task === "hold") {
+        // Guard a captured area by scanning the approaches.
+        p.yaw += dt * (p.assignment % 2 ? 0.76 : -0.76);
+      }
+      if (
+        !fleeing &&
+        !p.reload &&
+        p.stock &&
+        p.ammo > 0 &&
+        p.ammo <= 0.26 * cap(p)
+      ) {
+        u.reload = true;
+        this.tactics.resupply++;
+      }
       return u;
     }
     const target = eye(q),
       l = Math.hypot(q.x - p.x, q.z - p.z);
-    p.yaw = Math.atan2(q.x - p.x, p.z - q.z);
-    p.pitch = Math.atan2(target.y - o.y - 0.17 * q.h, l);
+    const aligned = orient(
+      q.x,
+      q.z,
+      Math.atan2(target.y - o.y - 0.17 * q.h, l),
+    );
     p.aim += dt;
-    const crouching = !p.path && l > 4 && Math.sin(now * 1.88 + p.id) > 0.19;
+    const crouching =
+      p.task === "shelter" ||
+      (!p.path && l > 4 && Math.sin(now * 1.88 + p.id) > 0.19);
     if (crouching !== (p.pose === 1)) {
       u.crouch = true;
       if (crouching) this.decisions.crouch++;
     }
-    if (p.path) {
-      const angle = Math.atan2(p.path.x - p.x, p.z - p.path.z) - p.yaw;
-      u.f = Math.cos(angle);
-      u.r = Math.sin(angle);
-    } else {
-      u.f = l > 14 ? 0.52 : l < 3 ? -0.6 : 0;
-      u.r = Math.sin(now * 2.25 + p.id) * 0.64;
+    if (p.path) follow(1);
+    else if (p.task !== "shelter") {
+      const reach = [15, 8, 26, 19][p.k.w];
+      u.f =
+        p.task === "hold" ? 0 : l > reach ? 0.54 : l < reach * 0.32 ? -0.62 : 0;
+      u.r = Math.sin(now * 2.25 + p.id) * (p.task === "hold" ? 0.32 : 0.64);
       if (Math.abs(u.r) > 0.4) this.decisions.strafe++;
     }
-    if (p.aim > difficulty.reaction) {
+    u.aim = p.aim > difficulty.reaction * 0.44;
+    if (aligned && p.aim > difficulty.reaction && !p.reload) {
+      if (p.cd <= dt && !clear(this.m, o, target)) {
+        p.next = now;
+        return u;
+      }
       if (now > p.throwAt && l > 6 && l < 24 && p.grenades && !p.cd) {
         p.throwAt = now + 3;
         if (Math.random() < difficulty.grenade) {
@@ -1648,7 +1847,19 @@ export class Match {
           return u;
         }
       }
-      u.fire = Math.sin(now * 3.15 + p.id) > -0.52;
+      if (now >= p.burstStart && !p.cd && p.ammo) {
+        const interval = (60 / spec(p.k).rpm) * difficulty.pace;
+        const rounds =
+          [3, 5, 1, 6][p.k.w] +
+          (p.k.w === 2 ? 0 : Math.floor(Math.random() * 3));
+        p.burstEnd = now + interval * (rounds - 0.5);
+        p.burstStart =
+          now +
+          interval * rounds +
+          (p.k.w === 2 ? 0 : 0.17 + Math.random() * 0.27);
+        this.tactics.bursts++;
+      }
+      u.fire = now < p.burstEnd;
       if (p.air && l > 8) u.air = true;
       else if (p.drone && l > 9) u.drone = true;
     }
@@ -1719,6 +1930,28 @@ export class Match {
   }
 }
 
+// Resolve slots once per map and side. Keep this cache out of the network
+// objective objects so the host sends only the score and capture state.
+function stationFor(m, site, seat, team) {
+  const key = site.name + seat + team;
+  m.stations ??= new Map();
+  if (m.stations.has(key)) return m.stations.get(key);
+  const angle = (seat * Math.PI) / 3 + team * Math.PI;
+  const x = site.x + Math.cos(angle) * 1.85,
+    z = site.z + Math.sin(angle) * 1.85;
+  let best = Infinity,
+    choice = site;
+  for (const a of m.grid.values()) {
+    if (a.n.length < 2 || dist(a, site) > 2.4) continue;
+    const d = (a.x - x) ** 2 + (a.z - z) ** 2;
+    if (d < best) {
+      choice = vec(a.x, a.y, a.z);
+      best = d;
+    }
+  }
+  m.stations.set(key, choice);
+  return choice;
+}
 // Cache a navigable grid for the bots. Steps and cover share the movement collision model.
 function route(m, p, q) {
   if (!m.grid) {
