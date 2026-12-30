@@ -10,7 +10,12 @@ const js = await build({
   define: { DEBUG: process.env.DEBUG_GAME === "1" ? "true" : "false" },
 });
 let html = fs.readFileSync("src/index.html", "utf8");
-html = html.replace("COMBAT_CSS", () => fs.readFileSync("src/combat.css","utf8"));
+html = html.replace("COMBAT_CSS", () =>
+  fs.readFileSync("src/combat.css", "utf8"),
+);
+html = html.replace("CONSOLE_CSS", () =>
+  fs.readFileSync("src/console.css", "utf8"),
+);
 html = html.replace("ASSET_CONFIG", () =>
   fs.readFileSync("src/manifest.js", "utf8"),
 );

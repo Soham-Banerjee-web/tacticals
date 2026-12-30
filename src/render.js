@@ -1,9 +1,10 @@
+import { FieldLivery } from "./finish.js";
 import { daylight } from "./daylight.js";
-import { carry, hinge } from "./grips.js";
+import { carry } from "./grips.js";
 import { collapse } from "./collapse.js";
 import { Traces } from "./debris.js";
 import { impact, anatomy, restore, animateBody } from "./motion.js";
-import { animateReload, animateHands } from "./reload.js";
+import { animateReload, animateHands, solveSleeves } from "./reload.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { Arsenal, Crowd, gunKey, operatorKey, equipped } from "./assets.js";
 import * as T from "three";
@@ -28,6 +29,7 @@ import {
   dist,
   clear,
   ground,
+  floor,
   clamp,
   vec,
 } from "./sim.js";
@@ -67,15 +69,85 @@ const dot = new T.MeshBasicMaterial({
   polygonOffsetFactor: -2,
   side: T.DoubleSide,
 });
-const circle = new T.CircleGeometry(0.5, 18),
+const circle = new T.PlaneGeometry(1, 1),
   box = new T.BoxGeometry(),
   sparkMat = new T.MeshBasicMaterial({ vertexColors: false }),
   shadowM = new T.MeshBasicMaterial({
-    color: 0x101214,
+    color: 0x0a1016,
     transparent: true,
-    opacity: 0.27,
     depthWrite: false,
+    map: tex(96, (ctx, n) => {
+      const f = ctx.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+      f.addColorStop(0, "#ffffffa6");
+      f.addColorStop(0.36, "#ffffff6a");
+      f.addColorStop(0.71, "#ffffff1f");
+      f.addColorStop(1, "#ffffff00");
+      ctx.fillStyle = f;
+      ctx.fillRect(0, 0, n, n);
+    }),
   });
+// One instanced draw for body and boot contact. Project onto the local
+// terrain plane rather than letting the texture cut across a slope.
+const shadowUp = V(0, 1, 0),
+  shadowNormal = V(),
+  shadowRotation = new T.Quaternion();
+function contact(view, map, q, actor, count, prone) {
+  const sh = view.shadowPose,
+    yaw = prone ? q.legYaw : q.yaw;
+  const pitch = shadowRotation.setFromAxisAngle(shadowUp, -yaw);
+  const stamp = (x, z, height, w, d) => {
+    const base = ground(map, x, z, height + 0.16);
+    if (height - base > 0.44) return;
+    // Interior finish and paved curbs sit above the terrain.
+    let y = base + 0.018;
+    if (
+      map.id >= 3 &&
+      map.boxes.some(
+        (b) =>
+          b.kind === "roof" &&
+          Math.abs(x - b.x) < b.w / 2 &&
+          Math.abs(z - b.z) < b.d / 2,
+      )
+    )
+      y = base + 0.036;
+    if (
+      [4, 7, 8].includes(map.id) &&
+      Math.abs(Math.abs(x) - 5.59) < 0.65 &&
+      base === 0
+    )
+      y = 0.127;
+    sh.position.set(x, y, z);
+    shadowNormal.set(0, 1, 0);
+    if (map.id === 3 && Math.abs(base - floor(map, x, z)) < 0.05) {
+      shadowNormal
+        .set(
+          floor(map, x - 0.5, z) - floor(map, x + 0.5, z),
+          1,
+          floor(map, x, z - 0.5) - floor(map, x, z + 0.5),
+        )
+        .normalize();
+    }
+    sh.quaternion.setFromUnitVectors(shadowUp, shadowNormal).multiply(pitch);
+    sh.rotateX(-PI / 2);
+    sh.scale.set(w, d, 1);
+    sh.updateMatrix();
+    view.shadows.setMatrixAt(count++, sh.matrix);
+  };
+  stamp(
+    q.x - 0.55 * prone * Math.sin(yaw),
+    q.z + 0.55 * prone * Math.cos(yaw),
+    q.y,
+    1.16,
+    1 + 1.22 * prone,
+  );
+  if (actor?.g.visible && q.grounded && !prone && actor.gait?.legs) {
+    for (const leg of actor.gait.legs) {
+      const pos = leg.hand.matrixWorld.elements;
+      stamp(pos[12], pos[14], pos[13], 0.42, 0.61);
+    }
+  }
+  return count;
+}
 function dispose(g) {
   if (!g) return;
   g.removeFromParent();
@@ -235,6 +307,7 @@ export class View {
     }
     this.objectives = [];
     this.crowd?.dispose();
+    this.livery?.dispose();
     this.world?.s.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
     });
@@ -252,6 +325,7 @@ export class View {
     this.collapses = [];
     this.traces = new Traces(s, this.world.m, dot);
     this.crowd = new Crowd(s);
+    this.livery = new FieldLivery(this.daylight);
     for (let key in this.assets.models) this.install(key);
     this.instances = this.rig.joints.map((p) => {
       let o = p.children[0],
@@ -261,13 +335,11 @@ export class View {
       s.add(a);
       return a;
     });
-    this.shadows = new T.InstancedMesh(circle, shadowM, 12);
+    this.shadows = new T.InstancedMesh(circle, shadowM, 36);
     this.shadows.count = 0;
     this.shadows.frustumCulled = false;
     s.add(this.shadows);
     this.shadowPose = new T.Object3D();
-    this.shadowPose.rotation.x = -PI / 2;
-    this.shadowPose.scale.set(1.1, 0.72, 1);
     this.units = [];
     this.fx = [];
     this.frags = [];
@@ -401,17 +473,13 @@ export class View {
       g = this.gun(k, false),
       portrait = innerWidth / innerHeight < 0.8;
     r.info.reset();
-    if (lobby) r.clearDepth();
-    else {
-      r.setClearColor(0x131d22);
-      r.clear();
-    }
+    r.clearDepth();
     if (!lobby && !this.inspectOperator && g.parent !== s) s.add(g);
     g.matrixAutoUpdate = true;
     g.rotation.set(
       0.09 * Math.cos(t * 0.35),
-      PI / 2 + this.angle + 0.48 * Math.sin(t * 0.55),
-      -0.1,
+      PI / 2 + this.angle + 0.15 * Math.sin(t * 0.55),
+      -0.012,
       "YXZ",
     );
     const box = this.assets.models[gunKey(k)]?.box;
@@ -453,13 +521,13 @@ export class View {
         0.32 +
         this.angle +
         0.12 * Math.sin(t * (0.51 + k.operator * 0.11));
-      const scale =
-        (portrait
-          ? (lobby ? 0.46 : 0.34) / c.aspect
-          : Math.max(1.02, 1.65 / (c.aspect * 0.525)) * 0.289) *
-        (this.zoom || 1);
+      // Frame the face and both grip points. The equipment camera stays
+      // independent of the world FOV and render scale.
+      const distance = Math.max(1.02, 1.65 / (c.aspect * (portrait ? 1 : .525)));
+      const scale = distance * (portrait ? (lobby ? Math.min(.294, c.aspect*.54) : .16) :
+       lobby ? Math.min(.497,c.aspect*.312) : Math.min(.239,c.aspect*.216)) * (this.zoom || 1);
       root.scale.setScalar(scale);
-      root.position.set(0, -0.89 * scale, 0);
+      root.position.set(0, -(lobby ? 1.285 : .91) * scale, 0);
       root.updateMatrixWorld(true);
       if (!carry(root, g, { adjust: this.display.rig?.adjust }, check)) {
         g.scale.setScalar(scale);
@@ -493,12 +561,8 @@ export class View {
     c.setViewOffset(
       innerWidth,
       innerHeight,
-      portrait
-        ? lobby
-          ? -innerWidth * 0.245
-          : 0
-        : -innerWidth * (lobby ? 0.21 : 0.025),
-      portrait ? innerHeight * (lobby ? 0.238 : 0.27) : 0,
+      portrait ? innerWidth*(lobby?.04:0) : innerWidth * (lobby ? .092 : -.012),
+      portrait ? innerHeight * (lobby ? .085 : .272) : innerHeight*(lobby ? -.008 : this.inspectOperator?.104:0),
       innerWidth,
       innerHeight,
     );
@@ -816,7 +880,7 @@ export class View {
     this.crowd.sim = sim;
     this.crowd.start(c, sim.m);
 
-    let living = 0,
+    let contacts = 0,
       fallbackCount = 0;
     for (let q of sim.players)
       if (q !== p) {
@@ -825,9 +889,12 @@ export class View {
           a = { ...this.rig };
           this.units[q.id] = a;
           a.tag = document.createElement("div");
-          a.tag.className = sim.allies(p, q) ? "tag friend" : "tag";
           $("tags").append(a.tag);
-          a.sh = this.shadowPose;
+        }
+        const allied = sim.allies(p, q);
+        if (a.allied !== allied) {
+          a.allied = allied;
+          a.tag.className = allied ? "tag friend" : "tag";
         }
         const low = clamp((1.2 - q.h) / 0.58, 0, 1) * (q.pose === 2 ? 1 : 0);
         const actor =
@@ -876,19 +943,15 @@ export class View {
           a.g.updateMatrixWorld();
           this.crowd.draw(q, null, gun, dt, sim.t, low, this.shots[q.id], a);
         }
-        a.sh.position.set(
-          q.x,
-          ground(sim.m, q.x, q.z, q.y + 0.01) + 0.014,
-          q.z,
-        );
-        a.sh.updateMatrix();
-        this.shadows.setMatrixAt(living, a.sh.matrix);
+        const unit = this.crowd.actors[q.id];
+        if (unit) this.livery.outfit(unit, allied);
+        if (!unit || unit.g.visible)
+          contacts = contact(this, sim.m, q, unit, contacts, low);
         if (!actor)
           this.instances.forEach((o, i) =>
             o.setMatrixAt(fallbackCount, a.joints[i].matrixWorld),
           );
         if (!actor) fallbackCount++;
-        living++;
         let u = v(q);
         u.y += q.h + 0.22;
         u.project(c);
@@ -940,7 +1003,7 @@ export class View {
     }
     this.crowd.finish();
     for (let a of [...this.instances, this.shadows]) {
-      a.count = a === this.shadows ? living : fallbackCount;
+      a.count = a === this.shadows ? contacts : fallbackCount;
       a.visible = a.count > 0;
       a.instanceMatrix.needsUpdate = true;
     }
@@ -1099,27 +1162,7 @@ export class View {
     animateHands(g, p, t, dt, this.kick, inspect, draw, drift);
     align(g, gunKey(p.k), p.k.optic, ads, this.kick);
     if (scoped) return;
-    for (const arm of g.children) {
-      if (!arm.sleeve) continue;
-      const { joint, side, axis } = arm.sleeve;
-      const wrist = joint.position
-        .clone()
-        .add(arm.position)
-        .applyQuaternion(g.quaternion)
-        .add(g.position);
-      const elbow = hinge(
-        V(side * 0.22, -0.18, 0.06),
-        wrist,
-        V(side * 0.6, -1, 0.1),
-        0.32,
-        0.31,
-      );
-      const direction = elbow
-        .sub(wrist)
-        .normalize()
-        .applyQuaternion(g.quaternion.clone().invert());
-      joint.quaternion.setFromUnitVectors(axis, direction);
-    }
+    solveSleeves(g, hc);
     this.knife.visible = p.slash > 0;
     this.knife.position.set(
       0.35 - 0.68 * (1 - p.slash / 0.31),

@@ -27,7 +27,7 @@ export function gearFinish(root, url, json) {
   if (!map || json.asset.generator !== "Tacticals game adaptation") return;
   root.traverse((o) => {
     if (!o.isSkinnedMesh || !o.geometry.attributes.uv) return;
-    rigGloves(o);
+    rigGloves(o, slot);
     const [n, plates, hardware] = map,
       { position: p, uv } = o.geometry.attributes;
     const surf = new Float32Array(p.count * 3);

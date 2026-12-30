@@ -23,33 +23,147 @@ export function graphics(view) {
   } catch {}
   const panel = document.createElement("dialog");
   panel.id = "qualityPanel";
-  panel.innerHTML =
-    '<form method="dialog"><h2>Graphics</h2><label>Quality<select name="quality"><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Ultra</option><option value="4">Cinematic</option></select></label><label>Render size<select name="res"><option value="0">Native</option><option value="720">720p</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">4K</option></select></label><label>Resolution scale <output></output><input type="range" min="40" max="125" step="5" name="scale"></label><label>Frame limit<select name="rate"><option>60</option><option>90</option><option>120</option></select></label><label>Dynamic resolution<input type="checkbox" name="auto"></label><label>Camera blur · High and above<input type="checkbox" name="blur"></label><label>Performance monitor<input type="checkbox" name="stats"></label><small>High and above enable ambient occlusion and bloom. Large buffers can exceed mobile memory.</small><h2>Radio</h2><label>Local announcer<input type="checkbox" name="announcer"></label><small>Requires an installed English voice.</small><h2>Camera</h2><label>Touch ADS slowdown<input type="checkbox" name="assist"></label><label>Vertical FOV<input type="range" name="fov" min="62" max="100"><output></output></label><label>Head bob<input type="range" name="bob" min="0" max="100"><output></output></label><label>Shake<input type="range" name="shake" min="0" max="100"><output></output></label><label>Motion<input type="range" name="motion" min="0" max="100"><output></output></label><button>Apply</button></form>';
+  const speeds = {
+    look: "Camera",
+    ads: "ADS",
+    iron: "Iron sights",
+    dot: "Mini Red Dot",
+    pso: "PSO-1",
+    bull: "Bullseye",
+    gyro: "Gyroscope",
+  };
+  const range = (label, name, min = 0, max = 100, step = 1) =>
+    `<label>${label}<span><input type="range" name="${name}" min="${min}" max="${max}" step="${step}"><output></output></span></label>`;
+  const check = (label, name) =>
+    `<label>${label}<input type="checkbox" name="${name}"></label>`;
+  const select = (label, name, list) =>
+    `<label>${label}<select name="${name}">${list.map(([value, title]) => '<option value="' + value + '">' + title + "</option>").join("")}</select></label>`;
+  panel.innerHTML = `<form method="dialog"><div class="titleRow"><h2>Settings</h2><button type="button" class="menuIcon" aria-label="Cancel settings" id="dismissSettings"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+  <div class="settingBody"><div class="settingTabs">
+  <button type="button" data-tab="video">Graphics</button><button type="button" data-tab="camera">Camera</button>
+  <button type="button" data-tab="sensitivity">Sensitivity</button><button type="button" data-tab="controls">Controls</button></div>
+  <div class="preferencePages">
+  <section data-page="video">
+  ${select(
+    "Quality",
+    "quality",
+    ["Low", "Medium", "High", "Ultra", "Cinematic"].map((s, i) => [i, s]),
+  )}
+  ${select("Render size", "res", [
+    [0, "Native"],
+    [720, "720p"],
+    [1080, "1080p"],
+    [1440, "1440p"],
+    [2160, "4K"],
+  ])}
+  ${range("Resolution scale", "scale", 40, 125, 5)}
+  ${select("Frame limit", "rate", [
+    [60, "60 FPS"],
+    [90, "90 FPS"],
+    [120, "120 FPS"],
+  ])}
+  ${check("Dynamic resolution", "auto")}${check("Motion blur · High and above", "blur")}${check("Performance monitor", "stats")}
+  <p>High and above enable ambient occlusion and bloom. Use dynamic resolution to limit frame drops.</p></section>
+  <section data-page="camera" hidden>${range("Vertical FOV", "fov", 62, 100)}${range("Head bob", "bob")}${range("Camera shake", "shake")}${range("Weapon motion", "motion")}${check("Touch ADS slowdown", "assist")}</section>
+  <section data-page="sensitivity" hidden>${Object.entries(speeds)
+    .map(([key, label]) => range(label, "sens" + key, 20, 250, 5))
+    .join("")}
+  <p>Optic sensitivity multiplies your ADS setting. Enable the gyroscope in the HUD editor.</p></section>
+  <section data-page="controls" hidden>
+  <button type="button" class="alt" id="settingsHud">Customize HUD</button><button type="button" class="alt" id="settingsHelp">Control guide</button>
+  ${check("Local announcer", "announcer")}<p>Announcements require an English voice installed on this device.</p></section>
+  </div></div><div class="titleRow"><small id="preferencesNote"></small><button class="gold">Apply</button></div></form>`;
   document.body.append(panel);
   const form = panel.firstChild;
+  const tabs = panel.querySelectorAll("[data-tab]");
+  for (const tab of tabs)
+    tab.onclick = () => {
+      for (const item of tabs) item.setAttribute("aria-pressed", item === tab);
+      for (const item of panel.querySelectorAll("[data-page]"))
+        item.hidden = item.dataset.page !== tab.dataset.tab;
+      panel.querySelector(".preferencePages").scrollTop = 0;
+    };
+  $("dismissSettings").onclick = () => panel.close();
   $("graphics").onclick = () => {
     for (const [key, val] of Object.entries(cfg)) {
       const el = form.elements.namedItem(key);
       if (el) el[typeof val === "boolean" ? "checked" : "value"] = val;
     }
+    const current = view.controls.values();
+    for (const key in speeds) form.elements["sens" + key].value = current[key];
     form.oninput = () => {
-      for (const el of form.querySelectorAll("input[type=range]"))
+      for (const el of form.querySelectorAll('input[type="range"]'))
         el.parentElement.querySelector("output").value =
           el.value + (el.name === "fov" ? "°" : "%");
+      $("preferencesNote").textContent = needsRestart()
+        ? "Apply reloads the game"
+        : "";
     };
+    tabs[0].click();
     form.oninput();
     panel.showModal();
   };
-  form.onsubmit = () => {
-    for (const [key, val] of Object.entries(cfg)) {
+  const needsRestart = () =>
+    [
+      "quality",
+      "res",
+      "scale",
+      "rate",
+      "auto",
+      "blur",
+      "stats",
+      "fov",
+      "bob",
+      "shake",
+      "motion",
+      "assist",
+      "announcer",
+    ].some((key) => {
       const el = form.elements.namedItem(key);
-      if (el) cfg[key] = typeof val === "boolean" ? el.checked : +el.value;
-    }
+      return typeof cfg[key] === "boolean"
+        ? cfg[key] !== el.checked
+        : cfg[key] !== +el.value;
+    });
+  function apply() {
+    const next = Object.fromEntries(
+      Object.keys(speeds).map((key) => [
+        key,
+        +form.elements["sens" + key].value,
+      ]),
+    );
     try {
-      localStorage.fieldGraphics = JSON.stringify(cfg);
-    } catch {}
-    location.reload();
+      view.controls.setValues(next);
+      const updated = { ...cfg };
+      for (const [key, val] of Object.entries(cfg)) {
+        const el = form.elements.namedItem(key);
+        if (el)
+          updated[key] = typeof val === "boolean" ? el.checked : +el.value;
+      }
+      localStorage.fieldGraphics = JSON.stringify(updated);
+    } catch {
+      $("preferencesNote").textContent = "Allow site storage to save settings";
+      return false;
+    }
+    panel.close();
+    if (needsRestart()) {
+      location.reload();
+      return false;
+    }
+    return true;
+  }
+  $("settingsHud").onclick = () => {
+    panel.close();
+    view.controls.open();
   };
+  $("settingsHelp").onclick = () => {
+    panel.close();
+    $("help").click();
+  };
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    apply();
+  };
+
   const high = cfg.quality >= 2;
   view.lite = cfg.quality === 0;
   view.config = cfg;

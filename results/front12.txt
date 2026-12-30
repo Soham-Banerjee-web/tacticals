@@ -1,0 +1,201 @@
+Tacticals | Local verification excerpts
+The first three maps in the simulation suite are legacy fixtures only.
+
+node tests.js
+PASS Hit zones and multipliers
+PASS Fire, ADS, recoil control, attachments and reload
+PASS Hip fire stays unzoomed, interrupts sprint and preserves explicit ADS
+PASS Completed slide rises smoothly and stays standing
+PASS Auto-stand waits for slide clearance and respects manual crouch
+PASS Sliding into prone, then stand
+PASS Prone against a tight corner cannot leave the arena
+PASS Climb highrise steps and cross elevated bridge
+PASS Knife lunge rejects weapon switch mid-melee, then permits swap
+PASS Front strike 100 and melee range limit
+PASS Frag cooked in hand self-detonates once and resets on respawn
+PASS Frag bounces off wall, blast damage falls off
+PASS Thermite sticks to player, follows movement and burns for five seconds
+PASS Thermite sticks to floor
+PASS Thermite sticks to wall
+PASS Recon, airstrike and drone unlocks, impacts and charge consumption
+PASS Cycle weapons without replenishing magazines
+PASS Jumping against a low rooftop parapet stays in bounds
+   123.5 s, 544 shots, 54 eliminations
+PASS Full six-combatant match on Killhouse
+   135.7 s, 979 shots, 63 eliminations
+PASS Full six-combatant match on Highrise Rooftop
+   231.1 s, 2072 shots, 67 eliminations
+PASS Full six-combatant match on Desert Canal Outpost
+   235.0 s, 1677 shots, 61 eliminations
+PASS Full six-combatant match on Pine Ridge Airfield
+   217.6 s, 1374 shots, 66 eliminations
+PASS Full six-combatant match on Mill Creek
+   168.0 s, 1388 shots, 58 eliminations
+PASS Full six-combatant match on Arctic Station
+   146.8 s, 1258 shots, 57 eliminations
+PASS Full six-combatant match on Lakewatch
+   187.2 s, 936 shots, 61 eliminations
+PASS Full six-combatant match on Neon Exchange
+   127.3 s, 1148 shots, 46 eliminations
+PASS Full six-combatant match on Ash Quarter
+PASS Tactical sprint stamina, slide roll and friction, hold C, prone rear limb and recovery
+PASS Wall behind hips prevents prone, tap C reduces spread
+PASS Jump, landing camera dip and scaled fall damage
+PASS MK-62 continuous burst, looping horizontal pattern, prone and attachment control
+PASS Human seats 2 through 12 on every map, no bot fill and no 13th player
+   119.1s, 25–50 {"cover":569,"flank":268,"heard":374,"grenades":36,"crouch":189,"strafe":12769}
+PASS Full Canal 6v6 with controlled LMG opening, five eliminations, airstrike and bot finish
+   173.3s, 32–50 {"cover":1067,"flank":322,"heard":1387,"grenades":25,"crouch":250,"strafe":20049}
+PASS 6v6 Recruit on Killhouse
+   121.3s, 42–50 {"cover":656,"flank":265,"heard":1196,"grenades":45,"crouch":192,"strafe":10553}
+PASS 6v6 Regular on Highrise Rooftop
+   82.1s, 34–50 {"cover":572,"flank":162,"heard":496,"grenades":11,"crouch":111,"strafe":6617}
+PASS 6v6 Veteran on Desert Canal Outpost
+   272.6s, 36–50 {"cover":1246,"flank":651,"heard":438,"grenades":48,"crouch":475,"strafe":35651}
+PASS 6v6 Recruit on Pine Ridge Airfield
+   141.2s, 37–50 {"cover":673,"flank":304,"heard":1939,"grenades":59,"crouch":139,"strafe":8391}
+PASS 6v6 Regular on Mill Creek
+   72.7s, 42–50 {"cover":356,"flank":148,"heard":732,"grenades":7,"crouch":87,"strafe":6103}
+PASS 6v6 Veteran on Arctic Station
+   172.7s, 29–50 {"cover":729,"flank":410,"heard":279,"grenades":31,"crouch":255,"strafe":23904}
+PASS 6v6 Recruit on Lakewatch
+   116.6s, 31–50 {"cover":531,"flank":253,"heard":1341,"grenades":46,"crouch":134,"strafe":8307}
+PASS 6v6 Regular on Neon Exchange
+   76.9s, 38–50 {"cover":315,"flank":158,"heard":1024,"grenades":20,"crouch":91,"strafe":4273}
+PASS 6v6 Veteran on Ash Quarter
+PASS Identical snapped cover and clear routes from every spawn on all nine maps
+PASS Independent weapon slots, interrupted reload, attachments and re-equip
+PASS Co-op bot fill and opposed team damage
+45 checks passed
+
+node world-test.js
+Mill Creek 14 spawns, 2 interiors, 3 objectives accessible
+Pine Ridge Airfield 14 spawns, 2 interiors, 3 objectives accessible
+Arctic Station 14 spawns, 2 interiors, 3 objectives accessible
+Lakewatch 14 spawns, 2 interiors, 3 objectives accessible
+Neon Exchange 14 spawns, 2 interiors, 3 objectives accessible
+Ash Quarter 14 spawns, 2 interiors, 3 objectives accessible
+
+node objective-test.js
+hardpoint Pine Ridge Airfield 35.00 [ 1, 10 ]
+hardpoint Mill Creek 17.00 [ 10, 0 ]
+hardpoint Arctic Station 19.00 [ 0, 10 ]
+hardpoint Lakewatch 20.00 [ 0, 10 ]
+hardpoint Neon Exchange 17.00 [ 0, 10 ]
+hardpoint Ash Quarter 45.00 [ 7, 10 ]
+domination Pine Ridge Airfield 16.00 [ 4, 10 ]
+domination Mill Creek 13.00 [ 4, 10 ]
+domination Arctic Station 19.00 [ 8, 10 ]
+domination Lakewatch 19.00 [ 7, 10 ]
+domination Neon Exchange 17.00 [ 9, 10 ]
+domination Ash Quarter 17.00 [ 8, 10 ]
+
+node traversal-test.js
+PASS Mill Creek forward vault and landing with indoor navigation
+PASS Pine Ridge Airfield forward vault and landing with indoor navigation
+PASS Arctic Station forward vault and landing with indoor navigation
+PASS Lakewatch forward vault and landing with indoor navigation
+PASS Neon Exchange forward vault and landing with indoor navigation
+PASS Ash Quarter forward vault and landing with indoor navigation
+PASS AK-47 sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS SAK-21 sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS KRISS Vector sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS Locus Demonic sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS MK-62 sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS M249 sprint tap, reload interruption, empty reload, burst cadence and recoil recovery
+PASS deep mantle, headroom rejection and terrain materials
+PASS optional speech logic with mocked local and remote voices, priorities, mute and stop
+
+node balance-test.js
+AK-47 4 upper torso hits, 257 ms ideal
+SAK-21 4 upper torso hits, 257 ms ideal
+KRISS Vector 5 upper torso hits, 250 ms ideal
+Locus Demonic 2 upper torso hits, 1091 ms ideal
+MK-62 3 upper torso hits, 214 ms ideal
+M249 4 upper torso hits, 242 ms ideal
+PASS health, recovery, weapon stats, attachments, replay isolation
+
+Touch and asset checks in Chromium with software WebGL
+PASS Fire layout after page restart
+PASS upper-left hip-fire, joystick, independent aim drag, tap and cancellation
+PASS simultaneous joystick and six Fire drag steps, ADS, shots, finger release, cancel, no pointer lock. Yaw increments [ 0.0516, 0.0441, 0.0417, 0.0351, 0.031, 0.0271 ]
+PASS sensitivity save, reset and cancel, measured look and ADS swipes, tap ADS stays active through firing, second tap releases
+PASS floating movement, reserve tile, 2/3/4 finger layouts
+PASS orientation restore
+PASS local assets [
+  {
+    lmg: 'local',
+    environment: 'local',
+    crate: 'local',
+    barrel: 'local',
+    vehicle: 'local',
+    barrier: 'local',
+    minimi: 'local',
+    attachments: 'local',
+    sak: 'local',
+    soldier: 'local',
+    nikto: 'local',
+    velikan: 'local',
+    smg: 'local',
+    sniper: 'local',
+    ar: 'local'
+  },
+  'RightHand',
+  '-Z'
+]
+PASS procedural assets {
+  minimi: 'procedural',
+  attachments: 'procedural',
+  soldier: 'procedural',
+  nikto: 'procedural',
+  velikan: 'procedural',
+  sak: 'procedural',
+  ar: 'procedural',
+  smg: 'procedural',
+  sniper: 'procedural',
+  lmg: 'procedural',
+  environment: 'procedural',
+  crate: 'procedural',
+  barrel: 'procedural',
+  vehicle: 'procedural',
+  barrier: 'procedural'
+}
+
+node sleeve-test.js
+{"frames":7680,"arms":15360,"endLeaks":0,"maxReach":0.8777039819440137,"minReach":0.40571676438258,"adsError":0,"worst":0}
+
+Open lobby, WebRTC, public event schema and private relay / voice
+PASS cancel before matchmaking completes
+PASS simultaneous queue, automatic host selection, no private invitation, unique callsigns
+PASS countdown resets when guest leaves
+PASS host departure before launch elects a new host
+PASS automatic 6v6 deployment, 2 humans, 10 bots, no automatic microphone request relay
+PASS next lobby opens independently while existing match inputs and state remain live
+PASS host loss during active play exits cleanly
+PASS public host contention and independent private signal names
+PASS public lobby rejects a third participant when transport capacity is two
+PASS live WebRTC round-trip survives public ID reuse by a new host
+PASS Mill Creek 25.000000000001354 step,shot,hit,death,pin,throw,ignite,tick,award,boom
+PASS Pine Ridge Airfield 25.000000000001354 step,shot,hit,reload,death,award,pin,throw,ignite,tick,boom
+PASS Arctic Station 25.000000000001354 step,shot,hit,death,pin,throw,tick,reload,ignite,boom,award
+PASS Lakewatch 25.000000000001354 step,shot,hit,reload,pin,throw,death,tick,ignite,boom
+PASS Neon Exchange 25.000000000001354 step,shot,hit,pin,throw,tick,death,boom,ignite,award
+PASS Ash Quarter 25.000000000001354 step,shot,hit,pin,throw,ignite,tick,death,boom,reload
+PASS Capacity 13 rejected, four-letter code, capacity 3 including host, solo start disabled
+PASS Three seats occupied via relay
+PASS Additional connection rejected without disturbing roster
+PASS Lobby departure and seat reuse
+PASS host capture propagated to both guests
+PASS Guest 2 input synchronized to host and guest 1
+PASS human elimination replay snapshots and private health
+PASS denied mic, simulated Chrome mic, remote audio and scoreboard mute / unmute
+PASS Late join rejected after match launch
+PASS leave stopped microphone, closed senders and removed two receivers
+PASS One disconnected player removed while others continue
+PASS Host disconnect returns remaining player to lobby
+
+Production acceptance, local subpath
+PASS standalone sniper, PSO-1, gold, thermite
+PASS hosted build, 15 assets, six maps, room setup and public opt-in
+PASS settings and HUD sensitivity sync, operator, barrel and foregrip saved
+PASS bot Veteran 6v6, combat HUD, pause and leave

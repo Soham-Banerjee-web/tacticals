@@ -274,6 +274,13 @@ export function layoutController() {
     apply,
     edit,
     close,
+    values: () => ({ ...speeds }),
+    setValues(values) {
+      const data = JSON.parse(localStorage.getItem(key) || "{}") || {};
+      data.sensitivity = { ...values };
+      localStorage.setItem(key, JSON.stringify(data));
+      speeds = data.sensitivity;
+    },
     gyro() {
       return speeds.gyro / 100;
     },

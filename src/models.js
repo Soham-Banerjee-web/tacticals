@@ -611,9 +611,7 @@ export function buildWeaponModel(k, hands = false) {
     }
   }
   if (hands) {
-    const arms = new KitBatch();
-    sleeves(arms);
-    arms.finish(g, false);
+    addArms(g, V(0, -0.144, 0.098), -0.247, k.operator);
   }
   p.finish(g);
   a.finish(g);
@@ -745,7 +743,7 @@ const sleeveMaterials = [0xfff5de, 0xa0abb8, 0x788599].map(
 );
 // A hand has a palm, four three-link fingers, two thumb links and a wrist.
 // Positions here are in the local weapon frame, with muzzle down -Z.
-function articulatedGlove(b, x, y, z, side, upright) {
+function articulatedGlove(b, x, y, z, side, upright, trigger, rake) {
   const support = side < 0;
   const root = new T.Bone();
   root.name = "Palm";
@@ -832,12 +830,15 @@ function articulatedGlove(b, x, y, z, side, upright) {
           V(side * 0.007, h, z - 0.047),
           V(-side * 0.014 * small, h, z - 0.026),
         ];
-    if (!support && j === 0) {
-      points[1].x = 0.023;
-      points[1].z = z - 0.049;
-      points[2].z = z - 0.054;
-      points[3].x = -0.002;
-      points[3].z = z - 0.043;
+    if (!support) {
+      const along = (y - h) * rake;
+      for (const v of points) v.z += along;
+      if (j === 0) {
+        const aim = trigger || V(0, h, z - 0.043);
+        points[1].set(0.022, aim.y + 0.002, aim.z - 0.008);
+        points[2].set(0.009, aim.y + 0.001, aim.z - 0.01);
+        points[3].set(-0.005, aim.y, aim.z - 0.004);
+      }
     }
     paths.push(points);
     bone("Finger" + (j + 1), points[0]);
@@ -882,141 +883,192 @@ function articulatedGlove(b, x, y, z, side, upright) {
   own(bone("ThumbTip", thumbMid, thumb));
   b.hand = { bones, owners, sleeve, rail };
 }
+const forearm = 0.314,
+  upperArm = 0.333;
 export function addArms(g, grip, reach, operator = 0) {
   for (const side of [-1, 1]) {
     const b = new KitBatch();
-    sleeves(
+    const support = side < 0,
+      afg = g.grips?.afg || false;
+    const x = support ? (afg ? -0.038 : -0.044) : 0.034;
+    const y = support
+      ? (g.grips?.nodes.LeftHandGrip.position.y ?? -0.052)
+      : grip.y;
+    const z = support ? reach : grip.z;
+    articulatedGlove(
       b,
-      grip,
-      reach,
+      x,
+      y,
+      z,
       side,
-      g.grips?.nodes.LeftHandGrip.position,
-      g.grips?.afg,
+      afg,
+      g.grips?.nodes.TriggerPoint.position,
+      g.grips?.rake || 0.18,
     );
     const { bones, owners, sleeve, rail } = b.hand;
+    const joint = bones[sleeve];
+    const elbow = new T.Bone();
+    elbow.name = "Elbow";
+    elbow.position.copy(joint.position);
+    elbow.position.z += forearm;
+    const elbowIndex = bones.push(elbow) - 1;
+    const seam = new T.Bone();
+    seam.name = "ShoulderSeam";
+    seam.position.set(0, 0, upperArm);
+    elbow.add(seam);
+    bones.push(seam);
+    const clothIndex = owners.length;
+    fieldSleeve(b, joint.position, side);
     const counts = b.a.map((part) => part.attributes.position.count);
     const merged = b.finish(g, false);
     merged.removeFromParent();
-    const geo = merged.geometry,
-      hand = new T.SkinnedMesh(
-        geo,
-        sleeveMaterials[operator] || sleeveMaterials[0],
-      );
+    const geo = merged.geometry;
+    const hand = new T.SkinnedMesh(
+      geo,
+      sleeveMaterials[operator] || sleeveMaterials[0],
+    );
     const p = geo.attributes.position;
     const indices = new Uint16Array(p.count * 4),
       weights = new Float32Array(p.count * 4);
     let start = 0;
     counts.forEach((n, i) => {
       for (let j = start; j < start + n; j++) {
-        indices[j * 4] = owners[i] ?? sleeve;
-        weights[j * 4] = 1;
+        const k = j * 4;
+        indices[k] = owners[i] ?? sleeve;
+        weights[k] = 1;
+        if (i === clothIndex) {
+          const d = p.getZ(j) - elbow.position.z;
+          const blend = T.MathUtils.smoothstep(d, -0.045, 0.052);
+          weights[k] = 1 - blend;
+          weights[k + 1] = blend;
+          indices[k + 1] = elbowIndex;
+        }
       }
       start += n;
     });
     geo.setAttribute("skinIndex", new T.Uint16BufferAttribute(indices, 4));
     geo.setAttribute("skinWeight", new T.Float32BufferAttribute(weights, 4));
     hand.sleeve = {
-      joint: bones[sleeve],
+      joint,
       side,
-      axis: b.elbow.clone().sub(b.wrist).normalize(),
       rail,
+      elbow,
+      seam,
+      forearm,
+      upperArm,
+      axis: V(0, 0, 1),
     };
-    hand.add(bones[0], bones[sleeve]);
+    hand.add(bones[0], joint, elbow);
     hand.bind(new T.Skeleton(bones));
     hand.frustumCulled = false;
-    hand.name = side < 0 ? "SupportArm" : "TriggerArm";
+    hand.name = support ? "SupportArm" : "TriggerArm";
     g.add(hand);
   }
 }
-function sleeves(b, grip, reach, side, support, upright) {
-  for (const s of side ? [side] : [-1, 1]) {
-    const left = s < 0,
-      z = left ? (reach ?? -0.247) : (grip?.z ?? 0.098),
-      x = left ? -0.047 : 0.027,
-      y = left
-        ? (support?.y ?? (grip?.y === 0 ? 0.02 : -0.055))
-        : (grip?.y ?? -0.144);
-    if (side) articulatedGlove(b, x, y, z, s, upright);
-    else glovedHand(b, x, y, z, -s);
-    const start = V(x, y - 0.018, z + 0.046),
-      end = V(s * (left ? 0.228 : 0.218), left ? -0.255 : -0.307, z + 0.43);
-    b.wrist = start;
-    b.elbow = end;
-    const axis = end.clone().sub(start),
-      len = axis.length();
-    const rot = new T.Quaternion().setFromUnitVectors(
-      V(0, 1, 0),
-      axis.normalize(),
-    );
-    function cuff(t, r, h, c, r2 = r) {
-      const v = start.clone().lerp(end, t);
-      b.put(
-        new T.CylinderGeometry(r, r2, h, 14).applyQuaternion(rot),
-        c,
-        v.x,
-        v.y,
-        v.z,
+
+// A single, continuous tube crosses the bend of the elbow. The upper
+// opening sits behind the view camera at the virtual shoulder.
+function fieldSleeve(b, start, side) {
+  const sections = [
+    [0.033, 0.046],
+    [0.061, 0.048],
+    [0.077, 0.053],
+    [0.082, 0.06],
+    [0.094, 0.057],
+    [0.112, 0.062],
+    [0.13, 0.063],
+    [0.142, 0.065],
+    [0.157, 0.06],
+    [0.162, 0.065],
+    [0.175, 0.063],
+    [0.187, 0.068],
+    [0.205, 0.07],
+    [0.229, 0.067],
+    [0.248, 0.074],
+    [0.257, 0.072],
+    [0.275, 0.074],
+    [0.282, 0.068],
+    [0.294, 0.076],
+    [0.31, 0.078],
+    [0.327, 0.078],
+    [0.34, 0.075],
+    [0.354, 0.072],
+    [0.36, 0.074],
+    [0.382, 0.075],
+    [0.413, 0.08],
+    [0.459, 0.087],
+    [0.497, 0.086],
+    [0.515, 0.092],
+    [0.54, 0.087],
+    [0.61, 0.089],
+    [forearm + upperArm, 0.093],
+  ];
+  const N = 20,
+    vertices = [],
+    uv = [],
+    indices = [];
+  for (let j = 0; j < sections.length; j++) {
+    const [z, r] = sections[j];
+    for (let i = 0; i <= N; i++) {
+      const a = (i * 2 * Math.PI) / N;
+      const ridge =
+        Math.sin(3 * a + z * 32) * 0.0026 + 0.0018 * Math.cos(a * 5 - z * 14);
+      const curl = Math.sin(2 * a + z * 11) * 0.0055;
+      vertices.push(
+        (r + ridge) * Math.cos(a),
+        (0.94 * r + ridge) * Math.sin(a),
+        z + curl,
       );
+      uv.push(i / N, z / (upperArm + forearm));
+      if (i < N && j) {
+        const k = j * (N + 1) + i;
+        indices.push(k - N - 1, k - N, k, k - N, k + 1, k);
+      }
     }
-    cuff(0.57, 0.089, len * 0.9, camo, 0.062);
-    cuff(0.082, 0.065, 0.09, blackout, 0.051);
-    cuff(0.175, 0.074, 0.061, web);
-    cuff(0.2, 0.075, 0.007, trim);
-    for (let j = 0; j < 5; j++)
-      cuff(0.31 + j * 0.137, 0.073 + j * 0.005, 0.038, camo, 0.066 + j * 0.005);
-    const pad = start.clone().lerp(end, 0.54);
-    b.box(
-      carbon,
-      pad.x,
-      pad.y + 0.053,
-      pad.z,
-      0.106,
-      0.051,
-      0.172,
-      0.38,
-      s * 0.43,
-      0,
-      0.018,
-    );
-    for (let t of [0.37, 0.68]) cuff(t, t < 0.5 ? 0.081 : 0.09, 0.022, carbon);
-    if (left) {
-      const v = start.clone().lerp(end, 0.183);
-      b.box(
-        blackout,
-        v.x - 0.015,
-        v.y + 0.061,
-        v.z,
-        0.076,
-        0.031,
-        0.055,
-        0.28,
-        -0.44,
+  }
+  const cloth = new T.BufferGeometry();
+  cloth.setIndex(indices);
+  cloth.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+  cloth.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  cloth.computeVertexNormals();
+  b.put(cloth, camo, start.x, start.y, start.z);
+  function band(z, r, h, c, r2 = r) {
+    b.cyl(c, start.x, start.y, start.z + z, r, h, PI / 2, 0, r2, 20);
+  }
+  function patch(c, x, y, z, w, h, d, round = 0.001) {
+    b.box(c, start.x + x, start.y + y, start.z + z, w, h, d, 0, 0, 0, round);
+  }
+  // Rounded palm heel and overlapping gauntlet avoid a hole as the hand opens.
+  b.ball(carbon, start.x, start.y, start.z, 0.04, 0.04, 0.041);
+  band(0.023, 0.046, 0.061, blackout, 0.039);
+  band(0.018, 0.046, 0.003, carbon);
+  band(0.054, 0.052, 0.034, web, 0.05);
+  band(0.038, 0.051, 0.003, carbon);
+  band(0.07, 0.053, 0.004, carbon);
+  band(0.078, 0.056, 0.005, trim);
+  band(0.139, 0.067, 0.023, carbon);
+  band(0.146, 0.068, 0.003, web);
+  band(0.22, 0.071, 0.026, carbon);
+  patch(carbon, 0, 0.058, 0.181, 0.08, 0.019, 0.115, 0.008);
+  patch(blackout, 0, 0.067, 0.181, 0.062, 0.007, 0.094, 0.003);
+  for (let i = 0; i < 6; i++)
+    patch(web, 0, 0.071, 0.149 + i * 0.012, 0.048, 0.002, 0.004);
+  if (side < 0) {
+    patch(blackout, 0, 0.047, 0.057, 0.057, 0.022, 0.046, 0.005);
+    patch(0x536069, 0, 0.059, 0.057, 0.044, 0.004, 0.036);
+    patch(0x132129, 0, 0.062, 0.057, 0.039, 0.003, 0.031);
+    patch(amber, -0.011, 0.064, 0.047, 0.011, 0.001, 0.003, 0);
+    for (let i = 0; i < 4; i++)
+      patch(
+        0xa6d0c2,
+        -0.013 + i * 0.008,
+        0.064,
+        0.058,
+        0.005,
+        0.001,
+        0.008 + i * 0.002,
         0,
-        0.009,
       );
-      b.box(
-        0x758984,
-        v.x - 0.015,
-        v.y + 0.077,
-        v.z,
-        0.052,
-        0.004,
-        0.034,
-        0.28,
-        -0.44,
-      );
-      b.box(
-        amber,
-        v.x - 0.035,
-        v.y + 0.079,
-        v.z,
-        0.009,
-        0.004,
-        0.012,
-        0.28,
-        -0.44,
-      );
-    }
   }
 }
 let template;

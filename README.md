@@ -1,5 +1,9 @@
 # Tacticals
 
+[Current lobby, equipment, public play, reload comparison and checks](Front-end.md)
+
+Choose **Bot → Start**, **Room → Room menu** or **Open to all → Find match**. The map tile above the yellow action opens map selection. Select Bot to change the rules and difficulty. Public search requires another human and uses the host’s map.
+
 [Play Mill Creek](https://soham-banerjee-web.github.io/tacticals/?map=4) · [Mill Creek release notes and measurements](Mill-Creek.md) · [Before and after](results/mill-comparison.jpg)
 
 [Movement and objectives development build](Field-update.md)
@@ -12,14 +16,14 @@
 
 Six maps are available. Pine Ridge Airfield, Mill Creek, Arctic Station, Lakewatch, Neon Exchange and Ash Quarter retain their existing IDs 3–8. New profiles and retired selections open Mill Creek. Legacy layouts remain in the source for regression tests and historical match records.
 
-- Select **Gunsmith → LMG → M249** or keep the MK-62. The M249 carries 80 rounds and uses a separately animated belt, magazine, bolt and cover.
-- Enable **Muzzle** and scroll to **Muzzle device** for Ported, Compact or Suppressor. The suppressor lowers sound and bot hearing distance, with a shorter effective range and slower ADS. Rubber and stippled rear grips trade movement or recoil for stability or faster aim. Rear grips use the existing grip mesh.
-- Open **Rules → Health per life** before creating a room. The default is 125 HP. Hosts can also select 100 or 150.
+- Select **Gunsmith → Weapon → M249** or keep the MK-62. The M249 carries 80 rounds and uses a separately animated belt, magazine, bolt and cover.
+- Choose **Gunsmith → Muzzle** for Ported, Compact or Suppressor. The suppressor lowers sound and bot hearing distance, with a shorter effective range and slower ADS. Rubber and stippled rear grips trade movement or recoil for stability or faster aim. Rear grips use the existing grip mesh.
+- Open the map tile under **Bot** and choose **Match rules → Health per life** before creating a room. The default is 125 HP. Hosts can also select 100 or 150.
 - Eligible eliminations show up to 4.8 seconds of the opponent’s recorded view. Use **Space** or **Skip** to leave playback. The respawn clock continues.
 
 | Six-map lobby | M249 |
 |---|---|
-| ![Lobby](results/lobby8.jpg) | ![M249](results/aim8.jpg) |
+| ![Lobby](results/home12.jpg) | ![M249](results/aim8.jpg) |
 
 [Before and after capture](results/ads8.mp4) · [Killcam](results/killcam8.jpg) · [Checks](results/replay8.txt)
 
@@ -33,10 +37,10 @@ Six maps are available. Pine Ridge Airfield, Mill Creek, Arctic Station, Lakewat
 ## From lobby to match
 
 1. **Loadout** opens ten named presets. Choose a primary and a compact KRISS Vector reserve. **Overkill** opens all reserve classes at a 5% movement penalty. Both guns share the operator and grenade selection.
-2. **Gunsmith** compares the selected build with the base weapon. Hover a part to compare with the equipped build, or tap to change the draft. Scroll through the options. Each weapon can take five upgrades. Speed, recoil, spread, handling, damage falloff and reload timing use the simulation formulas. Accuracy is a spread index, not a predicted hit rate. The stock, barrel, laser and weapon perk choices tune gameplay without separate replacement meshes.
-3. **Arsenal** changes finishes. Dark Matter responds to shots and streaks. **Operators** previews the three existing characters. **Test in range** starts an unranked trial on the selected map. **Equip loadout** saves your changes in this browser.
-4. **Rules** sets the score, clock, bot count or team size. **Instant Play** opens a solo flyover countdown. Press **Q** or the swap icon to switch. Switching cancels a reload. Each slot keeps its ammunition until respawn. Select your level to review recent completed matches and weapon eliminations. XP and builds are local to this origin and browser profile.
-5. **Friends** opens private play. Refresh every client to the current build before joining. The invite URL contains the room code, so only share it with invited players.
+2. **Gunsmith** compares the selected build with the base weapon. Hover a part to compare with the equipped build, or tap to change the draft. Scroll through the options. Each weapon can take five upgrades. Speed, recoil, spread, handling, damage falloff and reload timing use the simulation formulas. Accuracy is a spread index, not a predicted hit rate. Barrel and equipment choices update the 3D preview. Perks only affect gameplay.
+3. **Arsenal** changes finishes. Dark Matter responds to shots and streaks. **Operator** previews the three existing characters. **Test in range** starts an unranked trial on the selected map. **Equip loadout** saves your changes in this browser.
+4. **Match rules** sets the score, clock, bot count or team size. **Bot → Start** opens a solo flyover countdown. Press **Q** or the swap icon to switch. Switching cancels a reload. Each slot keeps its ammunition until respawn. Select your level to review recent completed matches and weapon eliminations. XP and builds are local to this origin and browser profile.
+5. **Room → Room menu** opens private play. Refresh every client to the current build before joining. The invite URL contains the room code, so only share it with invited players.
 
 [Operator preview](results/operator.jpg) · [7.0 test log](results/command-tests.txt)
 
@@ -46,7 +50,7 @@ Six maps are available. Pine Ridge Airfield, Mill Creek, Arctic Station, Lakewat
 |---|---|
 | ![Original](results/pine-ridge.jpg) | ![Updated](results/forest-high.jpg) |
 
-Swipe the map strip, choose a mode and press **Instant Play**. These maps include paired buildings with pass-through interiors. The skyline is scenery. The layouts use selected objects from the supplied scenes.
+Open the map tile, choose a mode and press **Bot → Start**. These maps include paired buildings with pass-through interiors. The skyline is scenery. The layouts use selected objects from the supplied scenes.
 
 | [Arctic Station](https://soham-banerjee-web.github.io/tacticals/?map=5) | [Lakewatch](https://soham-banerjee-web.github.io/tacticals/?map=6) |
 |---|---|
@@ -56,7 +60,7 @@ Swipe the map strip, choose a mode and press **Instant Play**. These maps includ
 
 ## Graphics and controls
 
-Use the sliders icon in the lobby. Apply saves preferences on this device and reloads the page. Low and Medium render directly with ACES. High and Ultra add depth-based ambient occlusion, bloom and colour grading. Camera blur is optional. Ultra increases samples, anisotropy and shadow resolution where supported.
+Use the gear icon in the lobby. Apply saves preferences on this device. Low and Medium render directly with ACES. High and Ultra add depth-based ambient occlusion, bloom and colour grading. Camera blur is optional. Ultra increases samples, anisotropy and shadow resolution where supported.
 
 Native uses the display pixel ratio. The fixed sizes target the short edge at 720, 1080, 1440 or 2160 pixels at 100% scale. The renderer preserves aspect ratio and limits the buffer to 9 million pixels and the device texture limit. Dynamic resolution can lower this during play. The frame limit controls scheduling. Actual performance depends on the browser, display and GPU. Start on Low at 720p for constrained devices. Use F3 or the performance monitor in Graphics.
 
@@ -65,13 +69,13 @@ Press I or tap the magnifier to inspect. The HUD editor saves individual opacity
 
 [Play the game](https://soham-banerjee-web.github.io/tacticals/) · [Browse the deployed assets](https://github.com/Soham-Banerjee-web/tacticals/tree/main/docs/assets)
 
-The loading screen counts completed asset slots. **Continue while loading** opens the menu immediately. The menu also opens automatically after eight seconds on slow networks. Choose a map and select **Instant Play**. The first frame uses the built-in models. Each downloaded model replaces its own fallback as soon as it is ready. A missing file, failed network request or denied microphone permission does not block solo play.
+The loading screen counts completed asset slots. **Continue while loading** opens the menu immediately. The menu also opens automatically after eight seconds on slow networks. Choose a map and select **Bot → Start**. The first frame uses the built-in models. Each downloaded model replaces its own fallback as soon as it is ready. A missing file, failed network request or denied microphone permission does not block solo play.
 
 ## Field maps
 
 - [Pine Ridge Airfield](https://soham-banerjee-web.github.io/tacticals/?map=3) opens on the access road. The wooded ridges on either side provide flanking routes. Tree trunks, boulders, log piles and ranger buildings provide cover. The tower and hangars are outside the perimeter.
-- [Mill Creek](https://soham-banerjee-web.github.io/tacticals/?map=4) is a street fight between two gas stations. Use the trucks, pumps and side alleys to break lines of sight. Buildings are exterior cover.
-- Both maps have original layouts. Select a map before starting Instant Play or hosting a room. Everyone in the room should use the current build. The map query overrides the saved map selection on load. The three earlier arenas remain available.
+- [Mill Creek](https://soham-banerjee-web.github.io/tacticals/?map=4) is a street fight between two gas stations. Use the trucks, pumps and side alleys to break lines of sight. Two buildings have accessible interiors.
+- Both maps have original layouts. Select a map before starting Bot or hosting a room. Everyone in the room should use the current build. The map query overrides the saved map selection on load. The three earlier arenas are retired.
 - The compass shows heading and sector. Desktop team matches show squad health and distance when space permits. Motion follows camera turns with damped lag that fades out during ADS. Reloads rock the magazine, seat it and cycle the bolt. Headphones make it easier to hear where footsteps and shots are coming from.
 
 | Pine Ridge Airfield | Mill Creek |
@@ -80,7 +84,7 @@ The loading screen counts completed asset slots. **Continue while loading** open
 
 ## Attachments and reactions
 
-Open **Gunsmith → Optic** for **Mini Red Dot**, **PSO-1** or **Bullseye**. In **Attachments**, enable **NORKO foregrip** or **Muzzle brake**. Enabling the brake reveals **Ported** and **Compact**. These two versions have the same recoil effect. The attachments appear on the five supplied guns in the preview, first person and other players’ hands.
+Open **Gunsmith → Optic** for **Mini Red Dot**, **PSO-1** or **Bullseye**. Select **Equipment** for the **NORKO foregrip**. **Muzzle** has the suppressor and two brakes, **Ported** and **Compact**. These two versions have the same recoil effect. The attachments appear on the six supplied guns in the preview, first person and other players’ hands.
 
 The supplied operators breathe at rest and turn toward visible threats. Shoulder highlights and surface properties are estimated from the packed textures and mesh regions. A hit adds a short impulse to the active pose. At elimination a joint solver takes over that same skeleton, with gravity and contacts against terrain and cover. The three supplied rigs support this transition. Other rigs may use the simpler fallback body.
 
@@ -92,8 +96,8 @@ Tap the ADS icon or right-click once to aim, then again to release. A completed 
 
 Open the **keyboard icon** in the lobby for the field manual and HUD editor. Touch controls use the same SVGs in the manual, editor and game. Hold the upper-left three-round icon to hip-fire without automatic zoom. Drag that button or swipe the screen with your other thumb to look around. The large amber target on the right still fires with automatic ADS. Both buttons can be moved and resized in the HUD editor. Tap the circular arrow with the cartridge to reload. On desktop press **R**. Reloading starts automatically at zero rounds if you have reserve ammunition.
 
-- In **Operators**, select **Ranger**, **Nikto** or **Velikan**. Drag the preview to rotate. The selected outfit is visible to friends. Bots cycle through all three, with the same hitboxes and ten animation clips. First-person arms use the shared glove and sleeve rig.
-- Choose **Assault Rifle → Rifle model** for the AK-47 or SAK-21. Both use the same rifle stats. SMG equips the KRISS Vector and Sniper Rifle equips Locus Demonic. LMG keeps the MK-62. Choose Matte for the model's supplied colors. Click any gun or attachment option to return to the weapon preview. **Equip loadout** returns to the lobby.
+- In **Operator**, select **Ranger**, **Nikto** or **Velikan**. Drag the preview to rotate. The selected outfit is visible to friends. Bots cycle through all three, with the same hitboxes and ten animation clips. First-person arms use the shared glove and sleeve rig.
+- Choose **Gunsmith → Weapon** for the AK-47 or SAK-21. Both use the same rifle stats. SMG equips the KRISS Vector and Sniper Rifle equips Locus Demonic. Choose MK-62 or M249 for the LMG. Choose Matte for the model's supplied colors. Click any gun or attachment option to return to the weapon preview. **Equip loadout** returns to the lobby.
 - Each weapon reload uses the simulation clock. The left hand travels to the magazine, the magazine comes out and goes back, then the bolt cycles. The MK-62 opens its feed cover and changes the belt. Switching guns cancels the action.
 - Friends should refresh to the same version before joining. The new room protocol sends airborne state. The existing saved HUD layouts still work.
 
@@ -107,8 +111,8 @@ Replace one or more files in **docs/assets/** on the main branch. Keep the lower
 | ar.glb, sak.glb | AK-47, SAK-21 | 0.85 m long |
 | smg.glb | KRISS Vector | 0.64 m long |
 | sniper.glb | Locus Demonic | 0.85 m long |
-| lmg.glb | MK-62 | 0.85 m long |
-| attachments.glb | Optics, brakes and grip | Six mesh nodes named MiniDot, PSO, Bullseye, Ported, Compact and Norko. Use metres, Y up and −Z forward with origins at the mounts. |
+| lmg.glb, minimi.glb | MK-62 and M249 | 0.85 m long |
+| attachments.glb | Optics, brakes and grip | Six mesh nodes named MiniDot, PSO, Bullseye, Ported, Compact and Norko plus the optional Suppressor. Use metres, Y up and −Z forward with origins at the mounts. |
 | crate.glb, barrier.glb | Static cover | Fitted to the game's collision boxes |
 | barrel.glb, vehicle.glb | Static cover | Fitted to the game's collision boxes |
 | environment.hdr | Image-based lighting in combat and Gunsmith | Radiance equirectangular HDR, 1K preferred |
@@ -141,7 +145,7 @@ Drag **Fire** with one finger while steering with another. **Controls → Custom
 ## Host a friend room
 
 1. Choose the map. Open Gunsmith to equip a weapon, optic, attachments, camo and grenade.
-2. Select **Create Room**. Enter an optional callsign and set **Room capacity** to a whole number from **2 through 12**. The default is 4. Your own seat counts, so 6 lets five guests join.
+2. Select **Room → Room menu → Create Room**. Enter an optional callsign and set **Room capacity** to a whole number from **2 through 12**. The default is 4. Your own seat counts, so 6 lets five guests join.
 3. Select **Create Room** again. Share the four letters with your friends privately. Each guest selects **Join Room**, enters their callsign and code, then selects **Connect**.
 4. Use **Invite link** to prefill the guest code, or **Copy code**. Watch the roster and occupied seats. Select **Start match** once everyone you want is in the room. Two players are enough, even if you set a higher limit.
 5. Keep the host tab active. Leaving before launch frees a seat. Once play begins the roster locks. Remaining players can keep playing after a guest leaves, provided the host and at least one guest remain. Closing the host ends the room. Start a new room to change capacity or play another round.
@@ -167,7 +171,7 @@ Open [the local lobby](http://localhost:8090/) on the host. On each other device
 
 ## Bot Mode
 
-Default settings use **Free-for-All** for one player against five bots, or **Team Deathmatch** for six per side including you. The team target is 50 eliminations with friendly fire disabled. Both modes have a five-minute clock. Select Recruit, Regular or Veteran and choose **Instant Play**. Difficulty affects reaction delay, hearing, spread, damage and grenade use. Bots investigate noise, flank, seek cover, strafe and crouch.
+Default settings use **Free-for-All** for one player against five bots, or **Team Deathmatch** for six per side including you. The team target is 50 eliminations with friendly fire disabled. Both modes have a five-minute clock. Select Recruit, Regular or Veteran and choose **Bot → Start**. Difficulty affects reaction delay, hearing, spread, damage and grenade use. Bots investigate noise, flank, seek cover, strafe and crouch.
 
 
 ## Controls

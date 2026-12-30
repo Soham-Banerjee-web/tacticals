@@ -1,12 +1,15 @@
-import { createServer } from "node:http";
-import { once } from "node:events";
-import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import express from "express";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { pathToFileURL } from "node:url";
-import path from "node:path";
+const server = express().use("/tacticals", express.static("docs")).listen(8095);
+const live = process.env.CHECK_PAGES;
 const b = await chromium.launch({
   executablePath: process.env.CHROME,
+  ...(live && process.env.HTTPS_PROXY
+    ? { proxy: { server: process.env.HTTPS_PROXY } }
+    : {}),
   args: [
     "--no-sandbox",
     "--enable-unsafe-swiftshader",
@@ -15,116 +18,125 @@ const b = await chromium.launch({
   ],
 });
 try {
-  const page = await b.newPage({ viewport: { width: 1024, height: 630 } });
-  let errors = [];
-  page.on("pageerror", (e) => {
-    console.log(e);
-    errors.push(e);
+  assert.deepEqual(
+    fs.readFileSync("docs/index.html"),
+    fs.readFileSync("dist/Tacticals.html"),
+  );
+  const p = await b.newPage({
+    viewport: { width: 870, height: 414 },
+    hasTouch: true,
+    ignoreHTTPSErrors: !!process.env.TEST_PROXY_CERT,
   });
-  page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text());
+  p.setDefaultTimeout(180000);
+  const errors = [],
+    assets = new Set();
+  p.on("pageerror", (e) => {
+    errors.push(e.message);
+    console.error(e);
   });
-  await page.goto(pathToFileURL(path.resolve("dist/Tacticals.html")).href, {
-    timeout: 90000,
-  });
-  await page.evaluate(() => document.fonts.ready);
-  console.log("Loaded standalone HTML");
-  await page.waitForSelector("#maps button");
-  await page.screenshot({ path: "standalone.jpg" });
-  await page.locator("#arm").click();
-  await page.getByRole("button", { name: "Sniper Rifle", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Metallic gold", exact: true })
-    .click();
-  await page.getByRole("button", { name: "PSO-1", exact: true }).click();
-  await page.getByRole("button", { name: "Thermite", exact: true }).click();
-  await page.screenshot({ path: "gold.jpg" });
-  await page.locator("#save").click();
-  await page.locator("#solo").click();
-  await page.waitForFunction(
-    () => document.querySelector("#ammo").textContent.includes("Locus Demonic"),
-    null,
-    { timeout: 90000 },
-  );
-  await page.keyboard.down("z");
-  await page.waitForFunction(() =>
-    document
-      .querySelector("#status")
-      .textContent.toLowerCase()
-      .includes("prone"),
-  );
-  await page.keyboard.up("z");
-  await page.keyboard.press("q");
-  await page.waitForFunction(() =>
-    document.querySelector("#ammo").textContent.includes("MK-62"),
-  );
-  await page.keyboard.press("g");
-  await page.waitForTimeout(800);
-  await page.screenshot({ path: "fps.jpg" });
-  await page.keyboard.press("p");
-  await page.locator("#quit").click();
-  await page.waitForSelector("#solo");
-  console.log(
-    "Standalone loadout persisted through combat, prone, switch, grenade, pause and exit",
-  );
-  const requests = [];
-  const game = readFileSync("docs/index.html");
-  assert.deepEqual(game, readFileSync("dist/Tacticals.html"));
-  const server = createServer((req, res) => {
-    if (req.url === "/favicon.ico") {
-      res.writeHead(204);
-      res.end();
-      return;
+  p.on("response", (r) => {
+    if (r.url().includes("/assets/")) {
+      if (r.ok()) assets.add(r.url());
+      else errors.push(r.url());
     }
-    requests.push(req.url);
-    if (/^\/tacticals\/assets\/[a-z]+\.(glb|hdr)$/.test(req.url)) {
-      res.writeHead(200, { "Content-Type": "application/octet-stream" });
-      res.end(readFileSync("docs/" + req.url.slice(11)));
-      return;
-    }
-    if (req.url !== "/tacticals/") {
-      res.writeHead(404);
-      res.end();
-      return;
-    }
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    res.end(game);
   });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  try {
-    const url = "http://127.0.0.1:" + server.address().port + "/tacticals/";
-    await page.goto(url, { timeout: 90000 });
-    assert.equal(
-      await page.evaluate(() => typeof window.testGame),
-      "undefined",
+  await p.addInitScript(() => {
+    window.requestAnimationFrame = (f) => (window.tick = f);
+    try {
+      localStorage.fieldGraphics ??= JSON.stringify({
+        quality: 0,
+        scale: 60,
+        auto: false,
+      });
+    } catch {}
+  });
+  const click = (sel) => p.locator(sel).tap();
+  const poll = (fn) => p.waitForFunction(fn, null, { polling: 200 });
+  if (!live) {
+    await p.goto(pathToFileURL("dist/Tacticals.html").href);
+    await poll(() => boot.hidden);
+    await click("#arm");
+    await click("[data-list=weapon] button:nth-child(4)");
+    await click("[data-cat=skin]");
+    await click('[data-finish="3"]');
+    await click("[data-cat=optic]");
+    await click("[data-list=optic] button:nth-child(3)");
+    await click("#kits");
+    await click("[data-list=gren] button:last-child");
+    await click("#save");
+    const chosen = await p.evaluate(() => JSON.parse(localStorage.tacticals).k);
+    assert.deepEqual(
+      [chosen.w, chosen.skin, chosen.optic, chosen.gren],
+      [2, 3, 2, 1],
     );
-    await page.locator("#maps button").nth(2).click();
-    await page.locator("#host").click();
-    await page.locator("#entry").fill("12");
-    assert.equal(await page.locator("#entry").inputValue(), "12");
-    assert.match(
-      await page.locator("#hint").textContent(),
-      /Desert Canal Outpost/,
-    );
-    await page.locator("#close").click();
-    await page.locator("#match").selectOption("tdm");
-    await page.locator("#difficulty").selectOption("2");
-    await page.locator("#solo").click();
-    await page.waitForFunction(
-      () => document.getElementById("hud").textContent.includes("/ 50"),
-      null,
-      { timeout: 60000 },
-    );
-    assert.equal(new Set(requests).size, 15);
-    assert(requests.slice(1).every((v) => v.startsWith("/tacticals/assets/")));
-    console.log(
-      "PASS Production build at /tacticals/ with fourteen relative assets, capacity field, Canal and Veteran 6v6",
-    );
-  } finally {
-    server.close();
+    console.log("PASS standalone sniper, PSO-1, gold, thermite");
   }
+  await p.goto(live || "http://localhost:8095/tacticals/?map=4");
+  await poll(() => boot.hidden && bootCount.textContent === "15 / 15");
+  assert.equal(await p.evaluate(() => typeof window.testGame), "undefined");
+  assert.equal(assets.size, 15);
+  await click("#fieldSelect");
+  assert.equal(await p.locator("#maps button").count(), 6);
+  await p.locator("#match").selectOption("tdm");
+  await p.locator("#difficulty").selectOption("2");
+  await click("#fieldReady");
+  await click("[data-play=room]");
+  await click("#solo");
+  await click("#newParty");
+  await p.fill("#entry", "12");
+  assert.equal(await p.inputValue("#entry"), "12");
+  assert.match(await p.innerText("#hint"), /Mill Creek/);
+  await click("#close");
+  await click("[data-play=public]");
+  await click("#solo");
+  assert.ok(await p.locator("#findOpen").isVisible());
+  await click("#close");
+  console.log(
+    "PASS hosted build, 15 assets, six maps, room setup and public opt-in",
+  );
+  await click("[data-play=bot]");
+  await click("#graphics");
+  await click("[data-tab=sensitivity]");
+  await p.locator("[name=sensdot]").fill("145");
+  await click("#qualityPanel .gold");
+  await click("#graphics");
+  await click("[data-tab=controls]");
+  await click("#settingsHud");
+  assert.equal(await p.inputValue("#dotSpeed"), "145");
+  await click("#hudCancel");
+  await click("#ops");
+  await click("[data-list=op] button:nth-child(2)");
+  await click("#arm");
+  await click("[data-cat=barrel]");
+  await click("[data-list=barrel] button:nth-child(2)");
+  await click("[data-cat=mods]");
+  await click("[data-list=mods] button:first-child");
+  await click("#save");
+  const k = await p.evaluate(() => JSON.parse(localStorage.tacticals).k);
+  assert.equal(k.operator, 1);
+  assert.equal(k.barrel, 1);
+  assert.ok(k.mods[1]);
+  console.log(
+    "PASS settings and HUD sensitivity sync, operator, barrel and foregrip saved",
+  );
+  await click("#solo");
+  await p.evaluate(async () => {
+    await document.fonts.ready;
+    const t = performance.now() + 4050;
+    for (let i = 0; i < 3; i++) tick(t + 60 * i);
+  });
+  assert.match(await p.innerText("#score"), /50 KILLS/);
+  assert.ok(await p.locator("#tfire").isVisible());
+  await p.screenshot({
+    path: process.env.CAPTURE_MATCH || "results/play12.jpg",
+    quality: 93,
+  });
+  await click("#pause");
+  await click("#quit");
+  assert.ok(await p.locator("#solo").isVisible());
   assert.deepEqual(errors, []);
+  console.log("PASS bot Veteran 6v6, combat HUD, pause and leave");
 } finally {
   await b.close();
+  server.close();
 }

@@ -12,7 +12,7 @@ const paths = [
   "M2 6H18L24 9H31V5H55V7H78V10H96V13H78V15H53L49 23H42L43 15H34L29 23H24L25 14H13L2 18Z",
   "M3 6H20L25 9H28V6H43V3H55V6H61V9H77V6H80V10H99V13H76V16H52V25H36V16H32L27 24H21L24 14H13L3 18Z",
 ];
-const symbol = (k) =>
+export const symbol = (k) =>
   '<svg aria-hidden="true" viewBox="0 0 100 26"><path fill="currentColor" stroke="none" d="' +
   paths[k.w === 0 && k.sak ? 4 : k.w === 3 && k.minimi ? 5 : k.w] +
   '"/></svg>';

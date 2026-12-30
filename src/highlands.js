@@ -1,8 +1,10 @@
-import { premises, avenues, finishTexture } from "./premises.js";
+import { foliageLight, paneMaterial } from "./weather.js";
+import { premises, avenues, finishTexture, districtMarks } from "./premises.js";
 import { field } from "./fields.js";
 import * as T from "three";
 import { Batch, mesh, tex, V, PI } from "./models.js";
 
+import { inlet, inletGLSL } from "./surface.js";
 import { floor } from "./sim.js";
 import skyImg from "./terrain/clouds.webp";
 import roadImg from "./terrain/asphalt_02.webp";
@@ -45,7 +47,10 @@ export function highlands(m, lite, populate) {
   let seed = 889 + id;
   const rand = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  const sun = new T.DirectionalLight(0xffdfad, forest ? 3.05 : 3.64);
+  const sun = new T.DirectionalLight(
+    id === 8 ? 0xffd097 : forest ? 0xffe6bf : 0xffeacf,
+    forest ? 3.29 : 3.52,
+  );
   sun.position.set(44, 59, -38);
   sun.castShadow = true;
   const span = forest ? 55 : 44;
@@ -62,7 +67,10 @@ export function highlands(m, lite, populate) {
   sun.shadow.normalBias = lite ? 0.085 : 0.039;
   sun.shadow.autoUpdate = false;
   sun.shadow.needsUpdate = true;
-  s.add(sun, new T.HemisphereLight(0xbdd4ef, 0x897456, 1.56));
+  s.add(
+    sun,
+    new T.HemisphereLight(0xd0dff4, forest ? 0x938468 : 0x958579, 1.55),
+  );
   s.fog = new T.FogExp2(forest ? 0xa4b0b3 : 0xc2c5bd, forest ? 0.014 : 0.012);
   const loader = new T.TextureLoader(),
     images = new Set();
@@ -104,6 +112,10 @@ export function highlands(m, lite, populate) {
       color: 0xffffff,
     }),
   );
+  const glass = new Batch(
+    paneMaterial(dome.material.map, s.fog.color, id === 7),
+  );
+  const breeze = { value: 0 };
   dome.rotation.y = 1.95;
   dome.renderOrder = 4;
   const hard = new Batch(new T.MeshLambertMaterial({ vertexColors: true })),
@@ -125,8 +137,9 @@ export function highlands(m, lite, populate) {
   // No additional shadow passes or scene light uniforms.
   const rooms = m.boxes.filter((b) => b.kind === "roof");
   for (const { mat } of [hard, brick, concrete]) {
-    mat.customProgramCacheKey = () => "walls" + id;
+    mat.customProgramCacheKey = () => "walls" + id + "/" + lite;
     mat.onBeforeCompile = (shader) => {
+      shader.uniforms.plaster = { value: cement };
       shader.vertexShader =
         "varying vec3 localWorld;\n" +
         shader.vertexShader.replace(
@@ -146,19 +159,46 @@ export function highlands(m, lite, populate) {
         )
         .join("");
       shader.fragmentShader =
-        "varying vec3 localWorld;\n" +
-        shader.fragmentShader.replace(
-          "#include <opaque_fragment>",
-          lights + "\n#include <opaque_fragment>",
-        );
+        "varying vec3 localWorld;uniform sampler2D plaster;\n" +
+        shader.fragmentShader
+          .replace(
+            "#include <map_fragment>",
+            `
+        #include <map_fragment>
+        // Continuous streaks across masonry joints; moisture near the footing.
+        vec2 wallUV=vec2(localWorld.x+localWorld.z,localWorld.y);
+        vec3 detail=texture2D(plaster,wallUV*vec2(.49,.084)).rgb;
+        float moisture=1.-smoothstep(.07,.71,localWorld.y+detail.g*.31);
+        vec3 dust=vec3(.63,.55,.48)*moisture;
+        diffuseColor.rgb*=clamp(1.0+(detail-.595)*.65-dust*.68,vec3(.35),vec3(1.44));
+        `,
+          )
+          .replace(
+            "#include <normal_fragment_maps>",
+            `
+        #include <normal_fragment_maps>
+        ${
+          lite
+            ? ""
+            : `
+        float relief=dot(diffuseColor.rgb,vec3(.23,.66,.11));
+        vec2 slope=vec2(dFdx(relief),dFdy(relief));
+        normal=normalize(normal-vec3(clamp(slope,-.085,.085),0.)*.66);
+        `
+        }`,
+          )
+          .replace(
+            "#include <opaque_fragment>",
+            lights + "\n#include <opaque_fragment>",
+          );
     };
   }
   // The same relief used by player movement, projectile contacts and bot routing.
   const plane = new T.PlaneGeometry(
     X * 2 + 2,
     Z * 2 + 2,
-    2 * X + 2,
-    2 * Z + 2,
+    (lite ? 1 : 2) * (2 * X + 2),
+    (lite ? 1 : 2) * (2 * Z + 2),
   ).rotateX(-PI / 2);
   const p = plane.attributes.position,
     vc = [];
@@ -168,11 +208,17 @@ export function highlands(m, lite, populate) {
     p.setY(i, floor(m, x, z));
     let occlusion = 1;
     for (const b of m.boxes) {
-      const dist = Math.hypot(
-        Math.max(0, Math.abs(b.x - x) - b.w / 2),
-        Math.max(0, Math.abs(b.z - z) - b.d / 2),
+      if (b.kind === "roof" || b.kind === "edge" || b.base > p.getY(i) + 1.8)
+        continue;
+      const dx = Math.abs(b.x - x) - b.w * 0.5;
+      if (dx > 1.7) continue;
+      const dz = Math.abs(b.z - z) - b.d * 0.5;
+      if (dz > 1.7) continue;
+      const distance = Math.hypot(Math.max(0, dx), Math.max(0, dz));
+      occlusion = Math.min(
+        occlusion,
+        0.26 + 0.74 * (1 - Math.exp(-2.78 * distance)),
       );
-      if (dist < 2) occlusion = Math.min(occlusion, 0.46 + 0.27 * dist);
     }
     vc.push(occlusion, occlusion, occlusion);
   }
@@ -185,17 +231,21 @@ export function highlands(m, lite, populate) {
   });
   const grass = image(greenImg),
     dirt = image(dirtImg);
-  groundMat.customProgramCacheKey = () => "terrain" + id;
+  groundMat.customProgramCacheKey = () => "terrain" + id + "/" + lite;
   groundMat.onBeforeCompile = (shader) => {
     shader.uniforms.moss = { value: grass };
     shader.uniforms.dirt = { value: dirt };
     shader.fragmentShader =
+      (id === 6 ? inletGLSL : "") +
       "uniform sampler2D moss,dirt;\n" +
-      shader.fragmentShader.replace(
-        "#include <map_fragment>",
-        `
+      shader.fragmentShader
+        .replace(
+          "#include <map_fragment>",
+          `
  vec2 p=(vMapUv-.5)*vec2(${2 * X + 2}.,${2 * Z + 2}.);
  vec3 a=texture2D(map,p*.21).rgb;
+ vec3 gravel=texture2D(map,vec2(p.y,-p.x)*.078+.13).rgb;
+ a=mix(a,gravel,.30*smoothstep(.08,.37,gravel.g));
  vec3 g=texture2D(moss,p*.167).rgb;
  float v=texture2D(dirt,p*.057).g;
  float path=abs(p.x+1.4*sin(.21*p.y));
@@ -208,7 +258,26 @@ export function highlands(m, lite, populate) {
  (1.-.46*(1.-smoothstep(.06,.32,abs(path-.89))))`
        : `mix(a*1.35,texture2D(dirt,p*.26).rgb*1.15,smoothstep(4.5,6.6,abs(p.x)+v*3.)*smoothstep(2.,4.,abs(p.y)))`
  };
- diffuseColor.rgb*=mixGround*(.74+.45*variation);
+ diffuseColor.rgb*=mixGround*(.77+.42*variation);
+ ${
+   id === 6
+     ? `
+ float bank=slipway(vec2(p.x,-p.y));
+ if(bank<1.)discard;
+ diffuseColor.rgb*=.48+.52*smoothstep(1.,1.135,bank);
+ `
+     : ""
+ }
+ ${
+   id === 4 || id === 8 || id === 7
+     ? `
+ // Swept tyre lines through the central junction.
+ float wheel=abs(abs(abs(p.x+sin(p.y*.215)*.21)-2.33)-.785);
+ float traffic=(1.-smoothstep(.046,.39,wheel))*(1.-smoothstep(.11,.25,g.g));
+ diffuseColor.rgb*=1.-.28*traffic;
+ `
+     : ""
+ }
  ${
    id === 7
      ? `
@@ -226,7 +295,21 @@ export function highlands(m, lite, populate) {
  `
        : ""
  }`,
-      );
+        )
+        .replace(
+          "#include <normal_fragment_maps>",
+          `
+        #include <normal_fragment_maps>
+        ${
+          lite
+            ? ""
+            : `
+          float groundHeight=dot(mixGround,vec3(.21,.72,.07));
+          vec2 slope=clamp(vec2(dFdx(groundHeight),dFdy(groundHeight)),-.105,.105);
+          normal=normalize(normal-vec3(slope,0.)*1.14);
+        `
+        }`,
+        );
   };
   const terrain = mesh(s, plane, groundMat);
   terrain.receiveShadow = true;
@@ -379,19 +462,21 @@ export function highlands(m, lite, populate) {
   }
   const tips = image(tipImg);
   tips.anisotropy = 1;
-  clump(
+  const canopy = clump(
     s,
     "Crowns",
     new T.PlaneGeometry(1, 1),
     new T.MeshLambertMaterial({
       map: tips,
       side: T.DoubleSide,
-      alphaTest: 0.28,
+      alphaTest: 0.2,
+      alphaToCoverage: true,
       emissive: 0x1c291b,
     }),
     crowns,
     false,
   );
+  if (canopy) foliageLight(canopy.material, breeze, "crown", id === 5);
   const trunk = new T.CylinderGeometry(0.053, 0.52, 1, 9, 3).translate(
     0,
     0.5,
@@ -406,13 +491,17 @@ export function highlands(m, lite, populate) {
     new T.PlaneGeometry(1, 1),
     new T.MeshLambertMaterial({
       map: image(boughImg),
-      alphaTest: 0.32,
+      alphaTest: 0.22,
+      alphaToCoverage: true,
       side: T.DoubleSide,
       emissive: 0x1c2814,
     }),
     foliage,
   );
-  if (needles) needles.material.map.anisotropy = 1;
+  if (needles) {
+    needles.material.map.anisotropy = 1;
+    foliageLight(needles.material, breeze, "branch", id === 5);
+  }
   const rock = new T.DodecahedronGeometry(1, 1);
   for (let i = 0; i < rock.attributes.position.count; i++) {
     const p = rock.attributes.position,
@@ -454,6 +543,7 @@ export function highlands(m, lite, populate) {
       const x = cx + rand() * 1.5,
         z = cz + rand() * 1.3,
         h = 0.27 + 0.42 * rand();
+      if (id === 6 && inlet(x, z) < 1.06) continue;
       tufts.push([
         x,
         floor(m, x, z) + h * 0.46,
@@ -468,19 +558,21 @@ export function highlands(m, lite, populate) {
       ]);
     }
   }
-  clump(
+  const meadow = clump(
     s,
     "Meadow",
     new T.PlaneGeometry(1, 1),
     new T.MeshLambertMaterial({
       map: image(grassImg),
-      alphaTest: 0.28,
+      alphaTest: 0.2,
+      alphaToCoverage: true,
       emissive: 0x202008,
       side: T.DoubleSide,
     }),
     tufts,
     false,
   );
+  if (meadow) foliageLight(meadow.material, breeze, "grass", false);
   const tin = 0x5c6564,
     dark = 0x212624,
     trim = 0xbcb8a9,
@@ -557,8 +649,7 @@ export function highlands(m, lite, populate) {
           b = 1.67 + row * 2.83,
           W = w * 0.279;
         box(0x1c2322, a, b, 0.065, W + 0.22, 1.66, 0.15);
-        box(0x43575c, a, b, 0.154, W, 1.46, 0.036);
-        box(0x63767b, a, b + 0.54, 0.184, W, 0.34, 0.03);
+        glass.box(0x43575c, x + a, y + b, front + 0.155 * sign, W, 1.46, 0.036);
         box(dark, a, b, 0.21, 0.062, 1.49, 0.045);
         box(dark, a, b + 0.32, 0.21, W, 0.07, 0.045);
         box(trim, a, b - 0.81, 0.21, W + 0.36, 0.13, 0.29);
@@ -569,8 +660,7 @@ export function highlands(m, lite, populate) {
         for (let row = 0; row < (h > 6 ? 2 : 1); row++) {
           const cy = y + 1.57 + row * 2.8;
           hard.box(0x192322, cx, cy, cz, 0.13, 1.53, d * 0.19);
-          hard.box(0x354752, cx, cy, cz, 0.16, 1.32, d * 0.164);
-          hard.box(0x5e7580, cx, cy + 0.43, cz, 0.17, 0.42, d * 0.163);
+          glass.box(0x354752, cx, cy, cz, 0.16, 1.32, d * 0.164);
           hard.box(dark, cx, cy, cz, 0.18, 1.46, 0.06);
           hard.box(tin, cx, cy + 0.24, cz, 0.19, 0.075, d * 0.17);
           hard.box(trim, cx, cy - 0.81, cz, 0.35, 0.13, d * 0.204);
@@ -700,7 +790,7 @@ export function highlands(m, lite, populate) {
           0.057,
         );
       hard.box(0x445752, x, 1.15, z - sign * 2.37, w, 1.17, 2.2);
-      hard.box(0x1d3039, x, 2.11, z - sign * 2.39, w - 0.12, 0.87, 2.08);
+      glass.box(0x1d3039, x, 2.11, z - sign * 2.39, w - 0.12, 0.87, 2.08);
       hard.box(0x445752, x, 2.6, z - sign * 2.39, w, 0.18, 2.21);
       for (let k of [-1, 1]) {
         hard.box(trim, x + 0.91 * k, 1.22, z - sign * 3.48, 0.46, 0.25, 0.1);
@@ -718,6 +808,9 @@ export function highlands(m, lite, populate) {
       }
     }
   }
+  // Subpixel tubes and their projected shadows break into dots on low-res
+  // mobile framebuffers. Keep the lines continuous in a single unshadowed draw.
+  const wires = [];
   cables.sort((a, b) => a.z - b.z);
   for (let i = 1; i < cables.length; i++) {
     const a = cables[i - 1],
@@ -728,8 +821,19 @@ export function highlands(m, lite, populate) {
         V((a.x + b.x) / 2 + x, 6, (a.z + b.z) / 2),
         V(b.x + x, 8.64, b.z),
       );
-      hard.put(new T.TubeGeometry(curve, 10, 0.019, 3, false), dark, 0, 0, 0);
+      const span = curve.getPoints(20);
+      for (let j = 1; j < span.length; j++) wires.push(span[j - 1], span[j]);
     }
+  }
+  if (wires.length) {
+    const geometry = new T.BufferGeometry().setFromPoints(wires);
+    const material = new T.LineBasicMaterial({
+      color: 0x24282b,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.68,
+    });
+    s.add(new T.LineSegments(geometry, material));
   }
   for (const sign of [-1, 1]) {
     for (let axis = 0; axis < 2; axis++) {
@@ -762,7 +866,7 @@ export function highlands(m, lite, populate) {
       for (let j = 0; j < 5; j++)
         hard.box(dark, x, 2 + j * 2.65, z, 2.61, 0.91, 4.13);
       hard.cyl(trim, x, 15, z, 4.62, 2, 0, 0, 2.9, 8);
-      hard.cyl(0x354956, x, 16.98, z, 4.75, 2.5, 0, 0, 4.12, 8);
+      glass.cyl(0x354956, x, 16.98, z, 4.75, 2.5, 0, 0, 4.12, 8);
       for (let i = 0; i < 8; i++)
         hard.cyl(
           dark,
@@ -796,8 +900,9 @@ export function highlands(m, lite, populate) {
     for (let z = -Z; z < Z; z += 4)
       hard.box(0xdac393, 0, 0.009, z, 0.13, 0.016, 2);
   }
-  premises(s, m, hard, brick, concrete, signboard, rand, lite, floor);
+  premises(s, m, hard, brick, concrete, signboard, rand, lite, floor, glass);
   avenues(s, m, hard, concrete, brick, signboard, rand, lite);
+  districtMarks(s, m, hard, noise, lite);
   const weather = field(
     s,
     m,
@@ -808,7 +913,9 @@ export function highlands(m, lite, populate) {
     dome,
     rand,
     signboard,
+    glass,
   );
+  glass.finish(s);
   hard.finish(s);
   brick.finish(s);
   concrete.finish(s);
@@ -818,6 +925,7 @@ export function highlands(m, lite, populate) {
     sun,
     install: populate(m, s, sun),
     update(cam, time = 0) {
+      breeze.value = time % 8192;
       weather(time);
       dome.rotation.y = 1.95 + time * 0.001;
       dome.position.copy(cam.position);

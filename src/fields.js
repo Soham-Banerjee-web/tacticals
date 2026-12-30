@@ -36,7 +36,18 @@ function prop(s, data, b, tint, glow = 0) {
   o.position.set(b.x, b.base, b.z);
   o.castShadow = o.receiveShadow = true;
 }
-export function field(s, m, hard, brick, concrete, sun, dome, rand, signboard) {
+export function field(
+  s,
+  m,
+  hard,
+  brick,
+  concrete,
+  sun,
+  dome,
+  rand,
+  signboard,
+  glass,
+) {
   const { id, X, Z } = m,
     ice = id === 5,
     night = id === 7;
@@ -67,7 +78,7 @@ export function field(s, m, hard, brick, concrete, sun, dome, rand, signboard) {
         if (d > w)
           for (const k of [-1, 0, 1]) {
             hard.box(0x1c3040, x, 1.82, z + k * 2.45, w + 0.045, 1.38, 2.12);
-            hard.box(0x567987, x, 1.83, z + k * 2.45, w + 0.052, 1.19, 1.95);
+            glass.box(0x567987, x, 1.83, z + k * 2.45, w + 0.052, 1.19, 1.95);
             hard.box(0x24282e, x, 1.83, z + k * 2.45, w + 0.07, 1.23, 0.07);
           }
       }
@@ -148,13 +159,14 @@ export function field(s, m, hard, brick, concrete, sun, dome, rand, signboard) {
       s,
       new T.PlaneGeometry(220, 220),
       new T.MeshStandardMaterial({
-        color: 0x237887,
-        roughness: 0.19,
-        metalness: 0.49,
+        color: 0x244338,
+        roughness: 0.26,
+        metalness: 0.09,
       }),
     );
+    water.receiveShadow = true;
     water.rotation.x = -Math.PI / 2;
-    water.position.y = -0.25;
+    water.position.y = -0.018;
     return lakeWaves(water.material);
   }
   if (id === 8) return wreckPlumes(s, m.boxes);

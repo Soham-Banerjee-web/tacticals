@@ -51,6 +51,7 @@ try {
   });
   await shot("workbench");
   await p.evaluate(() => {
+    document.querySelector('[data-cat="barrel"]').click();
     const buttons = [...document.querySelectorAll("#groups button")];
     buttons.find((e) => e.textContent === "Heavy").click();
     save.click();

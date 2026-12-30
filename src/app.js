@@ -1,3 +1,9 @@
+import { backdrop } from "./showcase.js";
+import avatar0 from "./op0.webp";
+import avatar1 from "./op1.webp";
+import avatar2 from "./op2.webp";
+import { symbol as weaponShape } from "./combat-hud.js";
+const faces = [avatar0, avatar1, avatar2];
 import { radio } from "./announcer.js";
 import { combatAudio } from "./audio.js";
 import {
@@ -173,10 +179,56 @@ function save() {
   } catch {}
 }
 const weaponLabel = (k) => (k.w === 0 && k.sak ? "SAK-21" : spec(k).name);
+let playType = "bot";
+function refreshBoardChoice() {
+  const type = playType,
+    bot = type === "bot";
+  txt(
+    "startLabel",
+    bot ? "Start" : type === "room" ? "Room menu" : "Find match",
+  );
+  txt(
+    "fieldMode",
+    bot
+      ? $("match").selectedOptions[0].text +
+          " · " +
+          $("difficulty").selectedOptions[0].text
+      : type === "room"
+        ? "Private room · host map"
+        : "6v6 · Host selects map",
+  );
+  txt("fieldName", maps[map]);
+  $("fieldSelect").style.setProperty(
+    "--landscape",
+    "url(data:image/jpeg;base64," + images[map] + ")",
+  );
+  $("battle").dataset.play = type;
+  $("difficulty").disabled = settings.mode === "range" && bot;
+}
+document.querySelectorAll("[data-play]").forEach((button, i) => {
+  button.style.setProperty(
+    "--scene",
+    "url(data:image/jpeg;base64," + images[[3, 8, 7][i]] + ")",
+  );
+  button.onclick = () => {
+    playType = button.dataset.play;
+    for (const node of document.querySelectorAll("[data-play]")) {
+      node.classList.toggle("chosen", node === button);
+      node.setAttribute("aria-pressed", node === button);
+    }
+    refreshBoardChoice();
+  };
+});
+click("fieldSelect", () => {
+  $("battle").showModal();
+});
+for (const id of ["closeField", "fieldReady"])
+  click(id, () => $("battle").close());
 function choose(n) {
-  if (!Number.isInteger(n) || n < 3 || !maps[n]) n = 3;
+  if (!Number.isInteger(n) || n < 3 || !maps[n]) n = 4;
   map = n;
   view.load(n);
+  refreshBoardChoice();
   save();
   const strip = $("maps"),
     child = strip.children[n - 3];
@@ -190,7 +242,14 @@ function choose(n) {
       child.offsetLeft - strip.clientWidth / 2 + child.offsetWidth / 2;
   txt("mode", types[n]);
   txt("sector", "Sector 0" + (n + 1) + "   /   " + maps[n]);
-  txt("active", weaponLabel(k) + "  /  " + weaponLabel(k.second || { w: 1 }));
+  $("active").innerHTML =
+    weaponShape(k) + "<span>" + weaponLabel(k) + "</span>";
+  $("profile").style.setProperty(
+    "--face",
+    "url(" + faces[k.operator || 0] + ")",
+  );
+  $("profile").dataset.name = ["Ranger", "Nikto", "Velikan"][k.operator || 0];
+
   $("kitTag").querySelector("small").textContent =
     collection.items[collection.active].name;
   document
@@ -210,6 +269,7 @@ const requested = new URLSearchParams(location.search).get("map");
 if (requested && +requested >= 3 && maps[+requested]) map = +requested;
 function setup() {
   settings.mode = $("match").value;
+  refreshBoardChoice();
   settings.difficulty = +$("difficulty").value;
   const team = ["tdm", "domination", "hardpoint"].includes(settings.mode),
     size = settings.size || 6;
@@ -346,6 +406,7 @@ function compare() {
             mods: [false, false, false, false],
             optic: 0,
             w: b.w,
+            sak: b.sak,
             minimi: b.minimi,
           },
     ),
@@ -381,9 +442,8 @@ function compare() {
       names[i] +
       '</span><span style="color:' +
       col +
-      '"><u>' +
-      fmt(ref[i]) +
-      "</u> " +
+      '">' +
+      (fmt(delta) ? "<u>" + fmt(ref[i]) + " →</u> " : "") +
       fmt(v) +
       (fmt(delta) ? " (" + (delta > 0 ? "+" : "") + fmt(delta) + ")" : "") +
       '</span></div><i><em style="width:' +
@@ -404,15 +464,41 @@ const countParts = (a) =>
   a.mods.filter(Boolean).length +
   Number(!!a.optic) +
   extra.filter(([key]) => a[key]).length;
+const catalog = [
+  ["AK-47", 0, 0],
+  ["SAK-21", 0, 1],
+  ["KRISS Vector", 1, 0],
+  ["Locus Demonic", 2, 0],
+  ["MK-62", 3, 0],
+  ["M249", 3, 1],
+];
+const catList = [
+  ["weapon", "Weapon"],
+  ["optic", "Optic"],
+  ["barrel", "Barrel"],
+  ["brake", "Muzzle"],
+  ["stockType", "Stock"],
+  ["mods", "Equipment"],
+  ["laser", "Laser"],
+  ["rear", "Rear grip"],
+  ["skill", "Perk"],
+  ["skin", "Camo"],
+];
+let category = "weapon";
 function groups() {
   candidate = null;
   const panel = $("groups"),
     pos = panel.scrollTop;
   panel.replaceChildren();
-  const a = readGun();
+  const a = readGun(),
+    tabs = $("partTabs"),
+    slots = $("slots");
+  tabs.replaceChildren();
+  slots.replaceChildren();
+  $("smith").dataset.view = page;
   $("bench").querySelector("h2").textContent = {
     kits: "Loadout",
-    ops: "Operators",
+    ops: "Operator",
     arm: "Gunsmith",
     arsenal: "Arsenal",
   }[page];
@@ -420,17 +506,32 @@ function groups() {
     page === "ops"
       ? "Drag to rotate"
       : weaponLabel(a) + "  /  " + countParts(a) + " of 5 attachments";
-  const group = (name, items, active, fn, preview) => {
+  const button = (where, label, on, fn) => {
+    let b = document.createElement("button");
+    b.textContent = label;
+    b.type = "button";
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on);
+    b.onclick = fn;
+    where.append(b);
+    return b;
+  };
+  if (page !== "ops") {
+    for (const [i, gun] of [draft, draft.second].entries()) {
+      const b = button(slots, weaponLabel(gun), slot === i, () => {
+        slot = i;
+        groups();
+      });
+      b.insertAdjacentHTML("afterbegin", weaponShape(gun));
+      b.ariaLabel = (i ? "Reserve " : "Primary ") + weaponLabel(gun);
+    }
+  }
+  const group = (id, name, items, active, fn, preview) => {
     const row = document.createElement("div");
-    row.style.marginBottom = "11px";
+    row.dataset.list = id;
     row.innerHTML = "<small>" + name + '</small><div class="options"></div>';
     items.forEach((label, i) => {
-      const b = document.createElement("button");
-      b.textContent = label;
-      b.type = "button";
-      b.classList.toggle("on", active(i));
-      b.setAttribute("aria-pressed", active(i));
-      b.onclick = () => fn(i);
+      const b = button(row.lastChild, label, active(i), () => fn(i));
       if (preview) {
         b.onpointerenter = (e) => {
           if (e.pointerType === "mouse") {
@@ -443,55 +544,70 @@ function groups() {
           compare();
         };
       }
-      row.lastChild.append(b);
     });
     panel.append(row);
+    return [...row.lastChild.children];
   };
-  if (page === "kits") {
-    const sel = document.createElement("select");
-    sel.ariaLabel = "Saved loadout";
-    collection.items.forEach((v, i) =>
-      sel.add(new Option(i + 1 + " / " + v.name, i)),
-    );
-    sel.value = index;
-    sel.onchange = () => {
-      index = +sel.value;
-      draft = dual(collection.items[index].gear);
-      title7 = collection.items[index].name;
-      slot = 0;
-      groups();
-    };
-    const field = document.createElement("input");
-    field.value = title7;
-    field.ariaLabel = "Loadout name";
-    field.maxLength = 21;
-    field.oninput = () => (title7 = field.value);
-    panel.append(sel, field);
-  }
-  if (page !== "ops")
-    group(
-      "Weapon slot",
-      ["01 · " + weaponLabel(draft), "02 · " + weaponLabel(draft.second)],
-      (i) => i === slot,
-      (i) => {
-        slot = i;
-        groups();
-      },
-    );
   if (page === "ops") {
     group(
+      "op",
       "Select operator",
       operators,
       (i) => i === draft.operator,
       (i) => {
         draft.operator = draft.second.operator = i;
-        view.angle = -0.4;
+        view.angle = -0.26;
         groups();
       },
+    ).forEach((button, i) =>
+      button.style.setProperty("--face", "url(" + faces[i] + ")"),
     );
   } else {
-    if (page === "kits")
+    if (page === "arm") {
+      const installed = {
+        weapon: false,
+        optic: a.optic,
+        barrel: a.barrel,
+        brake: a.mods[0],
+        stockType: a.stockType,
+        mods: a.mods.slice(1).some(Boolean),
+        laser: a.laser,
+        rear: a.rear,
+        skill: a.skill,
+        skin: a.skin,
+      };
+      for (const [id, title] of catList) {
+        const tab = button(tabs, title, category === id, () => {
+          category = id;
+          groups();
+          panel.scrollTop = 0;
+        });
+        tab.dataset.cat = id;
+        tab.classList.toggle("fitted", !!installed[id]);
+      }
+    }
+    if (page === "kits") {
+      const sel = document.createElement("select");
+      sel.ariaLabel = "Saved loadout";
+      collection.items.forEach((v, i) =>
+        sel.add(new Option(i + 1 + " / " + v.name, i)),
+      );
+      sel.value = index;
+      sel.onchange = () => {
+        index = +sel.value;
+        draft = dual(collection.items[index].gear);
+        title7 = collection.items[index].name;
+        slot = 0;
+        groups();
+      };
+      const field = document.createElement("input");
+      field.value = title7;
+      field.ariaLabel = "Loadout name";
+      field.maxLength = 21;
+      field.oninput = () => (title7 = field.value);
+      panel.append(sel, field);
       group(
+        "carry",
         "Carry perk",
         ["Compact reserve", "Overkill · −5% speed"],
         (i) => i === +!!draft.overkill,
@@ -501,68 +617,105 @@ function groups() {
           groups();
         },
       );
-    if (page === "arsenal")
       group(
-        "Finish collection",
-        finishes.map((f, i) => grades[i] + " / " + f),
-        (i) => i === a.skin,
+        "gren",
+        "Lethal",
+        ["Frag", "Thermite"],
+        (i) => i === draft.gren,
         (i) => {
-          a.skin = i;
+          draft.gren = draft.second.gren = i;
           groups();
         },
       );
-    for (const [key, label, choices] of [...opts, ...extra]) {
-      if (
-        key === "operator" ||
-        (page === "arsenal" && key !== "w") ||
-        (page === "kits" && !["w", "gren", "sak", "minimi"].includes(key)) ||
-        (key === "minimi" && a.w !== 3) ||
-        (key === "sak" && a.w !== 0) ||
-        (key === "brake" && !a.mods[0])
-      )
-        continue;
-      const apply = (i) => {
-        const n = copy(a);
-        if (key === "mods") n.mods[i] = !n.mods[i];
-        else n[key] = i;
-        return n;
-      };
-      if (key === "w" && slot && !draft.overkill) {
-        group(
-          "Secondary · Overkill unlocks rifles",
-          ["KRISS Vector"],
-          () => true,
-          () => {
-            page = "kits";
-            groups();
-          },
-        );
-        continue;
-      }
       group(
-        label,
-        choices,
-        (i) => (key === "mods" ? a.mods[i] : (a[key] || 0) === i),
-        (i) => {
-          const n = apply(i);
-          if (countParts(n) > 5 && countParts(n) >= countParts(a)) {
-            txt("notice7", "Remove a part first · five slots");
-            return;
-          }
-          if (key === "gren") draft.gren = draft.second.gren = i;
-          else Object.assign(a, n);
-          groups();
-        },
-        apply,
-      );
-    }
-    if (page === "kits")
-      group(
+        "tools",
         "Configure",
         ["Gunsmith", "Operator"],
         () => false,
         (i) => openBench(i ? "ops" : "arm"),
       );
+    }
+    if (page === "kits" || (page === "arm" && category === "weapon")) {
+      if (slot && !draft.overkill)
+        group(
+          "restricted",
+          "Overkill unlocks rifles",
+          ["KRISS Vector"],
+          () => true,
+          () => openBench("kits"),
+        );
+      else {
+        const withWeapon = (i) => ({
+          ...a,
+          w: catalog[i][1],
+          sak: catalog[i][1] === 0 ? catalog[i][2] : 0,
+          minimi: catalog[i][1] === 3 ? catalog[i][2] : 0,
+        });
+        group(
+          "weapon",
+          "Select weapon",
+          catalog.map((x) => x[0]),
+          (i) =>
+            a.w === catalog[i][1] &&
+            (a.w !== 0 || +!!a.sak === catalog[i][2]) &&
+            (a.w !== 3 || +!!a.minimi === catalog[i][2]),
+          (i) => {
+            Object.assign(a, withWeapon(i));
+            groups();
+          },
+          withWeapon,
+        ).forEach((b, i) =>
+          b.insertAdjacentHTML("afterbegin", weaponShape(withWeapon(i))),
+        );
+      }
+    } else {
+      const key = page === "arsenal" ? "skin" : category;
+      const [, title, values] = [...opts, ...extra].find((x) => x[0] === key);
+      const choices =
+        key === "brake"
+          ? ["Bare muzzle", ...values]
+          : key === "mods"
+            ? values.slice(1)
+            : values;
+      const apply = (i) => {
+        const n = copy(a);
+        if (key === "brake") {
+          n.mods[0] = i !== 0;
+          if (i) n.brake = i - 1;
+        } else if (key === "mods") n.mods[i + 1] = !n.mods[i + 1];
+        else n[key] = i;
+        return n;
+      };
+      const equipped = (i) =>
+        key === "mods"
+          ? a.mods[i + 1]
+          : key === "brake"
+            ? (a.mods[0] ? 1 + (a.brake || 0) : 0) === i
+            : (a[key] || 0) === i;
+      const buttons = group(
+        key,
+        title,
+        choices,
+        equipped,
+        (i) => {
+          const next = apply(i);
+          if (countParts(next) > 5 && countParts(next) >= countParts(a)) {
+            candidate = null;
+            compare();
+            txt("notice7", "Five slots filled · remove an attachment");
+            return;
+          }
+          Object.assign(a, next);
+          groups();
+        },
+        apply,
+      );
+      if (key === "skin")
+        buttons.forEach((b, i) => {
+          b.dataset.finish = i;
+          b.title = grades[i];
+        });
+    }
   }
   panel.scrollTop = pos;
   compare();
@@ -574,6 +727,7 @@ function openBench(which) {
     draft = dual(k);
     slot = 0;
   }
+  if (page !== which || mode !== "smith") category = "weapon";
   page = which;
   menu(true);
   view.inspectOperator = page === "ops";
@@ -625,6 +779,7 @@ $("rotate").onpointermove = (e) => {
 };
 $("rotate").onlostpointercapture = () => (drag = null);
 click("rulesBtn", () => {
+  $("battle").close();
   const fields = [
     ["maxHP", "Health per life", [100, 125, 150]],
     ["regen", "Recovery · HP per second", [0, 8, 16, 25]],
@@ -662,6 +817,9 @@ click("rulesBtn", () => {
 });
 function menu(smith = false) {
   $("home").classList.toggle("workshop", smith);
+  $("deploy").querySelector("strong").textContent = smith
+    ? "‹ Lobby"
+    : "Tacticals";
   mode = smith ? "smith" : "lobby";
   show("smith", smith);
   show("lobby", !smith);
@@ -689,7 +847,7 @@ click("deploy", () => menu());
 
 let drag = null;
 $("smith").onpointerdown = (e) => {
-  if (e.target.closest("#bench,#stats,#zoom")) return;
+  if (e.target.closest("#bench,#stats,#zoom,#slots")) return;
   drag = e.clientX;
   $("smith").setPointerCapture(e.pointerId);
 };
@@ -922,7 +1080,11 @@ function deploy() {
   }
   show("intro7", true);
 }
-click("solo", deploy);
+click("solo", () =>
+  playType === "bot"
+    ? deploy()
+    : $(playType === "room" ? "friends" : "openPlay").click(),
+);
 function resume() {
   show("modal", false);
   paused = false;
@@ -1210,63 +1372,104 @@ function packPlayer(p) {
   }
   return data;
 }
-function connect(host, code, name, limit = 4) {
+import {
+  OPEN_LIMIT,
+  PublicSearch,
+  publicRules,
+  validPublicState,
+} from "./public-play.js";
+
+// All quick matches share a single discoverable lobby independent of the private
+// invitation namespace. Each participant explicitly opts in with a callsign.
+function configureOpen() {
+  if (room || mode !== "lobby") return;
+  dialog(
+    "Open to All",
+    "<p>6v6 Team Deathmatch · Host’s map · 5 minutes</p>" +
+      "<p>Play with anyone. The countdown starts with two players. Bots fill empty seats.</p>" +
+      '<label for="callsign">Public callsign</label><input id="callsign" maxlength="14" autocomplete="off" placeholder="Random callsign">' +
+      "<p>Peer-to-peer game. Your mic starts off. If enabled, everyone in the match can hear you.</p>" +
+      '<button class="gold" id="findOpen">Find match</button>',
+  );
+  click("findOpen", () => {
+    if (room) return;
+    const name = cleanName($("callsign").value, "OP-" + code4());
+    const queue = new PublicSearch(
+      (host, search) => connect(host, null, name, OPEN_LIMIT, search),
+      (status) => txt("wait", status),
+      fail,
+    );
+    queue.seek();
+  });
+  $("callsign").onkeydown = (e) => {
+    if (e.key === "Enter") $("findOpen").click();
+  };
+}
+$("openPlay")?.addEventListener("click", configureOpen);
+
+function connect(host, code, name, limit = 4, queue = null) {
   const stop = () => {
+    queue?.stop();
     closeRoom();
     show("modal", false);
   };
   dialog(
-    host ? "Friend room" : "Join room",
-    '<p id="wait">Connecting to room service…</p><div id="code"></div><div class="row" id="occupancy"></div><div id="roster"></div>' +
-      '<div class="options"><button id="copyCode">Copy code</button><button id="copyLink">Invite link</button><button id="ready7">Unready</button></div><input id="link7" readonly hidden aria-label="Room invite">' +
-      (host
-        ? '<label class="rule">Rules<select id="partyMode"><option value="ffa">Free-for-all</option><option value="team">Team deathmatch</option><option value="hardpoint">Hardpoint</option><option value="domination">Domination</option></select></label><label class="rule">Fill seats with bots<input id="botFill" type="checkbox"></label>'
-        : "") +
-      (host
-        ? '<button id="launch" class="gold" disabled>Start match</button>'
-        : "") +
-      '<button class="alt" id="cancel">Leave room</button>',
+    queue ? "Open to All" : host ? "Friend room" : "Join room",
+    queue
+      ? '<p id="wait" role="status">Finding a public match…</p><div class="row" id="occupancy"></div><div id="roster"></div><button class="alt" id="cancel">Cancel search</button>'
+      : '<p id="wait">Connecting to room service…</p><div id="code"></div><div class="row" id="occupancy"></div><div id="roster"></div>' +
+          '<div class="options"><button id="copyCode">Copy code</button><button id="copyLink">Invite link</button><button id="ready7">Unready</button></div><input id="link7" readonly hidden aria-label="Room invite">' +
+          (host
+            ? '<label class="rule">Rules<select id="partyMode"><option value="ffa">Free-for-all</option><option value="team">Team deathmatch</option><option value="hardpoint">Hardpoint</option><option value="domination">Domination</option></select></label><label class="rule">Fill seats with bots<input id="botFill" type="checkbox"></label>'
+            : "") +
+          (host
+            ? '<button id="launch" class="gold" disabled>Start match</button>'
+            : "") +
+          '<button class="alt" id="cancel">Leave room</button>',
     stop,
   );
   click("cancel", stop);
   if (!window.RTCPeerConnection) {
+    queue?.stop();
     fail("WebRTC is unavailable in this browser.");
     return;
   }
   $("modal").classList.add("party7");
   let ready = true,
-    teamMode = false,
-    botFill = false;
-  const link = new URL(location.href);
-  link.searchParams.set("room", code);
-  for (const [key, value] of [
-    ["copyCode", code],
-    ["copyLink", link.href],
-  ])
-    click(key, async () => {
-      const out = $("link7");
-      out.hidden = false;
-      out.value = value;
-      out.select();
-      try {
-        await navigator.clipboard.writeText(value);
-      } catch {}
+    teamMode = !!queue,
+    botFill = !!queue;
+  if (!queue) {
+    const link = new URL(location.href);
+    link.searchParams.set("room", code);
+    for (const [key, value] of [
+      ["copyCode", code],
+      ["copyLink", link.href],
+    ])
+      click(key, async () => {
+        const out = $("link7");
+        out.hidden = false;
+        out.value = value;
+        out.select();
+        try {
+          await navigator.clipboard.writeText(value);
+        } catch {}
+      });
+    click("ready7", () => {
+      ready = !ready;
+      txt("ready7", ready ? "Unready" : "Ready");
+      if (host) sync();
+      else room.send({ type: "ready", ready });
     });
-  click("ready7", () => {
-    ready = !ready;
-    txt("ready7", ready ? "Unready" : "Ready");
-    if (host) sync();
-    else room.send({ type: "ready", ready });
-  });
-  if (host) {
-    $("partyMode").onchange = () => {
-      teamMode = $("partyMode").value !== "ffa";
-      sync();
-    };
-    $("botFill").onchange = () => {
-      botFill = $("botFill").checked;
-      sync();
-    };
+    if (host) {
+      $("partyMode").onchange = () => {
+        teamMode = $("partyMode").value !== "ffa";
+        sync();
+      };
+      $("botFill").onchange = () => {
+        botFill = $("botFill").checked;
+        sync();
+      };
+    }
   }
   function showList(
     list,
@@ -1279,7 +1482,7 @@ function connect(host, code, name, limit = 4) {
   ) {
     view.setParty(seats.map((v) => cleanKit(v.k)));
 
-    txt("code", code);
+    if (!queue) txt("code", code);
     txt(
       "occupancy",
       list.length +
@@ -1294,12 +1497,13 @@ function connect(host, code, name, limit = 4) {
             : " · FFA") +
         (fill ? " + bots" : ""),
     );
-    txt(
-      "wait",
-      host
-        ? "Share the code. Start with at least two players."
-        : "Waiting for the host to start.",
-    );
+    if (!queue)
+      txt(
+        "wait",
+        host
+          ? "Share the code. Start with at least two players."
+          : "Waiting for the host to start.",
+      );
     $("roster").replaceChildren();
     list.forEach((v, i) => {
       let line = document.createElement("div");
@@ -1322,7 +1526,7 @@ function connect(host, code, name, limit = 4) {
               : "");
         if (party) {
           const side = info.team ? "Red" : "Blue";
-          if (host && i) {
+          if (host && i && !queue) {
             const b = document.createElement("button");
             b.textContent = side + " ⇄";
             b.onclick = () => {
@@ -1335,7 +1539,7 @@ function connect(host, code, name, limit = 4) {
       }
       $("roster").append(line);
     });
-    if (host) {
+    if (host && !queue) {
       const reds = seats.filter((a) => a.team).length;
       const invalid =
         party &&
@@ -1362,10 +1566,13 @@ function connect(host, code, name, limit = 4) {
         transport: a.transport,
       })),
     ];
-    showList(names, limit, map, seats, teamMode, botFill, $("partyMode").value);
+    const rule = queue ? "team" : $("partyMode").value;
+    showList(names, limit, map, seats, teamMode, botFill, rule);
+    const remaining = queue?.roster(names.length, start);
     room.send({
       type: "seats",
-      rule: $("partyMode").value,
+      rule,
+      remaining,
       names,
       limit,
       map,
@@ -1376,20 +1583,24 @@ function connect(host, code, name, limit = 4) {
   }
   function start() {
     const peers = room.members;
-    if (!peers.length || room.started || $("launch").disabled) return;
-    const rules = {
-      mode: $("partyMode").value,
-      regen: settings.regen,
-      regenDelay: settings.regenDelay,
-      party: teamMode,
-      fill: botFill ? limit : 0,
-      sides: [0, ...peers.map((a, i) => a.team ?? (i + 1) % 2)],
-      difficulty: settings.difficulty,
-      maxHP: settings.maxHP,
-      duration: settings.duration,
-      limit: settings.limit,
-    };
-    room.started = true;
+    if (!peers.length || room.started || (!queue && $("launch").disabled))
+      return;
+    const rules = queue
+      ? publicRules(peers.length + 1)
+      : {
+          mode: $("partyMode").value,
+          regen: settings.regen,
+          regenDelay: settings.regenDelay,
+          party: teamMode,
+          fill: botFill ? limit : 0,
+          sides: [0, ...peers.map((a, i) => a.team ?? (i + 1) % 2)],
+          difficulty: settings.difficulty,
+          maxHP: settings.maxHP,
+          duration: settings.duration,
+          limit: settings.limit,
+        };
+    queue?.stop();
+    room.lock();
     const guests = peers.map((a) => a.k),
       names = [name, ...peers.map((a) => a.name)];
     peers.forEach((a, i) => {
@@ -1398,7 +1609,7 @@ function connect(host, code, name, limit = 4) {
     });
     begin(map, k, guests, 0, names, rules);
   }
-  if (host) click("launch", start);
+  if (host && !queue) click("launch", start);
   function departure(a) {
     if (!room) return;
     if (!room.started) {
@@ -1442,7 +1653,7 @@ function connect(host, code, name, limit = 4) {
       return;
     }
     if (host) {
-      if (msg.type === "ready" && !room.started) {
+      if (!queue && msg.type === "ready" && !room.started) {
         a.ready = !!msg.ready;
         sync();
         return;
@@ -1478,6 +1689,20 @@ function connect(host, code, name, limit = 4) {
       Array.isArray(msg.names) &&
       capacity(msg.limit)
     ) {
+      if (queue) {
+        if (
+          msg.names.length < 2 ||
+          msg.names.length > OPEN_LIMIT ||
+          !Array.isArray(msg.seats) ||
+          msg.seats.length !== msg.names.length ||
+          !msg.seats.every((v) => v?.k) ||
+          !Number.isInteger(msg.map) ||
+          msg.map < 3 ||
+          !maps[msg.map]
+        )
+          return;
+        queue.roster(msg.names.length, null, msg.remaining);
+      }
       showList(
         msg.names.slice(0, 12).map((n) => cleanName(n, "GUEST")),
         msg.limit,
@@ -1500,24 +1725,29 @@ function connect(host, code, name, limit = 4) {
       msg.slot <= msg.guests.length &&
       Array.isArray(msg.names)
     ) {
+      if (queue && msg.names.length !== msg.guests.length + 1) return;
+      queue?.stop();
+      room.lock();
       begin(
         msg.map,
         cleanKit(msg.k),
         msg.guests.map(cleanKit),
         msg.slot,
         msg.names.map((n) => cleanName(n, "GUEST")),
-        {
-          mode: msg.rules?.mode,
-          regen: msg.rules?.regen,
-          regenDelay: msg.rules?.regenDelay,
-          party: msg.rules?.party === true,
-          fill: capacity(msg.rules?.fill) ? +msg.rules.fill : 0,
-          sides: msg.rules?.sides,
-          maxHP: msg.rules?.maxHP,
-          duration: msg.rules?.duration,
-          limit: msg.rules?.limit,
-          difficulty: msg.rules?.difficulty,
-        },
+        queue
+          ? publicRules(msg.guests.length + 1)
+          : {
+              mode: msg.rules?.mode,
+              regen: msg.rules?.regen,
+              regenDelay: msg.rules?.regenDelay,
+              party: msg.rules?.party === true,
+              fill: capacity(msg.rules?.fill) ? +msg.rules.fill : 0,
+              sides: msg.rules?.sides,
+              maxHP: msg.rules?.maxHP,
+              duration: msg.rules?.duration,
+              limit: msg.rules?.limit,
+              difficulty: msg.rules?.difficulty,
+            },
       );
     } else if (
       sim &&
@@ -1527,6 +1757,7 @@ function connect(host, code, name, limit = 4) {
       msg.players.length === sim.players.length
     ) {
       if (
+        (queue && !validPublicState(msg)) ||
         !msg.players.every(
           (row) =>
             Array.isArray(row) && row.length === 1 + snapshotFields.length,
@@ -1570,15 +1801,24 @@ function connect(host, code, name, limit = 4) {
         if (!host) room.send({ type: "join", k, name });
       },
       receive,
-      fail,
+      (reason, type) => {
+        if (!queue || !queue.running || room?.started) return fail(reason);
+        room = null;
+        view.setParty(null);
+        txt("occupancy", "");
+        $("roster").replaceChildren();
+        queue.lost(type);
+      },
       () => {
         if (host) sync();
         else txt("wait", "Waiting for the host…");
       },
       limit,
       departure,
+      !!queue,
     );
   } catch {
+    queue?.stop();
     fail("The room service is unavailable.");
   }
 }
@@ -1696,6 +1936,7 @@ function key(code, down) {
   if (down && actions[code]) edge[actions[code]] = true;
 }
 onkeydown = (e) => {
+  if (document.querySelector("dialog[open]")) return;
   if (replay.clip && e.code === "Space") {
     skipReplay();
     return;
@@ -1923,6 +2164,7 @@ $("stick").onpointerdown = (e) => {
   }
 };
 const layout = layoutController();
+view.controls = { ...layout, open: customize };
 for (const group of [$("ammo"), $("bars")]) {
   group.onpointerdown = (e) => {
     const b = e.target.closest("button[data-action]");
@@ -2170,7 +2412,15 @@ function hud(dt) {
     );
     $("taim").classList.toggle("active", aimLocked || p.ads > 0.65);
     $("tKeyR").classList.toggle("active", p.reload > 0);
-    $("tKeyC").classList.toggle("active", p.pose === 1);
+    const rapid = p.sprinting || p.slide > 0;
+    buttonIcon(
+      $("tKeyC"),
+      rapid ? "tKeyC" : "crouch",
+      rapid ? "Slide" : "Crouch · hold for prone",
+    );
+    $("tKeyC").classList.toggle("active", p.pose === 1 || p.slide > 0);
+    $("hud").classList.toggle("zoomed", p.ads > 0.6);
+    $("taim").setAttribute("aria-pressed", String(aimLocked));
     $("tKeyZ").classList.toggle("active", p.pose === 2);
   }
   feed = feed.filter((f) => f.t > now).slice(0, 4);
@@ -2268,15 +2518,17 @@ function frame(ms) {
   last = now;
   if (mode === "lobby") {
     if ($("boot").hidden && now - prevFly > (view.lite ? 0.1 : 0.04)) {
-      view.fly(now);
+      backdrop(view, now);
       if (view.party?.length) view.partyFrame(now);
       else if (view.assets.models[["soldier", "nikto", "velikan"][k.operator]])
         view.preview(k, now, true);
       embers(now);
       prevFly = now;
     }
-  } else if (mode === "smith") view.preview(displayKit(), now);
-  else if (mode === "play" && (!paused || room)) {
+  } else if (mode === "smith") {
+    backdrop(view, now, true);
+    view.preview(displayKit(), now);
+  } else if (mode === "play" && (!paused || room)) {
     if (deployment) {
       if (now < deployment) {
         $("intro7").lastChild.textContent = Math.ceil(deployment - now);

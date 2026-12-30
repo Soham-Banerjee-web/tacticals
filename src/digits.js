@@ -1,9 +1,17 @@
-import { Bone, Matrix4, Vector3, Skeleton, MathUtils } from "three";
+import {
+  Euler,
+  Quaternion,
+  Bone,
+  Matrix4,
+  Vector3,
+  Skeleton,
+  MathUtils,
+} from "three";
 
 // The packed operator atlases have one rigid hand weight, unlike common
 // Mixamo armatures. Add five small flexion groups per glove. This is a
 // soft deformation of the supplied mitt, not a replacement mesh.
-export function rigGloves(mesh) {
+export function rigGloves(mesh, operator) {
   const old = mesh.skeleton,
     geo = mesh.geometry;
   const { position, skinIndex, skinWeight } = geo.attributes;
@@ -37,6 +45,23 @@ export function rigGloves(mesh) {
     const outer = Math.min(...handSlice.map(({ point }) => -sign * point.x));
     const tendon = inner - Math.min(0.032, (inner - outer) * 0.29);
     const groups = Array.from({ length: 5 }, () => []);
+    // The legacy atlas used a relaxed, open palm. Pre-bend its distal
+    // rows in socket space so the tips curl back around each contact
+    // surface, leaving the cuff and original joint transforms untouched.
+    const dominant = side === "Right";
+    const tension =
+      operator === "soldier" ? 0.78 : operator === "nikto" ? 0.49 : 0.58;
+    const neutral = new Quaternion().setFromEuler(
+      dominant ? new Euler(1.34, -0.21, -0.15) : new Euler(1.37, 0.24, 0.44),
+    );
+    const reverse = neutral.clone().invert();
+    const wrist = dominant
+      ? new Vector3(0.033, 0.014, 0.075)
+      : new Vector3(-0.03, 0.017, 0.072);
+    const toVertex = mesh.bindMatrix
+      .clone()
+      .invert()
+      .multiply(inv[hand].clone().invert());
     for (const { i, point: q } of pts) {
       const thumb = -sign * q.x > tendon && q.y > -0.104;
       const finger = thumb
@@ -46,6 +71,28 @@ export function rigGloves(mesh) {
         ? MathUtils.smoothstep(-sign * q.x, tendon, inner)
         : MathUtils.smoothstep(-q.y, 0.049, 0.118);
       if (w > 0.001) groups[finger].push({ i, w });
+      const contact = q.clone().applyQuaternion(neutral).add(wrist);
+      const t = MathUtils.smoothstep(-q.y, 0.056, 0.157);
+      if (dominant) {
+        const loop = MathUtils.smoothstep(-q.y, 0.098, 0.165);
+        // Preserve a longer reach for the index finger on the trigger.
+        const index = MathUtils.smoothstep(contact.y, 0.009, 0.028);
+        contact.x -= 0.035 * t * (1 - 0.44 * index);
+        contact.z += (0.016 * t + 0.045 * loop) * (1 - 0.48 * index);
+        contact.y -= 0.009 * w;
+      } else {
+        const turn = MathUtils.smoothstep(-q.y, 0.104, 0.151);
+        const top = MathUtils.smoothstep(contact.y, 0.01, 0.06);
+        const pad = MathUtils.smoothstep(-q.y, 0.018, 0.084);
+        contact.x -= 0.017 * pad + 0.013 * turn;
+        contact.y +=
+          (0.023 * turn - 0.011 * pad) * (1 - top) - 0.053 * top * pad;
+        contact.z += 0.018 * t;
+      }
+      const neutralPoint = q.clone().applyQuaternion(neutral).add(wrist);
+      contact.lerp(neutralPoint, 1 - tension);
+      contact.sub(wrist).applyQuaternion(reverse).applyMatrix4(toVertex);
+      position.setXYZ(i, contact.x, contact.y, contact.z);
     }
     const base = inv[hand].clone().invert();
     for (let j = 0; j < groups.length; j++) {
@@ -68,6 +115,7 @@ export function rigGloves(mesh) {
     }
   }
   if (joints.length === old.bones.length) return;
+  position.needsUpdate = true;
   geo.userData.gloves = true;
   skinIndex.needsUpdate = skinWeight.needsUpdate = true;
   mesh.bind(new Skeleton(joints, inv), mesh.bindMatrix);

@@ -14,6 +14,8 @@ const symbols = {
   taim: '<circle cx="16" cy="16" r="10"/><path d="M16 1v10m0 10v10M1 16h10m10 0h10"/><circle cx="16" cy="16" r="1"/>',
   tSpace:
     '<circle cx="16" cy="6" r="3" fill="currentColor"/><path stroke-width="3.5" d="M5 5l6 8 5-1 6 1 5-9M16 13v7l-6 2-3 6m9-8 7-1 2 6"/>',
+  crouch:
+    '<circle cx="19" cy="6" r="3.3" fill="currentColor" stroke="none"/><path d="m17 12-6 7 10 1 3 7M11 19l4 6-10 1M17 12l4 4 7-3" stroke-width="3.8"/>',
   tKeyC:
     '<circle cx="10" cy="7" r="3" fill="currentColor"/><path stroke-width="3.6" d="M11 13l4 8 6-6 6 7M12 14l6 1 4-5M15 21l-8 2"/><path d="M3 27h25M2 17h4"/>',
   tKeyZ:

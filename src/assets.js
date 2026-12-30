@@ -2,7 +2,7 @@ import { celestial, hardware } from "./finish.js";
 import { restoreLegs, stride } from "./stride.js";
 import { arms, sockets, carry } from "./grips.js";
 import { gearFinish, anatomy, restore, animateBody } from "./motion.js";
-import { attachmentPack, mount } from "./fittings.js";
+import { attachmentPack, mount, fitBarrel } from "./fittings.js";
 import { rayBox } from "./sim.js";
 import { animateReload } from "./reload.js";
 import * as T from "three";
@@ -248,6 +248,11 @@ export async function loadAndNormalizeModel(
   return {
     root,
     skin,
+    bundled:
+      gun &&
+      (json.asset.generator === "Tacticals game adaptation" ||
+        (json.asset.generator === "THREE.GLTFExporter r180" &&
+          !!root.getObjectByName("Finish"))),
     axis,
     size,
     box,
@@ -339,6 +344,7 @@ const mountMaterial = new T.MeshStandardMaterial({
 });
 function fittings(g, k, a, parts) {
   const live = mount(g, k, a, parts);
+  if (live && a.bundled) return;
   const b = new Batch(mountMaterial),
     black = 0x21262a,
     edge = 0x4c5256;
@@ -459,6 +465,7 @@ export function equipped(a, k, hands, parts, crowd = false) {
   const magazine = gun.getObjectByName("Magazine");
   if (k.mods[2] && magazine) magazine.scale.y *= 1.32;
   root.add(gun);
+  root.userData.muzzle = fitBarrel(gun, k, a);
   if (crowd) mount(root, k, a, parts);
   else fittings(root, k, a, parts);
   const fit = sockets(root, gunKey(k), a, k);
@@ -718,6 +725,10 @@ export class Crowd {
         q.k.optic,
         q.k.brake,
         q.k.barrel,
+        q.k.laser,
+        q.k.stockType,
+        q.k.rear,
+        +q.k.mods[3],
         +q.k.mods[0],
         +q.k.mods[1],
         +q.k.mods[2],

@@ -26,9 +26,14 @@ export class Room {
     onReady,
     limit = 4,
     onDeparture = () => {},
+    openPlay = false,
   ) {
-    if (!capacity(limit) || !/^[A-Z]{4}$/.test(code))
+    if (
+      !capacity(limit) ||
+      (openPlay ? code !== null : !/^[A-Z]{4}$/.test(code))
+    )
       throw new Error("Invalid room configuration");
+    this.openPlay = openPlay;
     this.alive = true;
     this.host = host;
     this.limit = capacity(limit);
@@ -44,12 +49,13 @@ export class Room {
           config: { iceServers: [] },
         }
       : {};
-    const key = "tacticals-v4-" + code;
+    // Public matchmaking never reserves or probes a private room code.
+    const key = openPlay ? "tacticals-public-tdm-v1" : "tacticals-v4-" + code;
     let peer = (this.peer = new Peer(host ? key : undefined, options));
-    const lost = (msg) => {
+    const lost = (msg, type) => {
       if (this.alive) {
         this.close();
-        onStop(msg);
+        onStop(msg, type);
       }
     };
     const watch = (c) => {
@@ -76,13 +82,13 @@ export class Room {
         },
       };
       this.links.add(link);
-      const drop = (reason) => {
+      const drop = (reason, type) => {
         if (!this.links.delete(link)) return;
         clearTimeout(link.timer);
         link.ws?.close();
         c.close();
         if (!this.alive) return;
-        if (!host) lost(reason);
+        if (!host) lost(reason, type);
         else if (link.joined) onDeparture(link, reason);
       };
       link.drop = drop;
@@ -107,6 +113,7 @@ export class Room {
             msg.running
               ? "This match is already in progress."
               : "Room full. Ask the host for a free seat.",
+            msg.running ? "running" : "full",
           );
         if (host && !link.joined) {
           if (msg.type !== "join") return;
@@ -160,6 +167,7 @@ export class Room {
     };
     peer.on("connection", (c) => (host ? watch(c) : c.close()));
     peer.on("open", () => {
+      if (!this.alive) return;
       onReady();
       if (!host)
         watch(
@@ -175,7 +183,13 @@ export class Room {
           }),
         );
     });
+    peer.on("disconnected", () => {
+      if (openPlay && host && this.alive && !this.started)
+        lost("The public lobby lost its connection.", "disconnected");
+    });
     peer.on("error", (e) => {
+      if (openPlay && !host && !this.transport && e.type === "peer-unavailable")
+        return lost("The lobby just closed.", e.type);
       if (this.links.size && (host || local || this.transport)) return;
       lost(
         e.type === "peer-unavailable"
@@ -183,6 +197,7 @@ export class Room {
           : e.type === "unavailable-id"
             ? "Code in use. Create another room."
             : "Signaling unavailable. Check the network or use the included local server.",
+        e.type,
       );
     });
     this.wait = 0;
@@ -195,6 +210,12 @@ export class Room {
         else link.send({ type: "ping" });
       }
     }, 1000);
+  }
+  lock() {
+    this.started = true;
+    // Established data channels carry all input, state and voice signaling.
+    // Release the public lobby identity so the next group can form immediately.
+    if (this.host && this.openPlay) this.peer.disconnect();
   }
   get members() {
     return [...this.links].filter((a) => a.joined);

@@ -1,3 +1,4 @@
+import { hinge } from "./grips.js";
 import { tuneWeapon } from "./sim.js";
 import { sound } from "./audio.js";
 import { Vector3 } from "three";
@@ -260,5 +261,53 @@ export function animateHands(g, p, t, dt, kick, inspect, draw, drift) {
           kick * 0.72 +
           rig.pulse * 4.25;
     });
+  }
+}
+
+// Solve wrist -> elbow -> shoulder in view space after the final ADS
+// transform. Never pitch the upper sleeve with the gun. Its seam stays
+// behind the near plane, even on ultrawide phones or a raised reload.
+export function solveSleeves(g, camera) {
+  const inverse = g.quaternion.clone().invert();
+  for (const arm of g.children) {
+    if (!arm.sleeve) continue;
+    const { joint, side, axis, elbow, forearm, upperArm } = arm.sleeve;
+    const wrist = joint.position
+      .clone()
+      .add(arm.position)
+      .applyQuaternion(g.quaternion)
+      .add(g.position);
+    const base = new Vector3(
+      side * 0.211,
+      -0.204,
+      Math.max(0.126, camera.near + 0.104),
+    );
+    const d = wrist.distanceTo(base);
+    // The view camera has different perspective and shoulder depth from
+    // the character camera. Distribute any extra reach evenly above and
+    // below the elbow, preserving the elbow bend and joined sleeve.
+    const reach = Math.max(1, d / (upperArm + forearm - 0.018));
+    const bend = hinge(
+      base,
+      wrist,
+      new Vector3(side * 0.59, -1, 0.03),
+      upperArm * reach,
+      forearm * reach,
+    );
+    const fore = bend.clone().sub(wrist);
+    const upper = base.clone().sub(bend);
+    joint.scale.z = fore.length() / forearm;
+    joint.quaternion
+      .setFromUnitVectors(axis, fore.normalize())
+      .premultiply(inverse);
+    elbow.position
+      .copy(bend)
+      .sub(g.position)
+      .applyQuaternion(inverse)
+      .sub(arm.position);
+    elbow.scale.z = upper.length() / upperArm;
+    elbow.quaternion
+      .setFromUnitVectors(axis, upper.normalize())
+      .premultiply(inverse);
   }
 }

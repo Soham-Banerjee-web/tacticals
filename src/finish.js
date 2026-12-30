@@ -90,3 +90,105 @@ export function hardware(mat) {
       );
   };
 }
+
+// Reuse the two finishes across every instance of a given uniform. The
+// source remains unmodified so previews, killcam POV swaps and spectators
+// cannot leak an allegiance to another player sharing that same texture.
+export class FieldLivery {
+  constructor(dynamicShadows) {
+    this.palette = new Map();
+    this.dynamicShadows = !!dynamicShadows;
+  }
+  outfit(actor, ally) {
+    if (!actor || actor.fieldSide === ally) return;
+    actor.fieldSide = ally;
+    if (!actor.uniforms) {
+      actor.uniforms = [];
+      actor.body.traverse((o) => {
+        if (!o.isSkinnedMesh) return;
+        o.castShadow = this.dynamicShadows;
+        if (
+          o.material?.isMeshStandardMaterial &&
+          o.geometry.attributes.surface &&
+          o.material.map
+        )
+          actor.uniforms.push({ mesh: o, original: o.material });
+      });
+    }
+    for (const { mesh, original } of actor.uniforms) {
+      if (!this.palette.has(original)) this.palette.set(original, []);
+      const pair = this.palette.get(original);
+      mesh.material = pair[+ally] ??= this.create(original, ally);
+    }
+  }
+  create(original, ally) {
+    const mat = original.clone();
+    mat.name = ally ? "Blue detail" : "Red detail";
+    mat.customProgramCacheKey = () =>
+      original.customProgramCacheKey() + "/field-livery-2";
+    mat.onBeforeCompile = (shader, r) => {
+      original.onBeforeCompile(shader, r);
+      shader.uniforms.squad = {
+        value: ally ? [0.025, 0.68, 0.91] : [0.93, 0.137, 0.063],
+      };
+      shader.vertexShader =
+        "varying vec3 suit;\n" +
+        shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\nsuit=position;",
+        );
+      shader.fragmentShader =
+        "uniform vec3 squad; varying vec3 suit;\n" +
+        shader.fragmentShader
+          .replace(
+            "#include <map_fragment>",
+            `
+          #include <map_fragment>
+          // Bind-space fibres follow deformations and fade before aliasing.
+          vec2 twill=vec2(suit.x+suit.z+suit.y*.28,suit.y-suit.z*.28)*490.;
+          float focus=1.-smoothstep(.62,2.7,length(fwidth(twill)));
+          vec2 weave=sin(twill+sin(twill.yx*.5))*focus;
+          vec3 dye=diffuseColor.rgb;
+          float shade=dot(dye,vec3(.21,.72,.07));
+          diffuseColor.rgb*=1.055+.055*weave.x*weave.y;
+          diffuseColor.rgb+=dye*(.41*exp(-12.*shade));
+          // Sewn cuff with a double edge and a smaller back identifier.
+          float dArm=abs(suit.y-1.286),aWidth=clamp(fwidth(suit.y)*.5,.0008,.018);
+          float cuff=smoothstep(.165,.205,abs(suit.x))*(1.-smoothstep(.037-aWidth,.037+aWidth,dArm));
+          float back=step(.125,suit.z)*(1.-smoothstep(.069,.078,abs(suit.x)))*(1.-smoothstep(.017,.023,abs(suit.y-1.36)));
+          float trim=1.-smoothstep(.003,.004+aWidth,abs(dArm-.026));
+          float groupTape=max(cuff,back);
+          vec3 band=squad*(.64+.36*smoothstep(.01,.19,shade))*(1.-.60*trim);
+          diffuseColor.rgb=mix(diffuseColor.rgb,band,groupTape*.9);
+        `,
+          )
+          .replace(
+            "#include <normal_fragment_maps>",
+            `
+          #include <normal_fragment_maps>
+          // A fine, derivative-filtered cloth perturbation over the baked atlas.
+          vec2 slopes=vec2(dFdx(shade),dFdy(shade));
+          normal=normalize(normal+vec3((weave*.055+clamp(slopes,-.12,.12)*.35),0.));
+        `,
+          )
+          .replace(
+            "#include <opaque_fragment>",
+            `
+          float grazing=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+          float shadeMix=1.-smoothstep(.055,.32,dot(outgoingLight,vec3(.21,.72,.07)));
+          float distant=smoothstep(3.,24.,vViewPosition.z);
+          outgoingLight+=band*groupTape*.32;
+          outgoingLight+=mix(vec3(.093,.126,.145),squad,.071+.13*distant)*grazing*grazing*(.13+.44*shadeMix);
+          outgoingLight+=vec3(.005,.006,.007)*shadeMix;
+          #include <opaque_fragment>
+        `,
+          );
+    };
+    return mat;
+  }
+  dispose() {
+    for (const pair of this.palette.values())
+      for (const mat of pair) mat?.dispose();
+    this.palette.clear();
+  }
+}

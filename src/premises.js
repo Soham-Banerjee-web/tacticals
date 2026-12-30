@@ -1,7 +1,7 @@
 // Split each store into surfaces around the actual openings used by collision.
 // All trim, fittings and interior stock use shared batches, including lamps.
 import * as T from "three";
-import { Batch, PI } from "./models.js";
+import { Batch, PI, tex } from "./models.js";
 
 export function premises(
   scene,
@@ -13,6 +13,7 @@ export function premises(
   random,
   lite,
   floor,
+  glass,
 ) {
   const id = m.id,
     forest = id === 3,
@@ -43,8 +44,7 @@ export function premises(
         if (!forest) {
           const ww = W - 0.81;
           hard.box(dark, a, y - 1.65, f, ww, 1.37, 0.15);
-          hard.box(0x365562, a, y - 1.65, f, ww - 0.14, 1.23, 0.177);
-          hard.box(0x83a0a8, a, y - 1.28, f, ww - 0.14, 0.39, 0.19);
+          glass.box(0x365562, a, y - 1.65, f, ww - 0.14, 1.23, 0.177);
           for (const split of [-1, 1])
             hard.box(
               joints,
@@ -479,7 +479,8 @@ export function avenues(scene, m, hard, concrete, brick, signboard, rng, lite) {
         );
       }
       {
-        const x = k * 2, z = -k * (Z - 3.2);
+        const x = k * 2,
+          z = -k * (Z - 3.2);
         for (const offset of [-1, 1])
           hard.box(
             0xbfc1b5,
@@ -698,17 +699,33 @@ export function avenues(scene, m, hard, concrete, brick, signboard, rng, lite) {
       }
     }
     if (kind === "boat") {
-      hard.box(0x64442a, x, 0.039, z, w + 0.24, 0.089, d + 0.32);
-      for (let i = -10; i <= 10; i++)
+      const pier = z + k * 1.92;
+      hard.box(0x64442a, x, -0.056, pier, 7.5, 0.125, 1.84);
+      for (let i = -15; i <= 15; i++) {
         hard.box(
           i % 2 ? 0x906448 : 0x74503a,
-          x + i * 0.239,
-          0.102,
-          z,
-          0.223,
-          0.047,
-          d + 0.33,
+          x + i * 0.241,
+          0.023,
+          pier,
+          0.228,
+          0.037,
+          1.88,
         );
+        if (!lite && i % 3 === 0)
+          for (const a of [-1, 1])
+            hard.cyl(
+              steel,
+              x + i * 0.241,
+              0.043,
+              pier + a * 0.72,
+              0.018,
+              0.008,
+              0,
+              0,
+              0.018,
+              5,
+            );
+      }
     }
     if (kind === "tower") {
       for (const j of [-1, 1]) {
@@ -778,4 +795,206 @@ export function avenues(scene, m, hard, concrete, brick, signboard, rng, lite) {
     }
   }
   bright.finish(scene, false);
+}
+
+// District wayfinding, service panels and weathered placards all share one
+// mipmapped atlas. Air-gapped borders prevent neighbours bleeding together.
+export function districtMarks(scene, m, hard, rng, lite) {
+  const { id } = m;
+  const [region, type, colour, accent] = [
+    ["SUMMIT", "AIRFIELD", "#273f43", "#eeb348"],
+    ["MOTOR", "LODGE", "#12494a", "#f07345"],
+    ["KODIAK", "POLAR BASE", "#ba3a12", "#ffdd9c"],
+    ["PIER", "LAUNCH", "#143e61", "#ffa556"],
+    ["ION", "EXCHANGE", "#27224a", "#fe479b"],
+    ["MARCHE", "OLD TOWN", "#6e3023", "#d7a547"],
+  ][id - 3];
+  const map = tex(lite ? 512 : 1024, (c, n) => {
+    c.scale(n / 1024, n / 1024);
+    function tile(i, a, b, sub, style) {
+      c.save();
+      c.translate((i % 4) * 256, Math.floor(i / 4) * 256);
+      c.fillStyle = a;
+      c.fillRect(0, 0, 256, 256);
+      c.strokeStyle = b;
+      c.lineWidth = 4;
+      c.strokeRect(15, 15, 226, 226);
+      c.fillStyle = b;
+      c.textAlign = "center";
+      if (style === "hazard") {
+        c.beginPath();
+        c.moveTo(128, 26);
+        c.lineTo(225, 176);
+        c.lineTo(31, 176);
+        c.closePath();
+        c.fill();
+        c.fillStyle = a;
+        c.font = "900 134px sans-serif";
+        c.fillText("!", 128, 163);
+        c.fillStyle = b;
+      } else if (style === "wind") {
+        for (let j = 0; j < 3; j++) {
+          c.beginPath();
+          c.moveTo(25 + j * 62, 41);
+          c.lineTo(90 + j * 62, 104);
+          c.lineTo(25 + j * 62, 167);
+          c.lineTo(62 + j * 62, 167);
+          c.lineTo(127 + j * 62, 104);
+          c.lineTo(62 + j * 62, 41);
+          c.fill();
+        }
+      } else if (style === "slats") {
+        for (let j = 0; j < 10; j++) {
+          c.fillStyle = "#2b302e";
+          c.fillRect(27, 26 + j * 15, 202, 12);
+          c.fillStyle = "#aca99c";
+          c.fillRect(28, 26 + j * 15, 201, 3);
+        }
+      } else {
+        c.fillStyle = b;
+        c.font = "900 144px sans-serif";
+        c.fillText(style, 128, 153, 189);
+      }
+      c.fillStyle = b;
+      c.font = "bold 36px sans-serif";
+      c.fillText(sub, 128, 218, 196);
+      c.restore();
+    }
+    tile(0, colour, "#fff1d0", type, region);
+    tile(1, "#eab246", "#242624", "CAUTION", "hazard");
+    tile(2, "#e1ded3", colour, "ACCESS", "01");
+    tile(3, "#e1ded3", colour, "ACCESS", "02");
+    tile(4, colour, accent, "ONE WAY", "wind");
+    tile(5, "#767b75", "#e8e4d4", "VENT 513", "slats");
+    tile(6, "#973f23", "#ffe8bc", "FIRE", "F");
+    tile(7, "#2f342f", "#b4b594", "PUMP 02", "1.89");
+    // Unit and shipping labels. The fine lines disappear into the mip chain.
+    for (let j = 8; j < 16; j++) {
+      const choice = ["#dfc57a", "#dfd9bd", "#b6c8c8", "#baa998"][j % 4];
+      tile(j, choice, "#3b3530", "LOT " + (1213 + j * 75), "");
+      const x = (j % 4) * 256,
+        z = Math.floor(j / 4) * 256;
+      c.fillStyle = "#282720";
+      for (let i = 25; i < 231; i += 6)
+        c.fillRect(x + i, z + 32, 1 + rng() * 5, 65);
+      for (let i = 0; i < 6; i++)
+        c.fillRect(x + 31, z + 107 + i * 11, 81 + 111 * rng(), 7);
+    }
+    for (let i = 0; i < 6000; i++) {
+      c.fillStyle = i % 2 ? "#fff5de25" : "#4b321522";
+      c.fillRect(1024 * rng(), 1024 * rng(), 1 + 3 * rng(), 1 + 9 * rng());
+    }
+  });
+  const decals = new Batch(
+    new T.MeshLambertMaterial({
+      map,
+      vertexColors: true,
+      emissiveMap: map,
+      emissive: id === 7 ? 0xcecece : 0x525352,
+    }),
+  );
+  function mark(tile, x, y, z, w, h, angle) {
+    const plane = new T.PlaneGeometry(w, h);
+    const uv = plane.attributes.uv;
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(
+        i,
+        ((tile % 4) + 0.015 + 0.97 * uv.getX(i)) * 0.25,
+        1 - (Math.floor(tile / 4) + 0.985 - 0.97 * uv.getY(i)) * 0.25,
+      );
+    decals.put(plane, 0xffffff, x, y, z, 0, angle, 0);
+  }
+  for (const b of m.boxes) {
+    const { kind, x, z, sign: k, w, h, d, base: y } = b;
+    if (kind === "barrierLine") {
+      for (let s of [-1, 1])
+        mark(
+          4,
+          x,
+          0.345 + y,
+          z + s * (d * 0.5 + 0.018),
+          1.61,
+          0.39,
+          s > 0 ? 0 : PI,
+        );
+    }
+    if (kind === "shop") {
+      const side = -Math.sign(x),
+        edge = x + (side * w) / 2;
+      // Bracket and reversible blade sign face approaching traffic.
+      const bladeZ = z + Math.sign(z) * (d * 0.5 - 0.34),
+        bladeX = edge + side * 0.95;
+      for (const h of [3.5, 5.89])
+        hard.box(0x434542, edge + side * 0.92, h, bladeZ, 2.15, 0.098, 0.12);
+      hard.box(0x373a36, bladeX, 4.7, bladeZ, 1.72, 2.43, 0.192);
+      for (let s of [-1, 1])
+        mark(0, bladeX, 4.7, bladeZ + 0.101 * s, 1.63, 2.32, s > 0 ? 0 : PI);
+      for (let sub of [-1, 1]) {
+        const zVent = z + sub * (d * 0.5 - 0.53);
+        mark(5, edge + 0.012 * side, 1.01, zVent, 0.72, 0.68, side * PI * 0.5);
+      }
+    }
+    if (kind === "pump") {
+      for (let s of [-1, 1])
+        mark(7, x, 1.34, z + 0.461 * s, 0.44, 0.198, s > 0 ? 0 : PI);
+    }
+    if (kind === "counter" || kind === "desk") {
+      for (let s of [-1, 1])
+        mark(
+          8 + Math.floor(8 * rng()),
+          x + 0.5 * s * w,
+          y + 0.34,
+          z + 0.32,
+          0.29,
+          0.18,
+          s * PI * 0.5,
+        );
+    }
+    if (kind === "roof") {
+      if (b.arcade) {
+        const side = x + k * (w / 2 - 0.174);
+        mark(
+          0,
+          side + k * 0.053,
+          y - 1.54,
+          z + k * (d * 0.289),
+          id === 3 ? 1.25 : 2.08,
+          1.29,
+          k * PI * 0.5,
+        );
+        mark(
+          1,
+          side + k * 0.053,
+          y - 1.66,
+          z - k * (d * 0.294),
+          0.83,
+          0.95,
+          k * PI * 0.5,
+        );
+      } else {
+        for (let s of [-1, 1]) {
+          const face = s < 0 ? PI : 0,
+            outside = z + 4.587 * s;
+          mark(2 + Number(x > 0), x - 2.6, y - 1.62, outside, 1.84, 1.77, face);
+          mark(1, x + 2.6, y - 1.67, outside, 0.85, 0.91, face);
+          mark(6, x + 3.39, y - 1.65, z + 4.22 * s, 0.46, 0.53, face + PI);
+          mark(0, x - 2.53, y - 1.56, z + 4.22 * s, 1.57, 1.33, face + PI);
+          mark(5, x + 2.61, 0.91, z + 4.22 * s, 1.66, 0.73, face + PI);
+        }
+      }
+    }
+    if (kind === "truck") {
+      const side = -Math.sign(x);
+      mark(
+        0,
+        x + side * (w * 0.5 + 0.048),
+        2.09,
+        z + k * 1.12,
+        3.21,
+        1.44,
+        side * PI * 0.5,
+      );
+    }
+  }
+  decals.finish(scene, false);
 }

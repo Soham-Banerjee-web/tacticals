@@ -13,56 +13,62 @@ const V = (...a) => new Vector3(...a),
 // Palm centre, handguard, stock height, magazine, weight and grip rake in gun space.
 export const fits = {
   ar: [
-    [0, -0.012, 0.01],
-    [0, 0.028, -0.286],
+    [0, -0.013, 0.015],
+    [0, 0.049, -0.295],
     0.04,
     [0, -0.066, -0.114],
     1,
     0.14,
+    [0, 0.014, -0.031],
   ],
   sak: [
-    [0, -0.015, 0.004],
-    [0, 0.02, -0.26],
+    [0, -0.023, 0.04],
+    [0, 0.052, -0.275],
     0.052,
     [0, -0.061, -0.105],
     0.93,
     0.17,
+    [0, 0.013, -0.017],
   ],
   smg: [
-    [0, -0.021, 0.002],
-    [0, 0.008, -0.208],
+    [0, 0.006, 0.037],
+    [0, 0.027, -0.215],
     0.044,
     [0, -0.085, -0.096],
     0.72,
     0.08,
+    [0, 0.039, -0.018],
   ],
   sniper: [
-    [0, -0.014, 0.009],
-    [0, 0.013, -0.241],
+    [0, -0.004, 0.024],
+    [0, 0.037, -0.236],
     0.029,
     [0, -0.057, -0.104],
     1.22,
     0.11,
+    [0, 0.024, -0.032],
   ],
   lmg: [
-    [0, -0.026, 0.01],
-    [0, 0.009, -0.247],
+    [0, -0.019, 0.014],
+    [0, 0.031, -0.243],
     0.047,
     [0, -0.09, -0.115],
     1.34,
     0.2,
+    [0, 0.014, -0.034],
   ],
   minimi: [
-    [0, -0.018, 0.008],
-    [0, 0.006, -0.232],
+    [0, -0.019, 0.017],
+    [0, 0.016, -0.215],
     0.043,
     [0, -0.057, -0.095],
     1.28,
     0.19,
+    [0, 0.004, -0.021],
   ],
 };
 export function sockets(root, key, asset, k) {
-  const [right, left, h, mag, weight, rake] = fits[key];
+  const [right, left, h, mag, weight, rake, trigger] = fits[key];
   const afg = root.getObjectByName("Norko");
   const guard = V(...left);
   guard.z += k.barrel === 2 ? 0.025 : k.barrel === 1 ? -0.012 : 0;
@@ -72,8 +78,9 @@ export function sockets(root, key, asset, k) {
         .add(
           V(
             0,
-            -0.016,
-            0.018 + (k.barrel === 2 ? 0.012 : k.barrel === 1 ? -0.009 : 0),
+            -0.009,
+            (0.009 + (k.barrel === 2 ? 0.009 : k.barrel === 1 ? -0.007 : 0)) *
+              afg.scale.z,
           ),
         )
     : guard;
@@ -88,8 +95,8 @@ export function sockets(root, key, asset, k) {
   const points = {
     RightHandGrip: V(...right),
     LeftHandGrip: fore.clone(),
-    ShoulderStock: V(0, h, asset.box.max.z - 0.012),
-    TriggerPoint: V(0, right[1] + 0.022, right[2] - 0.041),
+    ShoulderStock: V(0, h, asset.box.max.z - 0.012 + (k.stockType ? 0.009 : 0)),
+    TriggerPoint: V(...trigger),
     SightAlignment: root.userData.sight?.clone() || asset.rail.clone(),
     MagazineSocket: magPoint,
     MuzzleSocket: root.userData.muzzle?.clone() || asset.muzzle.clone(),
@@ -228,7 +235,7 @@ export function carry(root, gun, p = {}, inspection = 0, lift = 0) {
   );
   const stock = R.clone().lerp(L, 0.14 + 0.13 * ready);
   stock.y +=
-    -0.055 + 0.14 * ready + 0.024 * adjust - 0.079 * sprint - 0.092 * lift;
+    -0.019 + 0.104 * ready + 0.024 * adjust - 0.079 * sprint - 0.092 * lift;
   stock.z -= 0.052 - 0.028 * ready - 0.018 * kick;
   const pos = stock
     .clone()
@@ -240,8 +247,8 @@ export function carry(root, gun, p = {}, inspection = 0, lift = 0) {
       pos.y -
       n.MuzzleSocket.position.clone().applyQuaternion(orientation).y,
   );
-  const right = n.RightHandGrip.position.clone().add(V(0.031, -0.014, 0.075));
-  const left = n.LeftHandGrip.position.clone().add(V(-0.027, 0.007, 0.064));
+  const right = n.RightHandGrip.position.clone().add(V(0.033, 0.014, 0.075));
+  const left = n.LeftHandGrip.position.clone().add(V(-0.03, 0.017, 0.072));
   const local = gun.reloadPose;
   left.z += 0.029 * adjust;
   if (local) left.lerp(local.point, local.amount);
@@ -260,7 +267,7 @@ export function carry(root, gun, p = {}, inspection = 0, lift = 0) {
     rig.right,
     right.applyMatrix4(matrix),
     V(0.7, -1, 0.25).applyQuaternion(rot),
-    q.clone().multiply(Q().setFromEuler(new Euler(1.12, -0.25, -rake))),
+    q.clone().multiply(Q().setFromEuler(new Euler(1.34, -0.21, -rake))),
   );
   const leftError = solve(
     rig.left,
@@ -271,8 +278,8 @@ export function carry(root, gun, p = {}, inspection = 0, lift = 0) {
       .multiply(
         Q().setFromEuler(
           new Euler(
-            1.3 - 0.23 * (local?.grab || 0),
-            0.39,
+            1.37 - 0.3 * (local?.grab || 0),
+            0.24,
             0.44 - 0.53 * (local?.grab || 0),
           ),
         ),
