@@ -5,6 +5,10 @@ export const maps = [
     "Desert Canal Outpost",
     "Pine Ridge Airfield",
     "Mill Creek",
+    "Arctic Station",
+    "Lakewatch",
+    "Neon Exchange",
+    "Ash Quarter",
   ],
   types = [
     "Close quarters",
@@ -12,6 +16,10 @@ export const maps = [
     "Long range",
     "Woodland",
     "Street combat",
+    "Polar",
+    "Shoreline",
+    "Night ops",
+    "Ruins",
   ];
 export const weapons = [
   {
@@ -76,8 +84,8 @@ export const clamp = (x, l, h) => Math.max(l, Math.min(h, x)),
     );
 export function layout(id) {
   const boxes = [],
-    X = [17, 21, 28, 34, 27][id],
-    Z = [21, 23, 41, 41, 31][id];
+    X = [17, 21, 28, 34, 27, 28, 31, 24, 26][id],
+    Z = [21, 23, 41, 41, 31, 34, 36, 30, 32][id];
   function block(x, z, w, d, h, kind = "wall", base = 0) {
     boxes.push({ x, z, w, d, h, kind, base });
   }

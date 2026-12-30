@@ -1,4 +1,27 @@
-# Tacticals 5.2
+# Tacticals 6.0
+
+[Play](https://soham-banerjee-web.github.io/tacticals/) · [Verification](Verification.md) · [Mobile screenshot](results/arctic-touch.jpg) · [Captured reload](results/reload.mp4) · [Credits](CREDITS.md)
+
+| Pine Ridge in 5.2 | Pine Ridge in 6.0 on High |
+|---|---|
+| ![Original](results/pine-ridge.jpg) | ![Updated](results/forest-high.jpg) |
+
+Swipe the map strip, choose a mode and press **Instant Play**. These maps include paired buildings with pass-through interiors. The skyline is scenery. The layouts use selected objects from the supplied scenes.
+
+| [Arctic Station](https://soham-banerjee-web.github.io/tacticals/?map=5) | [Lakewatch](https://soham-banerjee-web.github.io/tacticals/?map=6) |
+|---|---|
+| ![Polar labs](results/map5.jpg) | ![Timber trail](results/map6.jpg) |
+| [Neon Exchange](https://soham-banerjee-web.github.io/tacticals/?map=7) | [Ash Quarter](https://soham-banerjee-web.github.io/tacticals/?map=8) |
+| ![Night towers](results/map7.jpg) | ![Ruined road](results/map8.jpg) |
+
+## Graphics and controls
+
+Use the sliders icon in the lobby. Apply saves preferences on this device and reloads the page. Low and Medium render directly with ACES. High and Ultra add depth-based ambient occlusion, bloom and colour grading. Camera blur is optional. Ultra increases samples, anisotropy and shadow resolution where supported.
+
+Native uses the display pixel ratio. The fixed sizes target the short edge at 720, 1080, 1440 or 2160 pixels at 100% scale. The renderer preserves aspect ratio and limits the buffer to 9 million pixels and the device texture limit. Dynamic resolution can lower this during play. The frame limit controls scheduling. Actual performance depends on the browser, display and GPU. Start on Low at 720p for constrained devices. Use F3 or the performance monitor in Graphics.
+
+Press I or tap the magnifier to inspect. The HUD editor saves individual opacity, size and position, with per-optic multipliers applied over the ADS setting. Enable the gyroscope separately on a compatible device over HTTPS. Voice buttons appear during multiplayer. Speaker mute preserves individual mute choices.
+
 
 [Play the game](https://soham-banerjee-web.github.io/tacticals/) · [Browse the deployed assets](https://github.com/Soham-Banerjee-web/tacticals/tree/main/docs/assets)
 
@@ -145,13 +168,13 @@ The build command bundles scripts, artwork, fonts and notices into one HTML file
 
 ## Implementation
 
-- **src/districts.js** defines the two new layouts and the forest height function. **src/highlands.js** draws the terrain, foliage and architecture. The build embeds the WebP files in **src/terrain/**.
+- **src/districts.js** defines six field layouts and the forest height function. **src/highlands.js** draws the terrain, foliage and architecture. The build embeds the WebP files in **src/terrain/**.
 - **src/sim.js** holds the match rules, arena geometry, bot navigation and collision queries. The simulation advances at 90 Hz with a bounded accumulator.
 - **src/scenery.js** builds the arenas with merged static geometry, cached shadows and a mirrored water camera. The reflection target is 384 × 216 and updates every third frame.
 - **src/models.js** and **src/render.js** handle procedural weapons, camos, shared character geometry, first-person optics, instanced effects and six-part constraint ragdolls. Splatter and fragment particles are visual effects. Radial damage uses distance and line of sight.
 - **src/app.js** manages input, menus, match state and the HUD. **src/audio.js** synthesizes effects with Web Audio. **src/network.js** and **server.js** handle rooms.
 - **src/index.html** is a build template. Use the bundled file in dist to play.
-- Software rendering selects a lower detail mode. Append ?lite=1 to the standalone URL or &lite=1 after an existing query to force it. The game reduces pixel density under load. The actual frame rate depends on the device.
+- Software rendering selects a lower detail mode. Saved graphics preferences override automatic selection. The game reduces pixel density under load. The actual frame rate depends on the device.
 
 See **Verification.md** for the measured results and limits of testing. Third-party notices are embedded at the end of the HTML.
 

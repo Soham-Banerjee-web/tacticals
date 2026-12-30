@@ -1,3 +1,13 @@
+let inside = false;
+export function acoustics(m, p) {
+  inside = m.boxes.some(
+    (b) =>
+      b.kind === "roof" &&
+      Math.abs(b.x - p.x) < b.w / 2 &&
+      Math.abs(b.z - p.z) < b.d / 2 &&
+      p.y < b.base,
+  );
+}
 let ctx,
   noise,
   muted = false;
@@ -72,6 +82,9 @@ export function sound(key, v = 1, pan = 0, gun = 0) {
       break;
     case "shot":
       {
+        if (inside)
+          for (let i = 1; i <= 5; i++)
+            voice(1550 / i, 190, 0.16, 0.15 / i, 0.027 * i, true);
         const rate = [1, 1.31, 0.69, 0.84][gun] || 1;
         voice(165 * rate, 35, 0.18 / rate, 0.27);
         voice(3800 * rate, 135, 0.22 / rate, 0.59, 0, true);

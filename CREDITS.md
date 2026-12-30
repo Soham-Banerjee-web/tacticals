@@ -44,3 +44,7 @@ The terrain and structures also use downsampled diffuse textures from [Poly Have
 - [Forest Ground 04](https://polyhaven.com/a/forest_ground_04)
 - [Mossy Rock](https://polyhaven.com/a/mossy_rock)
 - [Rocky Terrain 02](https://polyhaven.com/a/rocky_terrain_02)
+
+## Field environments
+
+Lakewatch uses the boat and Ash Quarter uses a car from Aurélien Martel’s Lakeside and Postwar City scenes credited above. Neon Exchange incorporates two advertising panel meshes from [Cyberpunk City](https://sketchfab.com/3d-models/cyberpunk-city-3f24e5c5bf924f46b30d9a392afa9624) by [mortalityrexotable](https://sketchfab.com/mortalityrexotable), supplied under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The selected meshes were transformed, quantized, resized and given new materials. Layouts and other structures were authored for Tacticals.

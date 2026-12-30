@@ -31,6 +31,55 @@ export function districts(id, block, boxes, X, Z) {
   for (const s of [-1, 1]) {
     const add = (kind, x, z, w, d, h) =>
       place(kind, x * s, z * s, w, d, h, { sign: s });
+    if (id >= 5) {
+      const x = [12, 16, 10, 14][id - 5],
+        z = [13, 8, 15, 11][id - 5];
+      // Through-buildings with two open portals and independent roof collision.
+      for (const k of [-1, 1]) {
+        add("lab", x + k * 4, z, 0.36, 9, 3.4);
+        for (const u of [-1, 1])
+          add("lab", x + u * 2.64, z + k * 4.4, 2.78, 0.32, 3.4);
+      }
+      block(s * x, s * z, 8.5, 9.5, 0.28, "roof", 3.4);
+      add("desk", x + 2.8, z, 1.6, 3, 1.03);
+      add("barrierLine", -3, z + 4, 4, 0.55, 1.05);
+      add("barrierLine", x, -4, 4, 0.55, 1.05);
+      add("power", -5, -z, 0.33, 0.33, 9);
+      if (id === 5) {
+        add("hut", -17, 15, 8, 6, 3.8);
+        add("stone", 6, 4, 3, 2.2, 1.8);
+        add("stone", -20, 5, 4, 3, 2);
+        car(2 * s, -11 * s, s);
+      } else if (id === 6) {
+        add("boat", 5, 17, 5, 1.7, 1.18);
+        add("logpile", -10, 9, 4, 1.6, 1.36);
+        for (const [a, b] of [
+          [7, 4],
+          [21, 18],
+          [25, 9],
+          [23, -5],
+          [-13, 20],
+          [-7, 24],
+          [-18, 15],
+          [-7, 7],
+        ])
+          add("pine", a, b, 0.7, 0.7, 15);
+        add("stone", 16, -15, 5, 3, 1.9);
+      } else if (id === 7) {
+        add("tower", -14, 8, 11, 9, 22);
+        add("tower", 19, 19, 6, 10, 16);
+        add("truck", -6, 18, 2.65, 7, 3.35);
+        car(3 * s, 6 * s, s);
+      } else {
+        add("wreck", -3, 7, 4.6, 2.1, 1.45);
+        add("wreck", 10, -19, 4.6, 2.1, 1.45);
+        add("ruin", -13, 15, 7, 1, 4);
+        add("ruin", 7, 5, 1, 6, 3);
+        add("shop", -20, 6, 8, 7, 7);
+        add("stone", -8, 20, 3, 2, 1.45);
+      }
+      continue;
+    }
     if (forest) {
       add("hut", -15, 9, 7.6, 6.6, 3.8);
       add("hut", 21, -24, 8.2, 5.8, 4.1);

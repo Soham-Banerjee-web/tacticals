@@ -199,6 +199,17 @@ button:disabled{opacity:.4;cursor:default}
 #squad i{display:block;width:104px;max-width:100%;height:3px;margin-top:1px;background:linear-gradient(to right,#64c1db var(--hp),#13181980 var(--hp))}
 @media(pointer:coarse),(max-width:800px),(max-height:520px){#squad{display:none}#hud #bars{bottom:4%;right:22%}#hud #status{width:21vw}}
 @media(max-aspect-ratio:4/5){#bearing{width:47%;left:53%}#zone{font-size:9px}#hud #score{font-size:10px;left:53%;padding:4px}#hud #bars{bottom:15%;right:4%}#hud #status{width:32vw}}
+#qualityPanel{background:#121c20;color:white;border:1px solid #53676a;width:min(92vw,420px);padding:24px;margin:auto;max-height:92vh;overflow:auto;touch-action:pan-y}
+#qualityPanel::backdrop{background:#060b10c9}#qualityPanel label{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;font:18px UI}#qualityPanel input{accent-color:var(--y)}#qualityPanel select{width:44%;padding:5px;background:#25373f;color:#fff;font:18px UI}#qualityPanel button{background:var(--y);color:black;width:100%;margin-top:12px;padding:10px;font:18px UI}
+#maps{position:relative;overflow-x:auto;touch-action:pan-x;scrollbar-width:thin;scrollbar-color:#ffbf32 #3338;padding-bottom:4px;scroll-snap-type:x proximity}#maps .map,#maps .map.on{flex:0 0 21%;scroll-snap-align:start}#maps .map:nth-child(n+6){order:-2}
+#hud #radar{right:1.5%;top:2%;left:auto;border-radius:3px;width:min(14vw,21vh)}
+#hud #score{top:3%;left:2%;transform:none;padding:5px 8px;background:#09141ba8;border-left:3px solid var(--y)}
+#hud #ammo{bottom:2%;right:auto;left:50%;transform:translateX(-50%);text-align:center;padding:3px 12px;background:#09141b80}
+#hud #pause{right:min(17vw,27vh)}
+#hud #fps{top:11%!important;left:2%;right:auto!important}
+@media(max-aspect-ratio:4/5){#hud #score{max-width:33%;font-size:10px;white-space:normal}#maps .map,#maps .map.on{flex-basis:28%}#hud #ammo{font-size:11px}#hud #ammo strong{font-size:21px}}
+#hud :is(#listen,#inspectGun,#comms){pointer-events:auto;border-radius:50%;background:#10182780;border:1px solid #ffffff88;display:grid;place-items:center}#hud button[aria-pressed=true]{color:#ffcb46}
+#hudTools .sens{gap:5px}#hudTools input{accent-color:#ffcb46}
 </style></head><body aria-busy="true">
 <div id="boot"><section role="status"><b>TACTICALS</b><div><i id="bootBar"></i></div><small id="bootCount" style="float:right">0 / 14</small><small id="bootLabel">Starting renderer</small><button id="skipLoad">Continue while loading</button></section></div>
 <canvas id="screen"></canvas>
@@ -207,7 +218,7 @@ button:disabled{opacity:.4;cursor:default}
 <div id="shade"></div><canvas id="sparks"></canvas>
 <header><svg class="brand" viewBox="0 0 64 46"><path d="M0 2h64l-8 10H8zM10 16h19v27L19 31v-6zM54 16H35v27l10-12v-6z"/></svg>
 <nav><button class="on" id="deploy">Deploy</button><button id="arm">Gunsmith</button><button id="help" aria-label="Controls"></button></nav>
-<div class="right"><button id="sound" aria-label="Toggle sound"></button><button id="fullscreen" aria-label="Toggle fullscreen" data-i="full"></button></div></header>
+<div class="right"><button id="graphics" aria-label="Graphics" title="Graphics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22"><path d="M2 6h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="6" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg></button><button id="sound" aria-label="Toggle sound"></button><button id="fullscreen" aria-label="Toggle fullscreen" data-i="full"></button></div></header>
 <main id="lobby">
 <div><div class="kicker">Bot mode</div><h1>TACTICALS</h1><div class="subtitle" id="rules">15 eliminations <i></i> 5 minutes <i></i> 6 players</div></div>
 <div class="optionset"><div class="setup">
@@ -225,14 +236,14 @@ button:disabled{opacity:.4;cursor:default}
 <div id="bearing"><canvas id="heading" width="900" height="62"></canvas><div id="zone"></div></div><div id="squad"></div><div id="cross"></div><div id="mark"></div><div id="score" role="button" aria-label="Scoreboard" tabindex="0"></div><span id="voiceFlag" hidden></span><div id="feed"></div><div id="dead"></div><div id="progress"></div>
 <div id="banner"></div><div id="message"></div><div id="status"></div><div id="ammo"></div><div id="bars"></div><canvas id="radar" width="220" height="220"></canvas>
 <button id="pause" aria-label="Pause" data-i="pause"></button>
-<div id="touch" hidden><div id="stick"><i></i></div></div></section>
+<button id="comms" hidden></button><button id="listen" hidden></button><button id="inspectGun" hidden></button><div id="touch" hidden><div id="stick"><i></i></div></div></section>
 <div class="full modal" id="modal" hidden><div class="panel"><button id="close" data-i="x" aria-label="Close"></button><h2 id="title"></h2><div id="content"></div></div></div>
 <section id="layoutEditor" hidden class="full" aria-label="HUD editor">
  <div id="targets"></div>
  <div id="hudTools">
  <span id="hudNotice"></span>
- <select id="hudTarget" aria-label="Control"></select><input id="hudSize" aria-label="Control size" type="range" min="65" max="170" step="1"><span id="hudPercent"></span>
- <div class="sens">
+ <select id="hudTarget" aria-label="Control"></select><input id="hudSize" aria-label="Control size" type="range" min="65" max="170" step="1"><span id="hudPercent"></span><label>Opacity<input type="range" min="15" max="100" id="alpha" style="width:74px"></label>
+ <div class="sens"><label>Iron<input type="range" id="ironSpeed" min="20" max="250" step="5"><output id="ironValue"></output></label><label>Mini dot<input type="range" id="dotSpeed" min="20" max="250" step="5"><output id="dotValue"></output></label><label>PSO-1<input type="range" id="psoSpeed" min="20" max="250" step="5"><output id="psoValue"></output></label><label>Bullseye<input type="range" id="bullSpeed" min="20" max="250" step="5"><output id="bullValue"></output></label><label>Gyroscope<input type="range" id="gyroSpeed" min="20" max="250" step="5"><output id="gyroValue"></output></label><button id="gyroBtn">Enable gyro</button>
  <label for="lookSpeed">Look sensitivity<input id="lookSpeed" type="range" min="20" max="250" step="5"><output id="lookValue" for="lookSpeed"></output></label>
  <label for="adsSpeed">ADS sensitivity<input id="adsSpeed" type="range" min="20" max="250" step="5"><output id="adsValue" for="adsSpeed"></output></label>
  </div>

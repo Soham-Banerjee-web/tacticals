@@ -722,7 +722,41 @@ export function addArms(g, grip, reach) {
   for (const side of [-1, 1]) {
     const b = new KitBatch();
     sleeves(b, grip, reach, side);
-    b.finish(g, false).name = side < 0 ? "SupportArm" : "TriggerArm";
+    // The four digit pairs are authored immediately after the palm in glovedHand.
+    const counts = b.a.map((part) => part.attributes.position.count);
+    const merged = b.finish(g, false);
+    merged.removeFromParent();
+    const geo = merged.geometry,
+      hand = new T.SkinnedMesh(geo, merged.material);
+    const root = new T.Bone(),
+      bones = [root],
+      p = geo.attributes.position;
+    const indices = new Uint16Array(p.count * 4),
+      weights = new Float32Array(p.count * 4);
+    let start = 0;
+    counts.forEach((n, i) => {
+      const finger = i >= 1 && i <= 8 ? Math.ceil(i / 2) : 0;
+      if (finger > bones.length - 1) {
+        const joint = new T.Bone(),
+          knuckle = start + n;
+        joint.name = "Finger" + finger;
+        joint.position.fromBufferAttribute(p, knuckle);
+        root.add(joint);
+        bones.push(joint);
+      }
+      for (let j = start; j < start + n; j++) {
+        indices[j * 4] = finger;
+        weights[j * 4] = 1;
+      }
+      start += n;
+    });
+    geo.setAttribute("skinIndex", new T.Uint16BufferAttribute(indices, 4));
+    geo.setAttribute("skinWeight", new T.Float32BufferAttribute(weights, 4));
+    hand.add(root);
+    hand.bind(new T.Skeleton(bones));
+    hand.frustumCulled = false;
+    hand.name = side < 0 ? "SupportArm" : "TriggerArm";
+    g.add(hand);
   }
 }
 function sleeves(b, grip, reach, side) {

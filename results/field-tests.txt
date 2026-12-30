@@ -1,0 +1,121 @@
+PASS Hit zones and multipliers
+PASS Fire, ADS, recoil control, attachments and reload
+PASS Hip fire stays unzoomed, interrupts sprint and preserves explicit ADS
+PASS Completed slide rises smoothly and stays standing
+PASS Auto-stand waits for slide clearance and respects manual crouch
+PASS Sliding into prone, then stand
+PASS Prone against a tight corner cannot leave the arena
+PASS Climb highrise steps and cross elevated bridge
+PASS Knife lunge rejects weapon switch mid-melee, then permits swap
+PASS Front strike 100 and melee range limit
+PASS Frag cooked in hand self-detonates once and resets on respawn
+PASS Frag bounces off wall, blast damage falls off
+PASS Thermite sticks to player, follows movement and burns for five seconds
+PASS Thermite sticks to floor
+PASS Thermite sticks to wall
+PASS Recon, airstrike and drone unlocks, impacts and charge consumption
+PASS Cycle weapons without replenishing magazines
+PASS Jumping against a low rooftop parapet stays in bounds
+   151.1 s, 627 shots, 68 eliminations
+PASS Full six-combatant match on Killhouse
+   108.4 s, 687 shots, 55 eliminations
+PASS Full six-combatant match on Highrise Rooftop
+   194.4 s, 1680 shots, 62 eliminations
+PASS Full six-combatant match on Desert Canal Outpost
+   254.3 s, 1603 shots, 65 eliminations
+PASS Full six-combatant match on Pine Ridge Airfield
+   162.7 s, 900 shots, 50 eliminations
+PASS Full six-combatant match on Mill Creek
+   166.9 s, 1324 shots, 65 eliminations
+PASS Full six-combatant match on Arctic Station
+   155.2 s, 1307 shots, 63 eliminations
+PASS Full six-combatant match on Lakewatch
+   153.0 s, 801 shots, 51 eliminations
+PASS Full six-combatant match on Neon Exchange
+   159.8 s, 1215 shots, 62 eliminations
+PASS Full six-combatant match on Ash Quarter
+PASS Tactical sprint stamina, slide roll and friction, hold C, prone rear limb and recovery
+PASS Wall behind hips prevents prone, tap C reduces spread
+PASS Jump, landing camera dip and scaled fall damage
+PASS MK-62 continuous burst, looping horizontal pattern, prone and attachment control
+PASS Human seats 2 through 12 on every map, no bot fill and no 13th player
+   129.3s, 37–50 {"cover":875,"flank":245,"heard":473,"grenades":23,"crouch":191,"strafe":12258}
+PASS Full Canal 6v6 with controlled LMG opening, five eliminations, airstrike and bot finish
+   153.8s, 30–50 {"cover":1075,"flank":281,"heard":1284,"grenades":20,"crouch":203,"strafe":14678}
+PASS 6v6 Recruit on Killhouse
+   114.6s, 37–50 {"cover":800,"flank":231,"heard":1198,"grenades":35,"crouch":154,"strafe":9047}
+PASS 6v6 Regular on Highrise Rooftop
+   65.2s, 27–50 {"cover":380,"flank":124,"heard":421,"grenades":7,"crouch":101,"strafe":4927}
+PASS 6v6 Veteran on Desert Canal Outpost
+   274.9s, 44–50 {"cover":1506,"flank":610,"heard":462,"grenades":52,"crouch":458,"strafe":32093}
+PASS 6v6 Recruit on Pine Ridge Airfield
+   140.8s, 39–50 {"cover":911,"flank":280,"heard":1964,"grenades":39,"crouch":135,"strafe":8174}
+PASS 6v6 Regular on Mill Creek
+   52.8s, 34–50 {"cover":176,"flank":110,"heard":411,"grenades":5,"crouch":58,"strafe":3807}
+PASS 6v6 Veteran on Arctic Station
+   188.7s, 42–50 {"cover":883,"flank":439,"heard":220,"grenades":30,"crouch":308,"strafe":23648}
+PASS 6v6 Recruit on Lakewatch
+   105.4s, 30–50 {"cover":498,"flank":206,"heard":1137,"grenades":32,"crouch":133,"strafe":8109}
+PASS 6v6 Regular on Neon Exchange
+   77.3s, 38–50 {"cover":411,"flank":160,"heard":1153,"grenades":18,"crouch":94,"strafe":4434}
+PASS 6v6 Veteran on Ash Quarter
+PASS Identical snapped cover and clear routes from every spawn on all nine maps
+43 checks passed
+{
+  actors: 12,
+  map: 5,
+  calls: 57,
+  tris: 342282,
+  pines: 98,
+  ground: 4189
+}
+{
+  actors: 12,
+  map: 6,
+  calls: 63,
+  tris: 437606,
+  pines: 93,
+  ground: 4875
+}
+{
+  actors: 12,
+  map: 7,
+  calls: 61,
+  tris: 338182,
+  pines: 92,
+  ground: 3213
+}
+{
+  actors: 12,
+  map: 8,
+  calls: 67,
+  tris: 361782,
+  pines: 99,
+  ground: 3685
+}
+PASS four playable new districts, 6v6 roster, reload renders and lobby return
+PASS Fire layout after page restart {
+PASS upper-left hip-fire, joystick, independent aim drag, tap and cancellation
+PASS simultaneous joystick and six Fire drag steps, ADS, shots, finger release, cancel, no pointer lock. Yaw increments [ 0.0516, 0.0441, 0.0417, 0.0351, 0.031, 0.0271 ]
+PASS sensitivity save, reset and cancel, measured look and ADS swipes, tap ADS stays active through firing, second tap releases
+PASS orientation restore
+PASS WebRTC loopback delivered Opus silence RTP to the remote track with no listener mic. Audio sink mute/unmute passed.
+PASS peer connections closed, capture and incoming tracks stopped, audio detached
+PASS denied permission and late permission result after leave
+PASS Capacity 13 rejected, four-letter code, capacity 3 including host, solo start disabled
+PASS Three seats occupied via relay
+PASS Additional connection rejected without disturbing roster
+PASS Lobby departure and seat reuse
+PASS Guest 2 input synchronized to host and guest 1
+PASS denied mic, simulated Chrome mic, remote audio and scoreboard mute / unmute
+PASS Late join rejected after match launch
+PASS leave stopped microphone, closed senders and removed two receivers
+PASS One disconnected player removed while others continue
+PASS Host disconnect returns remaining player to lobby
+PASS WebRTC room handshake, input, state sync and disconnect
+PASS breathing, tracking, surface values, shoulder and head flinch, connected collapse, pooled effects and expiry
+PASS local assets [
+PASS procedural assets {
+High preset rendered []
+{"frameMs":[4285.799999999988,1033.9000000000233,1016.5999999999767,1204.8000000000466,1934.899999999965,3218.2000000000116,2024.3000000000466,2247.0999999999767],"meanFps":0.47154241524024987,"buffer":[640,360],"calls":46,"memory":{"geometries":42,"textures":36},"jsHeap":29400000}
+PASS captured 25 simulation frames of gameplay

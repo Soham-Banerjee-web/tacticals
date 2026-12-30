@@ -26,15 +26,30 @@ try {
   await p.addInitScript(
     () => (window.requestAnimationFrame = (f) => (window.nextFrame = f)),
   );
-  await p.goto("http://localhost:8090/?map=3", { timeout: 120000 });
-  await p.evaluate(() => testGame.view.assets.ready);
-  assert.equal(await p.locator("#maps button").count(), 5);
-  for (let id of [3, 4]) {
+  await p.addInitScript(
+    () =>
+      (localStorage.fieldGraphics = JSON.stringify({
+        quality: 2,
+        res: 0,
+        scale: 100,
+        auto: false,
+        rate: 60,
+        blur: false,
+      })),
+  );
+  await p.goto("http://localhost:8090/Tacticals.html?local=1&map=5", {
+    timeout: 120000,
+  });
+  await p.evaluate(async () => {
+    await testGame.view.assets.ready;
+  });
+  assert.equal(await p.locator("#maps button").count(), 9);
+  for (let id of [5, 6, 7, 8]) {
     await p.evaluate((id) => {
       const t = testGame,
         v = t.view;
       t.choose(id);
-      v.scale = 0.82;
+      v.scale = 0.78;
       v.resize();
       v.fly(0, true);
     }, id);
@@ -79,7 +94,7 @@ try {
     console.log(report);
     assert.equal(report.actors, 12);
     assert.equal(report.map, id);
-    assert(report.pines > 60 && report.ground > 2500);
+    assert(report.pines > 0 && report.ground > 2400);
     if (process.env.SNAP)
       await p.screenshot({ path: "../lastbattle" + id + ".jpg", quality: 92 });
     await p.evaluate(() => {
@@ -94,7 +109,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "PASS playable woodland and town, 6v6 roster, reload renders and lobby return",
+    "PASS four playable new districts, 6v6 roster, reload renders and lobby return",
   );
 } finally {
   await b.close();

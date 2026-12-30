@@ -19,12 +19,13 @@ export function animateReload(root, p, first = false) {
   const t = p.reload ? Math.max(0, 1 - p.reload / reloadTimes[p.k.w]) : 0;
   const range = (a, b) => smooth((t - a) / (b - a)),
     hold = (a, b, c, d) => range(a, b) * (1 - range(c, d));
+  const empty = p.ammo === 0 || p.k.w >= 2;
   const lift = hold(0, 0.18, 0.83, 1),
     grab = hold(0.07, 0.22, 0.62, 0.73),
     drop = hold(0.22, 0.42, 0.46, 0.62),
-    rack = hold(0.69, 0.79, 0.81, 0.87),
+    rack = +empty * hold(0.69, 0.79, 0.81, 0.87),
     latch = hold(0.1, 0.25, 0.62, 0.72),
-    reach = hold(0.61, 0.76, 0.83, 0.95);
+    reach = +empty * hold(0.61, 0.76, 0.83, 0.95);
   // Arc the magazine out to the support side and rock it back into the well.
   const rock = p.k.w === 0 && !p.k.sak;
   const rotate = hold(0.17, 0.33, 0.51, 0.65);
@@ -69,7 +70,7 @@ export function animateReload(root, p, first = false) {
       [0.62, "insert"],
       [0.81, "rack"],
     ])
-      if (rig.last < mark && t >= mark) sound(key);
+      if ((key !== "rack" || empty) && rig.last < mark && t >= mark) sound(key);
   rig.last = t;
   return lift;
 }

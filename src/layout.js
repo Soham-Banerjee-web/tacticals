@@ -4,24 +4,27 @@ const key = "tacticals.hud.3";
 const clamp = (x, l, h) => Math.max(l, Math.min(x, h));
 // Positions in percent of the viewport. Each orientation has a separate profile.
 const spec = [
+  ["comms", "Mic", 7, 20, 10, 17, 38],
+  ["listen", "Speaker", 14, 20, 23, 17, 38],
+  ["inspectGun", "Inspect", 65, 32, 49, 43, 38],
   ["stick", "Move", 14, 64, 16, 68, 96],
-  ["thip", "Hip fire", 26, 19, 14, 27, 60],
+  ["thip", "Hip fire", 24, 21, 14, 27, 60],
   ["tfire", "Fire", 92, 58, 86, 61, 70],
   ["taim", "ADS", 82, 72, 68, 70, 52],
   ["tSpace", "Jump", 92, 78, 87, 74, 50],
   ["tKeyC", "Slide", 72, 84, 70, 83, 50],
   ["tKeyZ", "Prone", 63, 84, 52, 83, 50],
-  ["tKeyG", "Lethal", 93, 36, 87, 49, 48],
+  ["tKeyG", "Lethal", 94, 40, 87, 49, 48],
   ["tKeyF", "Melee", 81, 50, 68, 57, 48],
   ["tKeyQ", "Switch gun", 73, 32, 65, 44, 46],
-  ["tKeyR", "Reload", 83, 29, 85, 38, 46],
+  ["tKeyR", "Reload", 82, 31, 85, 38, 46],
   ["tDigit4", "Strike", 25, 43, 33, 40, 46],
   ["tDigit5", "Drone", 17, 40, 14, 40, 46],
-  ["radar", "Radar", 10, 17, 15, 12, 94],
+  ["radar", "Radar", 92, 13, 91, 9, 94],
   ["status", "HP", 14, 92, 22, 92, 132, 46],
-  ["ammo", "Ammo", 88, 91, 82, 92, 106, 54],
-  ["score", "Score", 50, 7, 50, 24, 202, 30],
-  ["bars", "Streak", 45, 91, 35, 52, 84, 44],
+  ["ammo", "Ammo", 50, 91, 50, 92, 106, 54],
+  ["score", "Score", 13, 6, 17, 6, 202, 30],
+  ["bars", "Streak", 76, 94, 35, 52, 84, 44],
 ];
 const orientation = () => (innerWidth < innerHeight ? "portrait" : "landscape");
 const factor = () =>
@@ -31,7 +34,7 @@ function defaults() {
   return Object.fromEntries(
     spec.map(([id, label, x, y, u, v]) => [
       id,
-      { x: portrait ? u : x, y: portrait ? v : y, size: 100 },
+      { x: portrait ? u : x, y: portrait ? v : y, opacity: 100, size: 100 },
     ]),
   );
 }
@@ -45,6 +48,7 @@ function read() {
         d[id] = {
           x: clamp(s.x, 0, 100),
           y: clamp(s.y, 0, 100),
+          opacity: clamp(s.opacity ?? 100, 15, 100),
           size: clamp(s.size, 65, 170),
         };
     }
@@ -61,6 +65,7 @@ function place(el, item, data, editor) {
   const halfX = Math.min(innerWidth / 2, (width * scale) / 2 + 3),
     halfY = Math.min(innerHeight / 2, (height * scale) / 2 + 3);
   Object.assign(el.style, {
+    opacity: data.opacity / 100,
     position: "absolute",
     left: clamp((innerWidth * data.x) / 100, halfX, innerWidth - halfX) + "px",
     top: clamp((innerHeight * data.y) / 100, halfY, innerHeight - halfY) + "px",
@@ -79,8 +84,8 @@ export function layoutController() {
     field = $("targets"),
     size = $("hudSize"),
     choice = $("hudTarget");
-  const axes = ["look", "ads"];
-  let speeds = { look: 100, ads: 100 };
+  const axes = ["look", "ads", "iron", "dot", "pso", "bull", "gyro"];
+  let speeds = Object.fromEntries(axes.map((k) => [k, 100]));
   try {
     const saved = JSON.parse(localStorage.getItem(key))?.sensitivity;
     for (const axis of axes)
@@ -141,6 +146,7 @@ export function layoutController() {
   function select(id) {
     selected = id;
     choice.value = id;
+    $("alpha").value = draft[id].opacity;
     size.value = draft[id].size;
     $("hudPercent").textContent = size.value + "%";
     for (const b of field.children)
@@ -185,6 +191,10 @@ export function layoutController() {
     apply();
     finish?.();
   }
+  $("alpha").oninput = () => {
+    draft[selected].opacity = +$("alpha").value;
+    draw();
+  };
   choice.onchange = () => select(choice.value);
   size.oninput = () => {
     draft[selected].size = +size.value;
@@ -192,7 +202,7 @@ export function layoutController() {
   };
   $("hudReset").onclick = () => {
     draft = defaults();
-    sliders({ look: 100, ads: 100 });
+    sliders(Object.fromEntries(axes.map((k) => [k, 100])));
     draw();
   };
   $("hudCancel").onclick = close;
@@ -205,7 +215,7 @@ export function layoutController() {
       } catch {}
       obj[orientation()] = draft;
       obj.sensitivity = {
-        look: +$("lookSpeed").value,
+        ...Object.fromEntries(axes.map((k) => [k, +$(k + "Speed").value])),
         ads: +$("adsSpeed").value,
       };
       localStorage.setItem(key, JSON.stringify(obj));
@@ -234,8 +244,16 @@ export function layoutController() {
     apply,
     edit,
     close,
-    sensitivity(ads) {
-      return ((1 - ads) * speeds.look + ads * speeds.ads) / 100;
+    gyro() {
+      return speeds.gyro / 100;
+    },
+    sensitivity(ads, optic = 0) {
+      return (
+        ((1 - ads) * speeds.look +
+          (ads * speeds.ads * speeds[["iron", "dot", "pso", "bull"][optic]]) /
+            100) /
+        100
+      );
     },
     get editing() {
       return !editor.hidden;

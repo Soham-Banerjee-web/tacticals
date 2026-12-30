@@ -456,13 +456,13 @@ for (let i = 0; i < maps.length; i++)
     },
   );
 check(
-  "Identical snapped cover and clear routes from every spawn on all five maps",
+  "Identical snapped cover and clear routes from every spawn on all nine maps",
   () => {
     for (let i = 0; i < maps.length; i++) {
       const m = layout(i);
       assert.deepEqual(m, layout(i));
       const props = m.boxes.filter((b) => b.key);
-      assert.equal(props.length, [8, 8, 8, 10, 12][i]);
+      assert.equal(props.length, [8, 8, 8, 10, 12, 10, 8, 10, 8][i]);
       for (const o of props) {
         assert.equal(o.base, floor(m, o.x, o.z));
         for (const [x, z] of m.spawns)

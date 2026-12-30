@@ -129,7 +129,7 @@ export class RoomVoice {
         link.track = track;
         audio.autoplay = true;
         audio.playsInline = true;
-        audio.muted = this.muted.has(slot);
+        audio.muted = !!this.silent || this.muted.has(slot);
         audio.srcObject = streams?.[0] || new MediaStream([track]);
         track.onended = () => {
           if (current()) this.drop(map, slot);
@@ -240,7 +240,7 @@ export class RoomVoice {
     else this.muted.add(slot);
     const link = this.receives.get(slot);
     if (link?.audio) {
-      link.audio.muted = this.muted.has(slot);
+      link.audio.muted = !!this.silent || this.muted.has(slot);
       if (!link.audio.muted) this.play(link);
     }
     this.change();

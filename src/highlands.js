@@ -1,3 +1,4 @@
+import { field } from "./fields.js";
 import * as T from "three";
 import { Batch, mesh, tex, V, PI } from "./models.js";
 
@@ -12,6 +13,7 @@ import brickImg from "./terrain/brown_brick_02.webp";
 import grassImg from "./terrain/tuft.webp";
 import mossImg from "./terrain/mossy_rock.webp";
 
+const decoded = new Map();
 const tau = 2 * PI;
 const color = (n) => new T.Color(n);
 function clump(scene, name, geo, mat, list, cast = true) {
@@ -37,7 +39,7 @@ import tipImg from "./terrain/crown.webp";
 import boughImg from "./terrain/bough.webp";
 export function highlands(m, lite, populate) {
   const { X, Z, id } = m,
-    forest = id === 3,
+    forest = id === 3 || id === 6,
     s = new T.Scene();
   let seed = 889 + id;
   const rand = () =>
@@ -64,9 +66,27 @@ export function highlands(m, lite, populate) {
   const loader = new T.TextureLoader(),
     images = new Set();
   function image(src) {
-    const t = loader.load(src, () => {
-      sun.shadow.needsUpdate = true;
-    });
+    const cached = decoded.get(src);
+    const t = cached
+      ? new T.Texture(cached)
+      : loader.load(src, (texture) => {
+          decoded.set(src, texture.image);
+          sun.shadow.needsUpdate = true;
+        });
+    if (!cached) {
+      const tile = document.createElement("canvas");
+      tile.width = tile.height = 2;
+      const ctx = tile.getContext("2d");
+      ctx.fillStyle =
+        src === skyImg
+          ? "#b2c3cd"
+          : src === grassImg || src === tipImg
+            ? "#00000000"
+            : "#88837c";
+      ctx.fillRect(0, 0, 2, 2);
+      t.image = tile;
+    }
+    t.needsUpdate = true;
     t.colorSpace = T.SRGBColorSpace;
     t.wrapS = t.wrapT = T.RepeatWrapping;
     t.anisotropy = lite ? 1 : 4;
@@ -142,10 +162,12 @@ export function highlands(m, lite, populate) {
  float path=abs(p.x+1.4*sin(.21*p.y));
  float variation=smoothstep(.03,.17,v+g.g*.24);
  vec3 mixGround=${
-   forest
-     ? `mix(a*1.6,g*1.45,smoothstep(1.7,4.7,path+v*5.)*(.25+.75*variation))*
+   id === 5
+     ? "vec3(.75,.83,.94)*(.71+v+g.g)"
+     : forest
+       ? `mix(a*1.6,g*1.45,smoothstep(1.7,4.7,path+v*5.)*(.25+.75*variation))*
  (1.-.46*(1.-smoothstep(.06,.32,abs(path-.89))))`
-     : `mix(a*1.35,texture2D(dirt,p*.26).rgb*1.15,smoothstep(4.5,6.6,abs(p.x)+v*3.)*smoothstep(2.,4.,abs(p.y)))`
+       : `mix(a*1.35,texture2D(dirt,p*.26).rgb*1.15,smoothstep(4.5,6.6,abs(p.x)+v*3.)*smoothstep(2.,4.,abs(p.y)))`
  };
  diffuseColor.rgb*=mixGround*(.74+.45*variation);`,
       );
@@ -334,7 +356,7 @@ export function highlands(m, lite, populate) {
     }),
     foliage,
   );
-  needles.material.map.anisotropy = 1;
+  if (needles) needles.material.map.anisotropy = 1;
   const rock = new T.DodecahedronGeometry(1, 1);
   for (let i = 0; i < rock.attributes.position.count; i++) {
     const p = rock.attributes.position,
@@ -351,7 +373,11 @@ export function highlands(m, lite, populate) {
     new T.MeshLambertMaterial({ map: image(mossImg) }),
     rocks,
   );
-  for (let i = 0; i < (forest ? (lite ? 1220 : 1850) : 310); i++) {
+  for (
+    let i = 0;
+    i < (id === 5 || id === 7 ? 0 : forest ? (lite ? 1220 : 1850) : 310);
+    i++
+  ) {
     let cx = (rand() - 0.5) * 2 * X,
       cz = (rand() - 0.5) * 2 * Z;
     if (Math.abs(cx) < (forest ? 2.45 : 6)) continue;
@@ -687,11 +713,12 @@ export function highlands(m, lite, populate) {
       hard.box(red, hx, 6.42, z, 16.1, 0.47, 9.28);
       signboard("HANGAR     05", hx, 6.34, z + 4.7 * sign, 6, 1, sign);
     } else {
+      if (id >= 5) continue;
       building(-sign * 4, -sign * 39, 11, 7, 6.9, sign, "shop");
       building(sign * 11, -sign * 38, 12, 8, 4.5, sign, "store");
     }
   }
-  if (!forest) {
+  if (id === 4 || id === 7 || id === 8) {
     for (let sign of [-1, 1]) {
       hard.box(0xddd8bc, sign * 4.85, 0.008, 0, 0.13, 0.012, 2 * Z);
       for (let z = -Z; z < Z; z += 0.54)
@@ -700,6 +727,17 @@ export function highlands(m, lite, populate) {
     for (let z = -Z; z < Z; z += 4)
       hard.box(0xdac393, 0, 0.009, z, 0.13, 0.016, 2);
   }
+  const weather = field(
+    s,
+    m,
+    hard,
+    brick,
+    concrete,
+    sun,
+    dome,
+    rand,
+    signboard,
+  );
   hard.finish(s);
   brick.finish(s);
   concrete.finish(s);
@@ -707,7 +745,9 @@ export function highlands(m, lite, populate) {
     s,
     m,
     install: populate(m, s, sun),
-    update(cam) {
+    update(cam, time = 0) {
+      weather(time);
+      dome.rotation.y = 1.95 + time * 0.001;
       dome.position.copy(cam.position);
     },
     dispose() {

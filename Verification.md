@@ -1,3 +1,27 @@
+# Tacticals 6.0 verification
+
+[Simulation and browser logs](results/field-tests.txt) · [High preset screenshot](results/forest-high.jpg) · [5.2 comparison](results/pine-ridge.jpg) · [Mobile screenshot](results/arctic-touch.jpg) · [Recorded reload](results/reload.mp4)
+
+- 43 simulation checks passed. Each of nine layouts completed free-for-all and 6v6 matches. The grid checks cover spawn routes and deterministic prop placement. Competitive spawn balance needs human playtesting.
+- Chromium rendered all four new maps with 12 combatants. Sampled draw calls at spawn were 57, 63, 61 and 67 in map order. These snapshots precede the final hand and impact edits.
+- Browser checks covered independent touch pointers, hip fire, drag aiming, ADS toggle, sensitivity, saved layout and orientation. Hardware gyroscope accuracy is untested.
+- The asset tests covered all local slots, procedural fallback, grip sockets, animations, attachment mounting, ADS and empty versus partial bolt motion. The reaction test covered idle motion, hit direction, collapse and effect expiry. These tests ran before the final finger skinning and smoke pass.
+- Three browser clients exercised room capacity, seat reuse, state updates, microphone denial, muting and disconnect cleanup. Separate WebRTC loopback tests checked input, state, audio delivery and teardown. This is local testing with synthetic media, not a public network or physical handset test.
+
+## High preset measurement
+
+Chromium with SwiftShader software rendering, Pine Ridge, 12 combatants, fixed 640 × 360 buffer. Eight frames after two warm-ups took 0.47 FPS on average with a synchronous one-pixel readback per frame. Other test jobs shared the host. The last sample used 46 draws, 42 geometries, 36 textures and approximately 29.4 MB reported JS heap. This is a short diagnostic measurement. It cannot establish GPU memory usage, thermal stability or hardware frame rates. The monitor in Graphics measures actual frames on the player’s device. The recording plays 25 frames at the simulation cadence of 75 ms per frame, independent of render time.
+
+To repeat the capture, build with DEBUG_GAME=1, run PORT=8320 node server.js and execute node field-check.js in another terminal with Chromium installed. The script writes frames to frames/ and logs timing data. Encode with the following command, then restore the release build with npm run build.
+
+```sh
+ffmpeg -framerate 40/3 -i frames/%02d.jpg -pix_fmt yuv420p -crf 22 -movflags faststart results/reload.mp4
+```
+
+## Limits
+
+The shadows are cached directional maps with contact darkening. The post effect samples nearby depth and colour, without cascades, true volumetric scattering or object velocity buffers. The scopes use camera zoom with an overlay. Hands have animated finger joints and authored poses. Universal two-hand collision constraints, full foot IK, new high-resolution texture sets and per-surface fracture simulation remain open. The four new maps use selected elements of the supplied scenes. Only designated structures have interiors.
+
 # Tacticals 5.2 verification
 
 [Run log](results/districts.txt) · [Browser test](district-test.js) · [Reload frame](results/reload.jpg)

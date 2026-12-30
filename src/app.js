@@ -15,7 +15,7 @@ import {
   dist,
 } from "./sim.js";
 import { Room, code4, cleanName, capacity } from "./network.js";
-import { unlock, toggle, sound } from "./audio.js";
+import { unlock, toggle, sound, acoustics } from "./audio.js";
 const $ = (id) => document.getElementById(id),
   click = (id, fn) => ($(id).onclick = fn),
   show = (id, on) => ($(id).hidden = !on),
@@ -139,7 +139,17 @@ try {
   );
   throw e;
 }
-const images = ["MAPIMG0", "MAPIMG1", "MAPIMG2", "MAPIMG3", "MAPIMG4"];
+const images = [
+  "MAPIMG0",
+  "MAPIMG1",
+  "MAPIMG2",
+  "MAPIMG3",
+  "MAPIMG4",
+  "MAPIMG5",
+  "MAPIMG6",
+  "MAPIMG7",
+  "MAPIMG8",
+];
 function save() {
   try {
     localStorage.tacticals = JSON.stringify({ k, map, settings });
@@ -150,6 +160,16 @@ function choose(n) {
   map = n;
   view.load(n);
   save();
+  const strip = $("maps"),
+    child = strip.children[n];
+  if (
+    child &&
+    (child.offsetLeft < strip.scrollLeft ||
+      child.offsetLeft + child.offsetWidth >
+        strip.scrollLeft + strip.clientWidth)
+  )
+    strip.scrollLeft =
+      child.offsetLeft - strip.clientWidth / 2 + child.offsetWidth / 2;
   txt("mode", types[n]);
   txt("sector", "Sector 0" + (n + 1) + "   /   " + maps[n]);
   txt("active", weaponLabel(k) + "   +");
@@ -289,6 +309,7 @@ const controls = [
   ["Cook / release to throw", "G"],
   ["Recon UAV", "3 kills • Auto"],
   ["Airstrike / drone", "4 / 5"],
+  ["Inspect weapon", "I"],
   ["Scoreboard / mic", "Tab / M"],
   ["Pause / menu", "Esc or P"],
 ];
@@ -384,6 +405,9 @@ function begin(n, hostKit, guestKit, who = 0, names = []) {
   show("hud", true);
   show("touch", touch);
   show("voiceFlag", !!room);
+  show("comms", !!room);
+  show("listen", !!room);
+  show("inspectGun", touch);
   if (room)
     room.voice = new RoomVoice(
       id,
@@ -426,10 +450,28 @@ function signal(slot, data) {
       ?.send({ type: "voice", from: 0, data });
   else room.send({ type: "voice", to: slot, data });
 }
+for (const [name, label] of [
+  ["comms", "Microphone"],
+  ["listen", "Mute room"],
+  ["inspectGun", "Inspect weapon"],
+])
+  buttonIcon($(name), name, label);
+$("comms").onclick = () => room?.voice?.toggle();
+$("listen").onclick = () => {
+  const v = room?.voice;
+  if (!v) return;
+  v.silent = !v.silent;
+  for (const [i, l] of v.receives)
+    if (l.audio) l.audio.muted = v.silent || v.muted.has(i);
+  refreshBoard();
+};
+$("inspectGun").onclick = () => (view.inspect = view.inspect ? 0 : 2.4);
 function refreshBoard() {
   const voice = room?.voice;
   if (!sim || mode !== "play") return;
   if (voice) {
+    $("listen").setAttribute("aria-pressed", !!voice.silent);
+    $("comms").setAttribute("aria-pressed", !!voice.stream);
     txt("voiceFlag", voice.stream ? "MIC LIVE • M TO STOP" : voice.message);
     if ($("mic")) {
       txt(
@@ -928,6 +970,10 @@ onkeydown = (e) => {
     if (!e.repeat) board();
     return;
   }
+  if (e.code === "KeyI" && mode === "play" && !paused && !e.repeat) {
+    view.inspect = view.inspect ? 0 : 2.4;
+    return;
+  }
   if (e.repeat) return;
   if (e.code === "KeyM" && mode === "play" && room?.voice) {
     room.voice.toggle();
@@ -966,7 +1012,7 @@ function look(x, y) {
   const p = sim.players[id],
     s =
       0.00245 *
-      layout.sensitivity(p.ads) *
+      layout.sensitivity(p.ads, p.k.optic) *
       (1 - p.ads * (p.k.optic === 2 ? 0.74 : p.k.optic === 3 ? 0.57 : 0.34));
   angleX += x * s;
   angleY -= y * s;
@@ -1094,6 +1140,33 @@ $("stick").onpointerdown = (e) => {
   }
 };
 const layout = layoutController();
+let gyro = false;
+$("gyroBtn").onclick = async () => {
+  const b = $("gyroBtn");
+  try {
+    if (!window.DeviceMotionEvent || !isSecureContext) throw Error();
+    if (
+      !gyro &&
+      DeviceMotionEvent.requestPermission &&
+      (await DeviceMotionEvent.requestPermission()) !== "granted"
+    )
+      throw Error();
+    gyro = !gyro;
+    b.textContent = gyro ? "Disable gyro" : "Enable gyro";
+  } catch {
+    b.textContent = "Gyro unavailable";
+  }
+};
+addEventListener("devicemotion", (e) => {
+  if (!gyro || !e.rotationRate || layout.editing || paused || !sim) return;
+  const { alpha, beta, gamma } = e.rotationRate,
+    r = ((screen.orientation?.angle || 0) * Math.PI) / 180;
+  const scale = layout.gyro() * Math.min(50, e.interval || 16) * 0.00712;
+  look(
+    -(alpha || 0) * scale,
+    ((gamma || 0) * Math.sin(r) - (beta || 0) * Math.cos(r)) * scale,
+  );
+});
 function input() {
   return {
     ...edge,
@@ -1216,6 +1289,7 @@ function hud(dt) {
   if (msgTime <= 0) txt("message", "");
   if ((hudTime -= dt) > 0) return;
   hudTime = 0.065;
+  acoustics(sim.m, p);
   if (room && paused) refreshBoard();
   if (sim.teams && !touch) {
     const squad = $("squad");
@@ -1432,6 +1506,7 @@ let frames = 0,
 function frame(ms) {
   requestAnimationFrame(frame);
   now = ms / 1000;
+  if (mode === "play" && now - last < 1 / view.config.rate - 0.001) return;
   let raw = now - last,
     dt = clamp(raw, 0, 0.12);
   last = now;
@@ -1458,7 +1533,14 @@ function frame(ms) {
         );
       if (performanceLog.length > 60) performanceLog.shift();
       let scale = clamp(
-        view.scale + (fps < 48 ? -0.1 : fps > 57 ? 0.025 : 0),
+        view.config.auto
+          ? view.scale +
+              (fps < view.config.rate * 0.8
+                ? -0.1
+                : fps > view.config.rate * 0.94
+                  ? 0.025
+                  : 0)
+          : 1,
         view.lite ? 0.45 : 0.55,
         1,
       );

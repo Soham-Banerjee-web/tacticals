@@ -1,5 +1,10 @@
 // Single source for the live controls, manual and HUD editor.
 const symbols = {
+  comms:
+    '<rect x="11" y="3" width="10" height="17" rx="5"/><path d="M6 15a10 10 0 0 0 20 0M16 25v5M10 30h12"/>',
+  listen: '<path d="M3 11h6l8-7v24l-8-7H3zM21 11q6 5 0 10M25 6q10 10 0 20"/>',
+  inspectGun:
+    '<circle cx="13" cy="13" r="9"/><path d="m20 20 9 9M8 13h10m-5-5v10"/>',
   help: '<rect x="2" y="6" width="28" height="20" rx="4"/><path d="M7 11h1m5 0h1m5 0h1m5 0h.1M7 16h1m5 0h1m5 0h1m5 0h.1M10 21h12"/>',
   stick:
     '<path d="M16 2v28M2 16h28M12 6l4-4 4 4M12 26l4 4 4-4M6 12l-4 4 4 4M26 12l4 4-4 4"/>',

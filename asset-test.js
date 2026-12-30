@@ -230,6 +230,7 @@ try {
           draw();
           const y = part("Magazine").position.y,
             z = part("Bolt").position.z;
+          me.ammo = 0;
           me.reload = time * 0.56;
           draw();
           check(
@@ -245,6 +246,14 @@ try {
           me.reload = time * 0.2;
           draw();
           check(part("Bolt").position.z > z + 0.05, "bolt cycle");
+          if (w < 2) {
+            me.ammo = 3;
+            draw();
+            check(
+              Math.abs(part("Bolt").position.z - z) < 0.001,
+              "partial reload keeps chamber closed",
+            );
+          }
           me.reload = 0;
           draw();
           check(

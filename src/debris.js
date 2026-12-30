@@ -137,6 +137,25 @@ export class Traces {
       c.fillStyle = g;
       c.fillRect(0, 0, 64, 64);
     });
+    const smoke = tex(64, (c) => {
+      const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, "#dbd5c673");
+      g.addColorStop(0.5, "#c2bfba42");
+      g.addColorStop(1, "#94928f00");
+      c.fillStyle = g;
+      c.fillRect(0, 0, 64, 64);
+    });
+    this.smoke = bucket(
+      scene,
+      "Smoke",
+      new T.PlaneGeometry(1, 1),
+      new T.MeshBasicMaterial({
+        map: smoke,
+        transparent: true,
+        depthWrite: false,
+      }),
+      72,
+    );
     this.mist = bucket(
       scene,
       "ImpactMist",
@@ -211,7 +230,24 @@ export class Traces {
       break;
     }
   }
+  puff(pos, size) {
+    for (let j = 0; j < 3; j++) {
+      const o = new T.Object3D();
+      o.position.copy(pos);
+      this.smoke.push({
+        o,
+        size,
+        v: V(R() * 0.55 - 0.27, 0.27 + R() * 0.4, R() * 0.45 - 0.22),
+        life: 0.48,
+      });
+    }
+  }
   tick(dt, camera) {
+    this.smoke.tick(dt, ({ o, size, v, life }) => {
+      o.position.addScaledVector(v, dt);
+      o.quaternion.copy(camera.quaternion);
+      o.scale.setScalar(size * Math.sin((3.14 * life) / 0.53));
+    });
     this.decals.tick(dt, (a) =>
       a.o.scale.setScalar(a.size * Math.min(1, a.life * 2)),
     );

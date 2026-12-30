@@ -78,6 +78,7 @@ function dispose(g) {
   if (!g) return;
   g.removeFromParent();
   g.traverse((o) => {
+    o.skeleton?.dispose();
     if (
       o.geometry &&
       !o.geometry.userData.shared &&
@@ -102,6 +103,7 @@ function flash(g, x, y, z, size) {
   g.add(o);
   return o;
 }
+import { graphics, tune } from "./graphics.js";
 export class View {
   constructor() {
     let probe = document.createElement("canvas").getContext("webgl2"),
@@ -117,7 +119,7 @@ export class View {
     const r = (this.r = new T.WebGLRenderer({
       canvas: $("screen"),
       powerPreference: "high-performance",
-      antialias: !lite && devicePixelRatio < 1.6,
+      antialias: true,
       alpha: false,
     }));
     r.autoClear = false;
@@ -150,7 +152,8 @@ export class View {
     blade.ball(0x493e30, 0, -0.08, 0, 0.069, 0.079, 0.067);
     this.knife = blade.finish(this.stage);
     this.flame = flash(this.stage, 0, 0, 0, 0.28);
-    this.scale = lite ? 0.65 : 1;
+    graphics(this);
+    this.scale = 1;
     this.resize();
     this.current = -1;
     this.fx = [];
@@ -178,12 +181,16 @@ export class View {
   resize() {
     let w = innerWidth,
       h = innerHeight;
+    const cfg = this.config,
+      ratio =
+        ((cfg.res ? cfg.res / Math.min(w, h) : devicePixelRatio) * cfg.scale) /
+        100;
     this.r.setPixelRatio(
       Math.min(
-        devicePixelRatio,
-        this.lite ? 1 : 1.5,
-        Math.sqrt((this.lite ? 780000 : 1920000) / w / h),
-      ) * this.scale,
+        ratio * this.scale,
+        Math.sqrt(9000000 / (w * h)),
+        this.r.capabilities.maxTextureSize / Math.max(w, h),
+      ),
     );
     this.r.setSize(w, h, false);
     for (let c of [this.cam, this.handcam]) {
@@ -199,10 +206,12 @@ export class View {
       if (o.isInstancedMesh) o.dispose();
     });
     this.world?.dispose();
+    this.inspect = 0;
     this.handMotion = null;
     this.current = id;
     this.world = scenery(id, this.r, this.lite);
     const s = this.world.s;
+    tune(s, this.r, this.config.quality);
     this.rig = soldier();
     this.shots = [];
     this.collapses = [];
@@ -278,7 +287,7 @@ export class View {
     c.lookAt(id >= 3 ? -1 : X * 0.18, thumb ? 1.2 : 2.6, -Z * 0.28);
     c.updateProjectionMatrix();
     w.update(c, t, thumb);
-    r.render(w.s, c);
+    this.drawWorld(w.s, c);
   }
   preview(k, t) {
     const { r, handcam: c, stage: s } = this,
@@ -440,7 +449,42 @@ export class View {
       o.scale.set(0.009, 0.009, a.distanceTo(b));
       o.lookAt(b);
       this.fxAdd(o, 0.047);
-      if (e.wall) this.particle(b, 0xffb75d, 6, 3.7);
+      this.traces.puff(a, 0.19);
+      if (e.wall) {
+        const hit = sim.m.boxes.find(
+          (o) =>
+            Math.abs(o.x - b.x) < o.w * 0.5 + 0.012 &&
+            Math.abs(o.z - b.z) < o.d * 0.5 + 0.012 &&
+            b.y >= o.base - 0.01 &&
+            b.y < o.base + o.h + 0.01,
+        );
+        const wood =
+          ["pine", "logpile", "hut", "boat"].includes(hit?.kind) ||
+          hit?.key === "crate";
+        const metal =
+          ["prop", "truck", "wreck", "power", "cargo"].includes(hit?.kind) &&
+          !wood;
+        const water = sim.m.id === 2 && b.y <= 0.02 && Math.abs(b.x) < 4;
+        const glass =
+          hit?.kind === "lab" && hit.d > hit.w && b.y > 1.23 && b.y < 2.4;
+        this.particle(
+          b,
+          water
+            ? 0x8bddfa
+            : glass
+              ? 0xc1efff
+              : metal
+                ? 0xffb432
+                : wood
+                  ? 0xb18859
+                  : 0xad9d89,
+          metal ? 12 : 8,
+          metal ? 6 : 3,
+          0.022,
+          water ? 2.2 : 1,
+        );
+        if (!metal && !glass) this.traces.puff(b, water ? 0.64 : 0.42);
+      }
     } else if (e.type === "hit") {
       const hit = impact(p, q, e, sim.t),
         a = this.crowd.actors[q.id];
@@ -739,7 +783,7 @@ export class View {
     r.info.reset();
     r.clear();
     w.update(c, t);
-    r.render(w.s, c);
+    this.drawWorld(w.s, c);
     $("scope").hidden = !scoped;
     if (!p.hp || scoped) return;
     r.clearDepth();
@@ -763,15 +807,41 @@ export class View {
       sy = clamp(p.pitch - m.pitch, -0.095, 0.095);
     m.yaw = p.yaw;
     m.pitch = p.pitch;
-    m.x = (m.x + sx * 0.48) * Math.exp(-dt * 12);
-    m.y = (m.y + sy * 0.46) * Math.exp(-dt * 13);
+    const inertia = [17, 21, 12, 10][p.k.w];
+    for (const [axis, impulse] of [
+      ["x", sx],
+      ["y", sy],
+    ]) {
+      const v = "v" + axis,
+        velocity = (m[v] || 0) + impulse * inertia * 1.35;
+      const k = velocity + inertia * m[axis],
+        damping = Math.exp(-inertia * dt);
+      m[v] = (velocity - inertia * k * dt) * damping;
+      m[axis] = (m[axis] + k * dt) * damping;
+    }
     const sway = clamp(m.x, -0.075, 0.075) * drift,
       tilt = clamp(m.y, -0.06, 0.06) * drift;
     const breath = Math.sin(t * 2.7) * 0.0032 * drift * (1 - p.motion);
     const phase = p.reload ? 1 - p.reload / reloadTimes[p.k.w] : 0;
+    for (const arm of g.children) {
+      if (!arm.isSkinnedMesh) continue;
+      const support = arm.name === "SupportArm";
+      for (let i = 1; i < arm.skeleton.bones.length; i++) {
+        const release =
+          Math.exp(-(((phase - 0.135 - i * 0.009) / 0.067) ** 2)) +
+          Math.exp(-(((phase - 0.68 - i * 0.01) / 0.05) ** 2));
+        arm.skeleton.bones[i].rotation.z = support
+          ? -0.47 * release
+          : i === 1
+            ? 0.31 * this.kick
+            : 0;
+      }
+    }
     const magazine = Math.sin(PI * clamp((phase - 0.18) / 0.5, 0, 1));
     const seat = Math.exp(-Math.pow((phase - 0.61) / 0.038, 2));
-    const bolt = Math.exp(-Math.pow((phase - 0.8) / 0.052, 2));
+    const bolt =
+      +(p.ammo === 0 || p.k.w >= 2) *
+      Math.exp(-Math.pow((phase - 0.8) / 0.052, 2));
     const turn =
       (0.028 * Math.sin(p.seq) + 0.013 * Math.sin(2 * p.seq)) *
       drift *
@@ -820,6 +890,20 @@ export class View {
     g.position.x += (0.057 + 0.017 * Math.sin(p.seq)) * run;
     g.position.y += 0.035 * run - p.dip * 0.33;
     g.position.z += 0.083 * run;
+    if (m.weapon !== undefined && m.weapon !== p.k.w) m.draw = 0.29;
+    m.weapon = p.k.w;
+    m.draw = Math.max(0, (m.draw || 0) - dt);
+    if (ads || p.reload || p.sprint || p.slash || this.kick > 0.08)
+      this.inspect = 0;
+    this.inspect = Math.max(0, (this.inspect || 0) - dt);
+    const inspect = Math.sin((Math.PI * this.inspect) / 2.4) ** 2,
+      draw = (m.draw / 0.29) ** 2 * (1 - ads);
+    g.position.y += 0.115 * inspect - 0.31 * draw;
+    g.position.x -= 0.105 * inspect;
+    g.position.z -= 0.17 * inspect;
+    g.rotation.y += 0.91 * inspect - 0.33 * draw;
+    g.rotation.z += inspect * Math.cos(this.inspect * 3) * 0.52 + 0.68 * draw;
+    g.rotation.x += 0.22 * inspect - 0.48 * draw;
     this.knife.visible = p.slash > 0;
     this.knife.position.set(
       0.35 - 0.68 * (1 - p.slash / 0.31),
