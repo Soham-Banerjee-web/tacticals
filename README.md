@@ -1,5 +1,7 @@
 # Tacticals
 
+[Field presentation update · captures, verification and measured diagnostics](Field-polish.md)
+
 [Animated backgrounds, weapon profiles, touch controls and verification](Scenes.md)
 
 [Weapon motion, lobby, deployment and grenade tests](Actions.md)

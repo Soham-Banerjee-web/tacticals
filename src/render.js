@@ -1,3 +1,4 @@
+import { momentum, presentRemote } from "./momentum.js";
 import { exchange, performancePose, applyView } from "./handling.js";
 import { streamSurfaces } from "./stream.js";
 import { stageLamps, nearCover, scopeGlass } from "./presentation.js";
@@ -896,7 +897,13 @@ export class View {
     this.pool.instanceMatrix.needsUpdate = true;
     if (n) this.pool.instanceColor.needsUpdate = true;
   }
-  play(sim, id, t, dt) {
+  play(sim, id, t, dt, networkGuest = false) {
+    if (this.presentationSim !== sim) {
+      this.presentationSim = sim;
+      this.remoteActors = new Map();
+      this.bodyMotion = {};
+    }
+    if (!networkGuest) this.remoteActors.clear();
     let { r, cam: c, handcam: hc, world: w } = this,
       p = sim.players[id],
       presented = exchange((this.exchange ??= {}), p, gunKey(p.k), sim.t),
@@ -950,6 +957,7 @@ export class View {
       fallbackCount = 0;
     for (let q of sim.players)
       if (q !== p) {
+        if (networkGuest) q = presentRemote(this.remoteActors, q, dt);
         let a = this.units[q.id];
         if (!a) {
           a = { ...this.rig };
@@ -1186,6 +1194,15 @@ export class View {
         turn +
         sway * 0.4,
     );
+    // Distinct weapon mass affects how the viewmodel settles on a stop or
+    // changes direction. ADS alignment remains exact, including the scope.
+    const balance = momentum(this.bodyMotion, p, dt);
+    const carry =
+      drift * (p.slide ? 0.28 : 1) * weight * (1 - 0.85 * Math.min(1, reload));
+    g.position.x -= balance.lateral * 0.016 * carry;
+    g.position.z += balance.fore * 0.031 * carry;
+    g.rotation.z -= balance.lateral * 0.048 * carry;
+    g.rotation.x -= balance.fore * 0.046 * carry;
     g.position.y -= p.dip * 0.33;
     applyView(g, take, this.config.motion);
     if (ads || p.reload || p.sprint || p.slash || this.kick > 0.08)

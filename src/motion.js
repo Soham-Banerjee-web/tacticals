@@ -1,3 +1,4 @@
+import { momentum } from "./momentum.js";
 import { rigGloves } from "./digits.js";
 import * as T from "three";
 import { clear, clamp, eye } from "./sim.js";
@@ -134,7 +135,7 @@ export function animateBody(r, q, sim, t, dt, moving) {
     let nearest = 15;
     const origin = eye(q);
     for (const other of sim.players) {
-      if (other === q || other.hp <= 0 || sim.allies(q, other)) continue;
+      if (other.id === q.id || other.hp <= 0 || sim.allies(q, other)) continue;
       const dx = other.x - q.x,
         dz = other.z - q.z,
         d = Math.hypot(dx, dz);
@@ -170,7 +171,15 @@ export function animateBody(r, q, sim, t, dt, moving) {
         (r.lean || 0)) *
         blend;
     r.lookDown = (r.lookDown || 0) + (reload - (r.lookDown || 0)) * blend;
-    spine.rotateX(r.lean);
+    const balance = momentum((r.balance ??= {}), q, dt);
+    const planted = q.slide ? 0.15 : q.pose === 1 ? 0.42 : 1;
+    const bracing = planted * (1 - 0.64 * (q.ads || 0));
+    const weightShift =
+      bracing * (balance.lateral * 0.077 + balance.side * 0.006) * weight;
+    const anticipation = bracing * balance.fore * 0.062 * weight;
+    spine.rotateX(r.lean - anticipation);
+    spine.rotateZ(-weightShift);
+    head.rotateZ(weightShift * 0.58);
     spine.rotateY(-0.035 * r.lookDown);
     head.rotateX(0.31 * pitch - r.lean * 0.73 - 0.16 * r.lookDown);
     head.rotateY(0.04 * r.lookDown);

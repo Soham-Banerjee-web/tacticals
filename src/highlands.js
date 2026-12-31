@@ -1,4 +1,5 @@
 import { horizon, ridgeShape, understory } from "./horizon.js";
+import { surfaceDetail } from "./surface-detail.js";
 import { streets } from "./streets.js";
 import { groundLight, wetSurface } from "./bounce.js";
 import { foliageLight, paneMaterial, weatherLayer } from "./weather.js";
@@ -184,6 +185,9 @@ export function highlands(m, lite, populate) {
         vec3 detail=texture2D(plaster,wallUV*vec2(.49,.084)).rgb;
         float moisture=1.-smoothstep(.07,.71,localWorld.y+detail.g*.31);
         vec3 dust=vec3(.63,.55,.48)*moisture;
+        vec3 chips=texture2D(plaster,wallUV*vec2(2.4,2.1)).rgb;
+        float weathering=smoothstep(.32,.68,chips.r);
+        diffuseColor.rgb*=mix(.85,1.10,weathering);
         diffuseColor.rgb*=clamp(1.0+(detail-.595)*.65-dust*.68,vec3(.35),vec3(1.44));
         `,
           )
@@ -986,6 +990,7 @@ export function highlands(m, lite, populate) {
     lite,
   );
   streets(s, m, hard, concrete, brick, lite, noise, stockLabels);
+  surfaceDetail(s, m, lite);
   understory(s, m, floor, noise, lite, breeze);
   weatherLayer(s, m, noise, lite, breeze);
   const glazing = glass.finish(s);

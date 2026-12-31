@@ -97,9 +97,9 @@ try {
   await click("[data-play=room]");
   await click("#solo");
   await click("#newParty");
-  await p.fill("#entry", "12");
+  await p.locator("#entry").selectOption("12");
   assert.equal(await p.inputValue("#entry"), "12");
-  assert.match(await p.innerText("#hint"), /Mill Creek/);
+  assert.match(await p.locator("#hint").textContent(), /Mill Creek/);
   await click("#close");
   await click("[data-play=public]");
   await click("#solo");
@@ -140,7 +140,7 @@ try {
     for (let i = 0; i < 3; i++) tick(t + 60 * i);
   });
   assert.equal(await p.locator("#fieldFilm video").count(), 0);
-  assert.match(await p.innerText("#score"), /50 KILLS/);
+  assert.match(await p.locator("#score").textContent(), /50 KILLS/);
   assert.ok(await p.locator("#tfire").isVisible());
   await p.screenshot({
     path: process.env.CAPTURE_MATCH || "results/play12.jpg",

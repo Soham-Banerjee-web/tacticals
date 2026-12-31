@@ -139,12 +139,19 @@ export function paneMaterial(sky, haze, night) {
       vec2 edgeDist=min(paneUV,1.-paneUV);
       float edgeShade=.42+.58*smoothstep(.0,.071,min(edgeDist.x,edgeDist.y));
       // Thin slat shadows fall across a second room plane behind the glass.
-      vec2 roomUV=paneUV+vec2(eyeRay.x,-eyeRay.y)*.18;
+      // Project the view ray into the facade's own tangent space. This
+      // keeps the room depth correct on opposite faces of the same building.
+      vec3 planePos=-vViewPosition;
+      vec3 tangent=normalize(dFdx(planePos)*dFdy(paneUV.y)-dFdy(planePos)*dFdx(paneUV.y)+vec3(1e-8));
+      vec3 vertical=normalize(dFdy(planePos)*dFdx(paneUV.x)-dFdx(planePos)*dFdy(paneUV.x)+vec3(1e-8));
+      vec2 parallax=vec2(dot(eyeRay,tangent),dot(eyeRay,vertical))/max(.38,dot(eyeRay,normal));
+      vec2 roomUV=paneUV+clamp(parallax,vec2(-1.),vec2(1.))*.19;
       float lampPower=smoothstep(.55,.68,panelTone);
       vec3 lampLight=${night ? "mix(vec3(.62,.12,.47),vec3(.09,.42,.72),step(.73,panelTone))" : "mix(vec3(.51,.215,.065),vec3(.81,.47,.16),step(.71,panelTone))"};
       float blinds=(1.-smoothstep(.015,.069,abs(roomUV.y-.74)))*smoothstep(.1,.19,roomUV.x)*(1.-smoothstep(.8,.9,roomUV.x));
       float curtain=1.-smoothstep(.33,.43,abs(roomUV.x-.5));
-      float roomLight=(.29+.29*curtain+.68*blinds)*(.51+.49*stripes);
+      float roomBorder=smoothstep(0.,.09,min(min(roomUV.x,roomUV.y),min(1.-roomUV.x,1.-roomUV.y)));
+      float roomLight=(.29+.29*curtain+.68*blinds)*(.51+.49*stripes)*roomBorder;
       vec3 glow=lampLight*lampPower*roomLight;
       outgoingLight=(outgoingLight*(.30+.19*stripes)+glazing+vec3(.007,.009,.010)*stripes+glow)*edgeShade;
       #include <opaque_fragment>`,

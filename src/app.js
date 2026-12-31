@@ -985,7 +985,7 @@ function playFrame(dt) {
   const frame = replay.next(sim, dt);
   if (!frame) {
     if (!$("replay").hidden) skipReplay();
-    view.play(sim, id, now, dt);
+    view.play(sim, id, now, dt, !!room && !room.host);
     hud(dt);
     return;
   }
@@ -1873,11 +1873,23 @@ function configureRoom(host) {
       (host ? "Host" : "Guest") +
       '" autocomplete="off"><label for="entry">' +
       label +
-      '</label><input id="entry" ' +
+      "</label>" +
       (host
-        ? 'type="number" min="2" max="12" step="1" value="4" inputmode="numeric"'
-        : 'maxlength="4" placeholder="ABCD" autocapitalize="characters"') +
-      ' autocomplete="off"><p id="hint">' +
+        ? '<select id="entry" aria-label="Room capacity">' +
+          Array.from(
+            { length: 11 },
+            (_, i) =>
+              '<option value="' +
+              (i + 2) +
+              '"' +
+              (i === 2 ? " selected" : "") +
+              ">" +
+              (i + 2) +
+              " players</option>",
+          ).join("") +
+          "</select>"
+        : '<input id="entry" maxlength="4" placeholder="ABCD" autocapitalize="characters" autocomplete="off">') +
+      '<p id="hint">' +
       (host
         ? "Free-for-all on " + maps[map] + ". The host starts the match."
         : "Use the code from your friend.") +
@@ -1888,7 +1900,11 @@ function configureRoom(host) {
   $("entry").focus();
   click("enter", () => {
     const value = $("entry").value.trim().toUpperCase();
-    if (host ? !capacity(value) : !/^[A-Z]{4}$/.test(value)) {
+    if (
+      host
+        ? !/^[0-9]{1,2}$/.test(value) || !capacity(value)
+        : !/^[A-Z]{4}$/.test(value)
+    ) {
       txt(
         "hint",
         host ? "Enter a whole number from 2 to 12." : "Enter four letters A–Z.",
@@ -2639,7 +2655,7 @@ function frame(ms) {
           // first live shot. The match clock stays at zero throughout.
           view.insertion = clamp((0.87 - remain) / 0.64, 0, 1);
           try {
-            view.play(sim, id, now, dt);
+            view.play(sim, id, now, dt, !!room && !room.host);
           } finally {
             view.insertion = undefined;
           }

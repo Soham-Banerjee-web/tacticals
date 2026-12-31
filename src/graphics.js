@@ -216,6 +216,7 @@ export function graphics(view) {
             sunUV: { value: new T.Vector3() },
             grade: { value: new T.Vector3() },
             velocity: { value: new T.Vector2() },
+            cameraParams: { value: new T.Vector3() },
           },
           vertexShader:
             "varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }",
@@ -223,6 +224,7 @@ export function graphics(view) {
  varying vec2 v;
  uniform sampler2D source,zbuf;
  uniform vec2 unit,velocity;
+ uniform vec3 cameraParams;
  uniform sampler2D oldColor,oldDepth;
  uniform mat4 reproject;
  uniform float reuse;
@@ -260,16 +262,24 @@ export function graphics(view) {
     vec3 filtered=.5*(texture2D(source,v-off).rgb+texture2D(source,v+off).rgb);
     return mix(raw,filtered,.52*weight);
  }
- float depth(vec2 p){return .042/(1.-.999825*texture2D(zbuf,p).r);}
+ float depth(vec2 p){float d=texture2D(zbuf,clamp(p,vec2(0.),vec2(1.))).r;return cameraParams.x*cameraParams.y/max(.000001,cameraParams.y-d*(cameraParams.y-cameraParams.x));}
  void main(){
  float z=depth(v),ao=0.;
  vec3 raw=texture2D(source,v).rgb,glow=vec3(0.);
- float radius=clamp(75./z,2.,18.);
+ // Metric radius with perspective projection; reject flat inclined surfaces
+ // instead of treating every depth gradient as overlapping geometry.
+ float radius=clamp(cameraParams.z/max(z,.1),2.,18.);
+ vec2 slope=vec2(dFdx(z),dFdy(z));
+ if(length(slope)>.045) slope=vec2(0.);
+ 
  for(int i=0;i<${taps};i++){
  float f=float(i)+1.;
  vec2 d=vec2(cos(f*2.4),sin(f*2.4))*unit;
- float delta=z-depth(v+d*radius*(.3+.7*fract(f*.47)));
- ao+=smoothstep(.025,.16,delta)*(1.-smoothstep(.18,.75,delta));
+ vec2 stepPx=vec2(cos(f*2.4),sin(f*2.4))*radius*(.3+.7*fract(f*.47));
+ vec2 sampleUV=v+stepPx*unit;
+ float delta=z+dot(slope,stepPx)-depth(sampleUV);
+ float inside=step(0.,sampleUV.x)*step(sampleUV.x,1.)*step(0.,sampleUV.y)*step(sampleUV.y,1.);
+ ao+=inside*smoothstep(.018,.13,delta)*(1.-smoothstep(.19,.62,delta))*(1.-smoothstep(25.,70.,z));
  ${high ? "glow+=max(texture2D(source,v+d*f*1.5).rgb-1.15,vec3(0.));" : ""}
  }
  float n=${taps}.;
@@ -315,6 +325,11 @@ export function graphics(view) {
     Object.assign(view.present, { w, h, width, height, temporal, reuse, taps });
 
     u.unit.value.set(1 / w, 1 / h);
+    u.cameraParams.value.set(
+      c.near,
+      c.far,
+      h * c.projectionMatrix.elements[5] * 0.18,
+    );
     const id = view.world.m.id;
     u.grade.value.fromArray(
       [
