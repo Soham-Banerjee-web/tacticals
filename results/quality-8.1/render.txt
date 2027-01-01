@@ -1,0 +1,8 @@
+assets ready
+{"id":4,"ms":2062,"err":0,"draws":169,"memory":{"geometries":81,"textures":56},"renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","detail":1240}
+{"id":3,"ms":3362,"err":0,"draws":81,"memory":{"geometries":72,"textures":47},"renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","detail":1240}
+{"id":5,"ms":1284,"err":0,"draws":80,"memory":{"geometries":71,"textures":46},"renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","detail":1240}
+{"id":6,"ms":10636,"err":0,"draws":157,"memory":{"geometries":74,"textures":48},"renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","detail":1240}
+{"id":7,"ms":5417,"err":0,"draws":155,"memory":{"geometries":74,"textures":46},"renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","detail":1240}
+{"id":8,"ms":8387,"err":0,"draws":87,"memory":{"geometries":78,"textures":48},"renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","detail":1240}
+PASS all six active maps rendered, native assets, no GL errors

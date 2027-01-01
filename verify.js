@@ -12,6 +12,7 @@ async function run(file, env) {
 }
 await run("tests.js");
 await run("voice-test.js");
+await run("authority-test.js");
 await run("build.js", { DEBUG_GAME: "1" });
 const server = node("server.js", { PORT: "8090" });
 try {
@@ -22,6 +23,7 @@ try {
   await run("district-test.js");
   await run("touch-test.js");
   await run("room-test.js");
+  await run("dedicated-browser-test.js");
   await run("webrtc-test.js");
   await run("capacity-test.js");
 } finally {

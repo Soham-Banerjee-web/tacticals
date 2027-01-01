@@ -1,3 +1,4 @@
+import { supportPlane, gearMotion } from "./pose-quality.js";
 import { Vector3, Quaternion, MathUtils } from "three";
 import { sampleGait, sampleIdle } from "./capture.js";
 import { solve } from "./grips.js";
@@ -266,12 +267,13 @@ function balance(actor, a, p, local, captured, turn, lag, load) {
   hips.rotateZ(roll + bank * 0.33);
   hips.rotateX(pitch - 0.34 * bend);
   const steady = 1 - (p.ads || 0) * 0.48;
+  const residual=gearMotion((a.gear??={}), transfer, a.dt || .016, load);
   const torsoRoll =
-    bank * 0.72 -
+    bank * 0.72 - residual.x * .34 -
     0.034 * transfer.x * load +
     strength * clamp(finite(captured.spineRoll), -0.14, 0.14);
   const torsoPitch =
-    0.034 * transfer.z * load -
+    0.034 * transfer.z * load + residual.z * .38 -
     0.8 * bend +
     strength * clamp(finite(captured.spinePitch), -0.16, 0.16);
   spine?.rotateZ(torsoRoll * steady - roll * 0.44);
@@ -426,6 +428,12 @@ function stepTarget(
     up,
     yaw + clamp(lock, -0.51, 0.51),
   );
+  // Align the sole to the support plane without changing planted heading.
+  // Fade out the adjustment during the aerial part of a step.
+  const plane=supportPlane(map,foot.x,foot.z,g.position.y+.3);
+  const inclination=new Quaternion().setFromUnitVectors(up,v(plane.x,plane.y,plane.z));
+  const terrain=new Quaternion().slerp(inclination,leg.planted ? .85 : .36*(1-swing));
+  ankle.premultiply(terrain);
   ankle.multiply(new Quaternion().setFromAxisAngle(rightAxis, soleRoll));
   Object.assign(leg, { foot, pole, ankle });
 }
@@ -450,6 +458,7 @@ export function stride(actor, p, m, dt, dx, dz) {
     a.hips.updateWorldMatrix(false, true);
     return;
   }
+  a.dt=dt;
   const load = clamp(actor.held?.grips?.weight ?? 1, 0.81, 1.29);
   const sprint = clamp01(p.sprint || 0),
     crouch = p.pose === 1;

@@ -311,6 +311,23 @@ export function premises(
         0.07,
         2 * halfD,
       );
+      // Low-profile floor trim and service strips inside the actual room
+      // footprint. Existing collision surfaces remain authoritative.
+      const edgeColor=ice?0x677986:night?0x38475a:forest||lake?0x6f5840:0x77716a;
+      for(const side of [-1,1]) {
+        hard.box(edgeColor,x+side*(halfW-.09),ground+.025,z,.11,.018,2*halfD-.12);
+        hard.box(edgeColor,x,ground+.025,z+side*(halfD-.09),2*halfW-.12,.018,.11);
+        // Flat ventilation grilles alongside the wall, not new obstacles.
+        const gx=x+side*(halfW-.29),gz=z+side*.54;
+        hard.box(0x30383c,gx,ground+.022,gz,.28,.012,.7);
+        for(let j=0;j<9;j++) hard.box(tin,gx,ground+.032,gz-.28+j*.07,.23,.009,.024);
+      }
+      // Entrance mat / wet boot track, contrasting material and ridges.
+      for(const side of [-1,1]){
+        const mz=z+side*(halfD-.59);
+        hard.box(ice?0x525c63:night?0x35394d:0x46423a,x,ground+.027,mz,1.28,.016,.66);
+        for(let j=0;j<7;j++) hard.box(0x5c5a51,x,ground+.036,mz-.26+j*.086,1.18,.004,.016);
+      }
       for (let i = -Math.floor(halfD); i <= halfD; i++)
         hard.box(0x55504c, x, ground + 0.018, z + i, 2 * halfW, 0.005, 0.015);
       for (let i = -Math.floor(halfW); i <= halfW; i++)

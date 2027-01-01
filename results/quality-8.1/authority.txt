@@ -1,0 +1,2 @@
+PASS dedicated two-client authority, fixed simulation, origin rejection, sanitization, replay rejection, stale input, voice signaling, resume and leave
+PASS frame adaptation and bounded animation springs

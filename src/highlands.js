@@ -166,9 +166,14 @@ export function highlands(m, lite, populate) {
           (b) => `
       {
         vec3 delta=localWorld-vec3(${b.x.toFixed(3)},${b.base.toFixed(3)},${b.z.toFixed(3)});
-        float amount=1.0-smoothstep(.86,1.0,max(abs(delta.x)/${(b.w * 0.5).toFixed(3)},abs(delta.z)/${(b.d * 0.5).toFixed(3)}));
+        float amount=(1.0-smoothstep(-.12,.035,delta.y))*(1.0-smoothstep(.86,1.0,max(abs(delta.x)/${(b.w * 0.5).toFixed(3)},abs(delta.z)/${(b.d * 0.5).toFixed(3)})));
         float r=abs(abs(delta.z)-1.81);
         float a=dot(delta.xy,delta.xy)+r*r;
+        float upFace=step(.75,inverseTransformDirection(normal,viewMatrix).y);
+        vec2 seam=abs(fract(localWorld.xz)-.5);
+        float tileEdge=smoothstep(.477,.495,max(seam.x,seam.y));
+        float tileTone=fract(sin(dot(floor(localWorld.xz),vec2(13.17,71.83)))*43758.5);
+        outgoingLight*=mix(1.,(.91+tileTone*.14)*(1.-.13*tileEdge),amount*upFace);
         outgoingLight+=vec3(${id === 7 ? ".48,1.2,1.9" : "1.19,1.03,.89"})*diffuseColor.rgb*amount*(.13+3.35/(1.25+a));
       }`,
         )

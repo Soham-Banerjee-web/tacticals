@@ -752,11 +752,7 @@ export class View {
         a.addScaledVector(v(dir(p)), 0.6);
         a.y -= 0.105;
       }
-      let o = mesh(s, box, basic(0xffd488));
-      o.position.lerpVectors(a, b, 0.5);
-      o.scale.set(0.009, 0.009, a.distanceTo(b));
-      o.lookAt(b);
-      this.fxAdd(o, 0.047);
+      this.traces.tracer(a,b,p);
       this.traces.muzzle(a, p);
       if (e.wall) this.traces.surface(e);
     } else if (e.type === "hit") {

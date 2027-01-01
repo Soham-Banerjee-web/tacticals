@@ -173,14 +173,25 @@ export function combatAudio(e, sim, id) {
     }
   }
   const occluded = (!self || projectile) && !clear(sim.m, ear, at);
+  // Three short alternative paths around a near opening avoid a binary
+  // hard muffling jump when the listener crosses a door edge.
+  let obstruction=occluded?1:0;
+  if(occluded && d<32) {
+    const dx=at.x-ear.x, dz=at.z-ear.z, n=Math.max(.01,Math.hypot(dx,dz));
+    for(const sign of [-1,1]) {
+      const offset=sign*.28;
+      const probe={x:ear.x+offset*dz/n,y:ear.y+.08,z:ear.z-offset*dx/n};
+      if(clear(sim.m,probe,at)) obstruction-=.26;
+    }
+  }
   const range = self && !projectile ? 0 : d;
   const level =
     (suppress ? 0.44 : 1) *
     (footsteps && p.pose && !p.slide ? 0.56 : 1) *
-    (occluded ? 0.38 : 1) *
+    (1-.62*obstruction) *
     (range ? Math.min(0.76, 4 / Math.max(1, range)) : 1);
   const cutoff = occluded
-    ? 990
+    ? 990+4200*(1-obstruction)
     : suppress
       ? 2100
       : Math.max(1550, 18500 * Math.exp(-range * 0.043));

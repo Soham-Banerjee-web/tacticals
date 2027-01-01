@@ -241,3 +241,36 @@ See **Verification.md** for the measured results and limits of testing. Third-pa
 7. After editing source, run **npm run build** and commit the refreshed **docs/index.html** with your changes. GitHub Pages serves the committed build.
 
 See [GitHub’s guide to publishing from a branch](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
+
+## Optional dedicated authoritative matchmaking (development)
+
+The Pages game still works without a backend. Friend rooms and the default
+Open to All queue retain their peer-to-peer transport. An additional **Open to
+All → Optional dedicated server** field accepts the URL of a separately run
+server. This server runs the same 90 Hz simulation on Node, not in a player's
+browser, and sends snapshots at approximately 30 Hz. It accepts bounded input
+only; client-written health, positions, scores, and hit reports are ignored.
+It handles stale and out-of-order controls, bounded lobby capacity, origin
+checks, rate limits, short rejoin tokens, and voice signaling.
+
+Local development (two browser tabs):
+
+1. Run `npm ci`, then `npm run build`.
+2. Start the website with `npm start` (localhost:8090).
+3. In a second terminal run `npm run start:authority` (localhost:8091).
+4. Open the game in two tabs. Select Open to All and enter
+   `ws://localhost:8091` in the dedicated server field. Choose callsigns and
+   connect. Two players start the countdown; bots fill the remaining 6v6 seats.
+5. Run `node authority-test.js` for a real two-socket integration test.
+
+For a public deployment, run the Node process on an independently hosted
+service behind authenticated administrative access and a TLS reverse proxy
+with WebSocket upgrade support. Set `HOST`, `PORT`, and comma-separated
+`ORIGINS` to match the proxy and intended website origins. Enter the resulting
+`wss://` endpoint in the game. GitHub Pages cannot execute the Node service.
+No server URL is hardcoded. This is a small-match development server, not a
+production anti-cheat system: account authentication, distributed matchmaking,
+lag compensation, client movement prediction, persistence, monitoring, DDoS
+protection and a managed TURN service remain separate deployment work.
+Voice is peer-to-peer and may require TURN across restrictive networks;
+a reconnect turns the disconnected user's microphone off for privacy.

@@ -87,6 +87,14 @@ export function animateReload(root, p, first = false, stroke = 0) {
   const beltFed = !!rig.Belt;
   if (rig.TriggerArm) rig.TriggerArm.o.position.copy(rig.TriggerArm.p);
   root.reloadPose = null;
+  // An aborted or completed reload must never leave a translated magazine,
+  // lid or support arm on the next shot/weapon switch.
+  if (!p.reload && rig.last) {
+    for(const key of ["Magazine","Belt","Cover","Bolt","SupportArm","TriggerArm"]) {
+      const n=rig[key]; if(n){n.o.position.copy(n.p);n.o.rotation.copy(n.r);}
+    }
+    rig.last=0;
+  }
   if (!p.reload && !rig.last) {
     if (rig.Bolt) rig.Bolt.o.position.z = rig.Bolt.p.z + strokeLength * stroke;
     if (key === "sniper" && rig.Bolt) {

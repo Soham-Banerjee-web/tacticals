@@ -1,0 +1,14 @@
+Mill Creek 14 spawns, 2 interiors, 3 objectives accessible
+Pine Ridge Airfield 14 spawns, 2 interiors, 3 objectives accessible
+Arctic Station 14 spawns, 2 interiors, 3 objectives accessible
+Lakewatch 14 spawns, 2 interiors, 3 objectives accessible
+Neon Exchange 14 spawns, 2 interiors, 3 objectives accessible
+Ash Quarter 14 spawns, 2 interiors, 3 objectives accessible
+PASS Mill Creek deterministic terrain-grounded clutter clear of collisions/spawns
+PASS Pine Ridge Airfield deterministic terrain-grounded clutter clear of collisions/spawns
+PASS Arctic Station deterministic terrain-grounded clutter clear of collisions/spawns
+PASS Lakewatch deterministic terrain-grounded clutter clear of collisions/spawns
+PASS Neon Exchange deterministic terrain-grounded clutter clear of collisions/spawns
+PASS Ash Quarter deterministic terrain-grounded clutter clear of collisions/spawns
+PASS frame-rate independent movement settling and bounded replicated presentation, death and teleport
+PASS 1900 transient sources and 6067 temporary nodes disconnected, shared audio buses intact

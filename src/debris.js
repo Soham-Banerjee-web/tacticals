@@ -259,6 +259,8 @@ export class Traces {
       160,
       true,
     );
+    this.beams = bucket(scene, "Tracer streaks",
+      new T.BoxGeometry(1,1,1), new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}), 64, true);
     this.normal = V();
     this.axis = V(0, 0, 1);
     this.velocity = V();
@@ -320,6 +322,19 @@ export class Traces {
       a.v.addScaledVector(skim, spark ? 6.3 : 2.2);
       a.v.addScaledVector(n, 1 + R() * 2 - a.v.dot(n));
     }
+  }
+  tracer(from,to,p) {
+    const delta=to.clone().sub(from), length=delta.length();
+    if(length<.04)return;
+    const direction=delta.multiplyScalar(1/length);
+    // Short luminous segment travels toward the actual impact, instead of
+    // allocating a full-length cube on each discharge.
+    const a=this.beams.take(from,.055);
+    a.direction=direction; a.distance=length;
+    a.origin=from.clone();a.length=Math.min(length, p.k.w===2?5:3.2);
+    a.color.setHex(p.k.w===2?0xffe0a4:0xffc37a);
+    a.o.quaternion.setFromUnitVectors(this.axis,direction);
+    a.o.scale.set(.009,.009,a.length);
   }
   muzzle(pos, p) {
     const muted = p.k.mods[0] && p.k.brake === 2;
@@ -442,6 +457,13 @@ export class Traces {
       this.opacity.setX(index++, density * (1 - t) * (1 - t));
     });
     if (index) this.opacity.needsUpdate = true;
+    this.beams.tick(dt,a=>{
+      const progress=1-a.life/a.start;
+      const lead=Math.min(a.distance,a.length+progress*a.distance);
+      const length=Math.min(a.length,lead);
+      a.o.position.copy(a.origin).addScaledVector(a.direction,lead-length*.5);
+      a.o.scale.set(.009,.009,length);
+    });
     this.decals.tick(dt, (a) =>
       a.o.scale.setScalar(a.size * Math.min(1, a.life * 2)),
     );

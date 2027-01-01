@@ -1,3 +1,4 @@
+import { FrameBudget } from "./frame-budget.js";
 import { sceneryFilm } from "./scenes.js";
 import { previewControls } from "./preview-controls.js";
 import { backdrop } from "./showcase.js";
@@ -1086,6 +1087,8 @@ function begin(n, hostKit, guestKit, who = 0, names = [], rules = settings) {
   txt("banner", "");
   txt("message", "");
   txt("feed", "");
+  frameBudget.reset();
+  nextFrame=0;
   last = performance.now() / 1000;
   lock();
 }
@@ -1368,51 +1371,8 @@ function fail(reason) {
   txt("reason", reason);
   click("ok", () => show("modal", false));
 }
-const cleanGun = (a) => ({
-  w: [0, 1, 2, 3].includes(a?.w) ? a.w : 0,
-  brake: [1, 2].includes(a?.brake) ? a.brake : 0,
-  optic: [0, 1, 2, 3].includes(a?.optic) ? a.optic : 0,
-  skin: [0, 1, 2, 3, 4].includes(a?.skin) ? a.skin : 0,
-  mods: [0, 1, 2, 3].map((i) => !!a?.mods?.[i]),
-  operator: [0, 1, 2].includes(a?.operator) ? a.operator : 0,
-  minimi: +!!a?.minimi,
-  sak: +!!a?.sak,
-  gren: +!!a?.gren,
-});
-const cleanKit = (a) => {
-  const sanitize = (q) => {
-    const x = cleanGun(q);
-    for (const key of ["stockType", "barrel", "laser", "rear", "skill"])
-      x[key] = [1, 2].includes(q?.[key]) ? q[key] : 0;
-    if (countParts(x) > 5) return kit();
-    return x;
-  };
-  const g = sanitize(a);
-  if (a?.second) {
-    g.overkill = !!a.overkill;
-    g.second = sanitize(a.second);
-    if (!g.overkill) g.second.w = 1;
-  }
-  return g;
-};
-// Room loadouts, names and IDs arrive once at launch. Only the equipped
-// weapon index, pose, HUD and animation data change between snapshots.
-const snapshotFields =
-  "x y z h yaw pitch pose legYaw hp kills deaths ammo stock grenades streak stamina ads air drone sprint sprinting motion seq action roll dip cook reload slash slide respawn uav blocked offline grounded slot hits dealt shots assists".split(
-    " ",
-  );
-function packPlayer(p) {
-  const data = [p.k.w];
-  for (const f of snapshotFields) {
-    let v = p[f];
-    data.push(
-      typeof v === "number" && !Number.isInteger(v)
-        ? Math.round(v * 100000) / 100000
-        : v || 0,
-    );
-  }
-  return data;
-}
+import {cleanKit,snapshotFields,packPlayer} from "./authority-protocol.js";
+import {DedicatedClient,validEndpoint} from "./dedicated-client.js";
 import {
   OPEN_LIMIT,
   PublicSearch,
@@ -1422,6 +1382,61 @@ import {
 
 // All quick matches share a single discoverable lobby independent of the private
 // invitation namespace. Each participant explicitly opts in with a callsign.
+function applySnapshot(msg, publicGame=false) {
+  if (!sim || mode !== "play" || !Array.isArray(msg.players) || msg.players.length!==sim.players.length || !Array.isArray(msg.events)) return;
+      if (
+        (publicGame && !validPublicState(msg)) ||
+        !msg.players.every(
+          (row) =>
+            Array.isArray(row) && row.length === 1 + snapshotFields.length,
+        )
+      )
+        return;
+      msg.players.forEach((row, i) => {
+        const p = sim.players[i];
+        if (!p.slots) p.k.w = [0, 1, 2, 3].includes(row[0]) ? row[0] : 0;
+        snapshotFields.forEach((f, j) => (p[f] = Number(row[j + 1]) || 0));
+        p.vault = clamp(Number(msg.vaults?.[i]) || 0, 0, 255) / 255;
+        if (msg.over) {
+          p.byWeapon = {};
+          for (const gun of [...weapons.map((w) => w.name), "M249", "SAK-21"]) {
+            const total = msg.mastery?.[i]?.[gun];
+            if (Number.isSafeInteger(total) && total > 0 && total <= p.kills)
+              p.byWeapon[gun] = total;
+          }
+        }
+        activate(p, p.slot);
+        if (p.offline && room.voice?.slots.has(i)) room.voice.remove(i,!!room.dedicated);
+      });
+      Object.assign(sim, {
+        score: msg.score || sim.score,
+        sites: Array.isArray(msg.sites) ? msg.sites.slice(0, 3) : sim.sites,
+        t: msg.t,
+        bombs: msg.bombs,
+        strikes: msg.strikes,
+        over: msg.over,
+      });
+      replay.record(sim, id, msg.events);
+      for (let e of msg.events) feedback(e);
+      if (sim.over) end();
+}
+function connectDedicated(endpoint,name) {
+  if(!validEndpoint(endpoint)) { txt("serverStatus","Use a secure wss:// endpoint (ws://localhost for local testing)."); return; }
+  dialog("Dedicated match", '<p id="wait" role="status">Connecting…</p><button id="cancel" class="alt">Leave</button>',()=>{closeRoom();show("modal",false);});
+  click("cancel",()=>{closeRoom();show("modal",false);});
+  room=new DedicatedClient(endpoint,{type:"join",name,map,k},msg=>{
+    if(msg.type==="start" && mode!=="play" && maps[msg.map] && msg.map>=3 && Number.isInteger(msg.slot) && msg.slot>=0 && msg.slot<=msg.guests?.length) {
+      room.lock(); begin(msg.map,cleanKit(msg.k),msg.guests.map(cleanKit),msg.slot,msg.names.map(n=>cleanName(n,"GUEST")),msg.rules);
+    } else if(msg.type==="state") applySnapshot(msg);
+    else if(msg.type==="voice") room?.voice?.receive(msg.from,msg.data);
+    else if(msg.type==="voiceLeft") room?.voice?.remove(msg.slot,true);
+    else if(msg.type==="voiceReady") room?.voice?.add(msg.slot);
+    else if(msg.type==="voiceRoster") for(const i of msg.slots) room?.voice?.add(i);
+  },fail,status=>{
+    if($("wait") && mode!=="play") txt("wait",status);
+    if(mode==="play") {txt("message",status);msgTime=3;}
+  });
+}
 function configureOpen() {
   if (room || mode !== "lobby") return;
   dialog(
@@ -1430,7 +1445,8 @@ function configureOpen() {
       "<p>Play with anyone. The countdown starts with two players. Bots fill empty seats.</p>" +
       '<label for="callsign">Public callsign</label><input id="callsign" maxlength="14" autocomplete="off" placeholder="Random callsign">' +
       "<p>Peer-to-peer game. Your mic starts off. If enabled, everyone in the match can hear you.</p>" +
-      '<button class="gold" id="findOpen">Find match</button>',
+      '<button class="gold" id="findOpen">Find match</button>' +
+      '<label for="serverEndpoint">Optional dedicated server</label><input id="serverEndpoint" type="url" placeholder="wss://your-server.example"><p id="serverStatus" role="status">Requires a separately hosted match server.</p><button class="alt" id="findDedicated">Connect dedicated server</button>',
   );
   click("findOpen", () => {
     if (room) return;
@@ -1442,6 +1458,8 @@ function configureOpen() {
     );
     queue.seek();
   });
+  $("serverEndpoint").value=new URLSearchParams(location.search).get("server")||"";
+  click("findDedicated",()=>{if(!room) connectDedicated($("serverEndpoint").value.trim(),cleanName($("callsign").value,"OP-"+code4()));});
   $("callsign").onkeydown = (e) => {
     if (e.key === "Enter") $("findOpen").click();
   };
@@ -1797,41 +1815,7 @@ function connect(host, code, name, limit = 4, queue = null) {
       Array.isArray(msg.players) &&
       msg.players.length === sim.players.length
     ) {
-      if (
-        (queue && !validPublicState(msg)) ||
-        !msg.players.every(
-          (row) =>
-            Array.isArray(row) && row.length === 1 + snapshotFields.length,
-        )
-      )
-        return;
-      msg.players.forEach((row, i) => {
-        const p = sim.players[i];
-        if (!p.slots) p.k.w = [0, 1, 2, 3].includes(row[0]) ? row[0] : 0;
-        snapshotFields.forEach((f, j) => (p[f] = Number(row[j + 1]) || 0));
-        p.vault = clamp(Number(msg.vaults?.[i]) || 0, 0, 255) / 255;
-        if (msg.over) {
-          p.byWeapon = {};
-          for (const gun of [...weapons.map((w) => w.name), "M249", "SAK-21"]) {
-            const total = msg.mastery?.[i]?.[gun];
-            if (Number.isSafeInteger(total) && total > 0 && total <= p.kills)
-              p.byWeapon[gun] = total;
-          }
-        }
-        activate(p, p.slot);
-        if (p.offline && room.voice?.slots.has(i)) room.voice.remove(i);
-      });
-      Object.assign(sim, {
-        score: msg.score || sim.score,
-        sites: Array.isArray(msg.sites) ? msg.sites.slice(0, 3) : sim.sites,
-        t: msg.t,
-        bombs: msg.bombs,
-        strikes: msg.strikes,
-        over: msg.over,
-      });
-      replay.record(sim, id, msg.events);
-      for (let e of msg.events) feedback(e);
-      if (sim.over) end();
+      applySnapshot(msg, !!queue);
     }
   };
   try {
@@ -2535,7 +2519,7 @@ function hud(dt) {
 function advance(dt) {
   let p = sim.players[id];
   net -= dt;
-  if (id > 0) {
+  if (id > 0 || room?.dedicated) {
     if (net <= 0) {
       room.send({ type: "input", u: input(), x: angleX, y: angleY });
       angleX = angleY = 0;
@@ -2610,14 +2594,18 @@ function embers(t) {
     );
   }
 }
-let frames = 0,
-  delta = 0,
-  performanceLog = [],
-  prevFly = -1;
+const frameBudget=new FrameBudget();
+let performanceLog = [],
+  prevFly = -1, nextFrame=0;
 function frame(ms) {
   requestAnimationFrame(frame);
   now = ms / 1000;
-  if (mode === "play" && now - last < 1 / view.config.rate - 0.001) return;
+  if(mode==="play"){
+    const interval=1/view.config.rate;
+    if(!nextFrame || now-nextFrame>interval*2)nextFrame=now;
+    if(now+0.0008<nextFrame)return;
+    nextFrame+=interval;
+  } else nextFrame=0;
   let raw = now - last,
     dt = clamp(raw, 0, 0.12);
   last = now;
@@ -2669,34 +2657,12 @@ function frame(ms) {
     }
     advance(dt);
     playFrame(dt);
-    frames++;
-    delta += raw;
-    if (delta > 1.15) {
-      let fps = frames / delta;
-      performanceLog.push([fps, view.r.info.render.calls]);
-      if (!$("fps").hidden)
-        txt(
-          "fps",
-          Math.round(fps) + " FPS  •  " + view.r.info.render.calls + " draws",
-        );
-      if (performanceLog.length > 60) performanceLog.shift();
-      let scale = clamp(
-        view.config.auto
-          ? view.scale +
-              (fps < view.config.rate * 0.8
-                ? -0.1
-                : fps > view.config.rate * 0.94
-                  ? 0.025
-                  : 0)
-          : 1,
-        view.lite ? 0.45 : 0.55,
-        1,
-      );
-      if (scale !== view.scale) {
-        view.scale = scale;
-        view.resize();
-      }
-      frames = delta = 0;
+    const measured=frameBudget.sample(raw,view.config.rate,view.scale,view.config.auto,view.lite);
+    if(measured.fps!==undefined) {
+      performanceLog.push([measured.fps,view.r.info.render.calls,measured.p95]);
+      if(performanceLog.length>60) performanceLog.shift();
+      if(!$("fps").hidden) txt("fps",Math.round(measured.fps)+" FPS • P95 "+measured.p95.toFixed(1)+" ms • "+Math.round(measured.scale*100)+"%");
+      if(measured.scale!==view.scale){view.scale=measured.scale;view.resize();}
     }
   }
 }

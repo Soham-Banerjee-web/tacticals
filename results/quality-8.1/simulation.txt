@@ -1,0 +1,65 @@
+PASS Hit zones and multipliers
+PASS Fire, ADS, recoil control, attachments and reload
+PASS Hip fire stays unzoomed, interrupts sprint and preserves explicit ADS
+PASS Completed slide rises smoothly and stays standing
+PASS Auto-stand waits for slide clearance and respects manual crouch
+PASS Sliding into prone, then stand
+PASS Prone against a tight corner cannot leave the arena
+PASS Climb highrise steps and cross elevated bridge
+PASS Knife lunge rejects weapon switch mid-melee, then permits swap
+PASS Front strike 100 and melee range limit
+PASS Frag cooked in hand self-detonates once and resets on respawn
+PASS Frag bounces off wall, blast damage falls off
+PASS Thermite sticks to player, follows movement and burns for five seconds
+PASS Thermite sticks to floor
+PASS Thermite sticks to wall
+PASS Recon, airstrike and drone unlocks, impacts and charge consumption
+PASS Cycle weapons without replenishing magazines
+PASS Jumping against a low rooftop parapet stays in bounds
+   114.7 s, 597 shots, 52 eliminations
+PASS Full six-combatant match on Killhouse
+   108.3 s, 885 shots, 54 eliminations
+PASS Full six-combatant match on Highrise Rooftop
+   209.8 s, 1863 shots, 64 eliminations
+PASS Full six-combatant match on Desert Canal Outpost
+   194.5 s, 1462 shots, 45 eliminations
+PASS Full six-combatant match on Pine Ridge Airfield
+   221.2 s, 1156 shots, 68 eliminations
+PASS Full six-combatant match on Mill Creek
+   117.6 s, 1184 shots, 52 eliminations
+PASS Full six-combatant match on Arctic Station
+   127.9 s, 1440 shots, 53 eliminations
+PASS Full six-combatant match on Lakewatch
+   138.4 s, 876 shots, 45 eliminations
+PASS Full six-combatant match on Neon Exchange
+   177.9 s, 1529 shots, 63 eliminations
+PASS Full six-combatant match on Ash Quarter
+PASS Tactical sprint stamina, slide roll and friction, hold C, prone rear limb and recovery
+PASS Wall behind hips prevents prone, tap C reduces spread
+PASS Jump, landing camera dip and scaled fall damage
+PASS MK-62 continuous burst, looping horizontal pattern, prone and attachment control
+PASS Human seats 2 through 12 on every map, no bot fill and no 13th player
+   188.9s, 50–43 {"cover":527,"flank":342,"heard":1156,"grenades":36,"crouch":709,"strafe":19406}
+PASS Full Canal 6v6 with controlled LMG opening, five eliminations, airstrike and bot finish
+   171.5s, 44–50 {"cover":421,"flank":347,"heard":1802,"grenades":35,"crouch":529,"strafe":18020}
+PASS 6v6 Recruit on Killhouse
+   123.3s, 50–45 {"cover":266,"flank":274,"heard":1434,"grenades":40,"crouch":377,"strafe":12026}
+PASS 6v6 Regular on Highrise Rooftop
+   89.1s, 48–50 {"cover":222,"flank":152,"heard":723,"grenades":3,"crouch":265,"strafe":7635}
+PASS 6v6 Veteran on Desert Canal Outpost
+   300.0s, 39–46 {"cover":765,"flank":575,"heard":757,"grenades":52,"crouch":1018,"strafe":37876}
+PASS 6v6 Recruit on Pine Ridge Airfield
+   148.2s, 44–50 {"cover":387,"flank":291,"heard":2048,"grenades":50,"crouch":409,"strafe":8193}
+PASS 6v6 Regular on Mill Creek
+   64.5s, 50–39 {"cover":142,"flank":123,"heard":683,"grenades":7,"crouch":159,"strafe":4123}
+PASS 6v6 Veteran on Arctic Station
+   265.5s, 50–49 {"cover":632,"flank":552,"heard":528,"grenades":53,"crouch":790,"strafe":38280}
+PASS 6v6 Recruit on Lakewatch
+   126.8s, 39–50 {"cover":299,"flank":275,"heard":1673,"grenades":39,"crouch":310,"strafe":8741}
+PASS 6v6 Regular on Neon Exchange
+   83.3s, 50–46 {"cover":210,"flank":167,"heard":1227,"grenades":12,"crouch":220,"strafe":4492}
+PASS 6v6 Veteran on Ash Quarter
+PASS Identical snapped cover and clear routes from every spawn on all nine maps
+PASS Independent weapon slots, interrupted reload, attachments and re-equip
+PASS Co-op bot fill and opposed team damage
+45 checks passed

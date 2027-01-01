@@ -263,9 +263,16 @@ export class RoomVoice {
     pc.close();
     if (this.alive) this.change();
   }
-  remove(slot) {
+  add(slot) {
+    if(!this.alive || slot===this.self || this.slots.has(slot)) return;
+    this.slots.add(slot);
+    const track=this.stream?.getAudioTracks()[0];
+    if(track?.readyState==="live") this.offer(slot,this.serial,track);
+    this.change();
+  }
+  remove(slot, preserveMute=false) {
     this.slots.delete(slot);
-    this.muted.delete(slot);
+    if(!preserveMute) this.muted.delete(slot);
     this.drop(this.sends, slot);
     this.drop(this.receives, slot);
   }
